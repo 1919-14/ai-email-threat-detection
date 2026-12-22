@@ -1,0 +1,295 @@
+"""SQLAlchemy 2 models for the canonical 11-table MySQL schema.
+
+Source of truth: ``db/schema.sql`` (see also ``docs/diagrams/06_er_canonical.png``).
+Columns, enum values, foreign keys, cascades, unique keys and JSON columns match the
+schema; the Alembic migration ``0001_initial_schema`` creates the same tables.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import (
+    CHAR,
+    JSON,
+    BigInteger,
+    Boolean,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.dialects.mysql import MEDIUMTEXT
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+MYSQL_TABLE_OPTIONS = {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_0900_ai_ci"}
+
+
+class Base(DeclarativeBase):
+    """Declarative base for all tables."""
+
+
+class MailAccount(Base):
+    __tablename__ = "mail_account"
+    __table_args__ = MYSQL_TABLE_OPTIONS
+
+    account_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    provider: Mapped[str] = mapped_column(String(20), nullable=False)
+    address: Mapped[str] = mapped_column(String(320), nullable=False, unique=True)
+    auth_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    secret_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_sync: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="active", server_default="active"
+    )
+
+    emails: Mapped[list[Email]] = relationship(back_populates="account", passive_deletes=True)
+
+
+class Analyst(Base):
+    __tablename__ = "analyst"
+    __table_args__ = MYSQL_TABLE_OPTIONS
+
+    analyst_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(320), nullable=False, unique=True)
+    role: Mapped[str] = mapped_column(Enum("admin", "analyst", name="analyst_role"), nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+
+    feedbacks: Mapped[list[Feedback]] = relationship(back_populates="analyst", passive_deletes=True)
+
+
+class Email(Base):
+    __tablename__ = "email"
+    __table_args__ = (
+        UniqueConstraint("account_id", "message_hash", name="uq_msg"),
+        MYSQL_TABLE_OPTIONS,
+    )
+
+    email_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    account_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("mail_account.account_id"), nullable=False
+    )
+    message_id: Mapped[str] = mapped_column(String(512), nullable=False)
+    sender: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    sender_ip: Mapped[str | None] = mapped_column(String(45), nullable=True)
+    subject: Mapped[str | None] = mapped_column(Text, nullable=True)
+    received_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    raw_headers: Mapped[str | None] = mapped_column(
+        Text().with_variant(MEDIUMTEXT(), "mysql"), nullable=True
+    )
+    body: Mapped[str | None] = mapped_column(
+        Text().with_variant(MEDIUMTEXT(), "mysql"), nullable=True
+    )
+    raw_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    message_hash: Mapped[str] = mapped_column(CHAR(64), nullable=False)
+    status: Mapped[str] = mapped_column(
+        Enum("fetched", "parsed", "analyzing", "done", "failed", name="email_status"),
+        nullable=False,
+        default="fetched",
+        server_default="fetched",
+    )
+
+    account: Mapped[MailAccount] = relationship(back_populates="emails")
+    sender_geo: Mapped[SenderGeo | None] = relationship(
+        back_populates="email", uselist=False, cascade="all, delete-orphan", passive_deletes=True
+    )
+    links: Mapped[list[Link]] = relationship(
+        back_populates="email", cascade="all, delete-orphan", passive_deletes=True
+    )
+    attachments: Mapped[list[Attachment]] = relationship(
+        back_populates="email", cascade="all, delete-orphan", passive_deletes=True
+    )
+    threat_report: Mapped[ThreatReport | None] = relationship(
+        back_populates="email", uselist=False, cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class SenderGeo(Base):
+    __tablename__ = "sender_geo"
+    __table_args__ = MYSQL_TABLE_OPTIONS
+
+    geo_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    email_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("email.email_id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    sender_ip: Mapped[str | None] = mapped_column(String(45), nullable=True)
+    country: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    city: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    latitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6), nullable=True)
+    longitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6), nullable=True)
+
+    email: Mapped[Email] = relationship(back_populates="sender_geo")
+
+
+class ReferencePage(Base):
+    __tablename__ = "reference_page"
+    __table_args__ = MYSQL_TABLE_OPTIONS
+
+    page_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    brand: Mapped[str] = mapped_column(String(120), nullable=False)
+    login_url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    allowed_domains: Mapped[list[str] | dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    screenshot_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
+
+    links: Mapped[list[Link]] = relationship(back_populates="reference_page", passive_deletes=True)
+
+
+class Link(Base):
+    __tablename__ = "link"
+    __table_args__ = MYSQL_TABLE_OPTIONS
+
+    link_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    email_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("email.email_id", ondelete="CASCADE"), nullable=False
+    )
+    page_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("reference_page.page_id"), nullable=True
+    )
+    url: Mapped[str] = mapped_column(Text, nullable=False)
+    domain: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    anchor_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    final_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    dns_result: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    screenshot_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
+
+    email: Mapped[Email] = relationship(back_populates="links")
+    reference_page: Mapped[ReferencePage | None] = relationship(back_populates="links")
+
+
+class Attachment(Base):
+    __tablename__ = "attachment"
+    __table_args__ = (
+        Index("ix_attachment_sha256", "sha256"),
+        MYSQL_TABLE_OPTIONS,
+    )
+
+    attachment_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    email_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("email.email_id", ondelete="CASCADE"), nullable=False
+    )
+    file_name: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    file_type: Mapped[str | None] = mapped_column(String(127), nullable=True)
+    sha256: Mapped[str] = mapped_column(CHAR(64), nullable=False)
+    size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    is_inline_image: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("0")
+    )
+    file_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
+
+    email: Mapped[Email] = relationship(back_populates="attachments")
+
+
+class ThreatReport(Base):
+    __tablename__ = "threat_report"
+    __table_args__ = MYSQL_TABLE_OPTIONS
+
+    report_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    email_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("email.email_id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    risk_score: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False)
+    risk_level: Mapped[str] = mapped_column(
+        Enum("low", "medium", "high", "critical", name="risk_level"), nullable=False
+    )
+    is_incomplete: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("0")
+    )
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.current_timestamp()
+    )
+
+    email: Mapped[Email] = relationship(back_populates="threat_report")
+    analysis_results: Mapped[list[AnalysisResult]] = relationship(
+        back_populates="report", cascade="all, delete-orphan", passive_deletes=True
+    )
+    explanation: Mapped[Explanation | None] = relationship(
+        back_populates="report", uselist=False, cascade="all, delete-orphan", passive_deletes=True
+    )
+    feedbacks: Mapped[list[Feedback]] = relationship(
+        back_populates="report", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class AnalysisResult(Base):
+    __tablename__ = "analysis_result"
+    __table_args__ = MYSQL_TABLE_OPTIONS
+
+    result_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    report_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("threat_report.report_id", ondelete="CASCADE"), nullable=False
+    )
+    module: Mapped[str] = mapped_column(
+        Enum("text", "link", "image", "document", name="analysis_module"), nullable=False
+    )
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    verdict: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    score: Mapped[Decimal | None] = mapped_column(Numeric(5, 4), nullable=True)
+    evidence: Mapped[list[dict[str, Any]] | dict[str, Any] | None] = mapped_column(
+        JSON, nullable=True
+    )
+    model_version: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.current_timestamp()
+    )
+
+    report: Mapped[ThreatReport] = relationship(back_populates="analysis_results")
+
+
+class Explanation(Base):
+    __tablename__ = "explanation"
+    __table_args__ = MYSQL_TABLE_OPTIONS
+
+    explanation_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    report_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("threat_report.report_id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    llm_model: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    explanation_text: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.current_timestamp()
+    )
+
+    report: Mapped[ThreatReport] = relationship(back_populates="explanation")
+
+
+class Feedback(Base):
+    __tablename__ = "feedback"
+    __table_args__ = MYSQL_TABLE_OPTIONS
+
+    feedback_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    report_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("threat_report.report_id", ondelete="CASCADE"), nullable=False
+    )
+    analyst_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("analyst.analyst_id"), nullable=False
+    )
+    label: Mapped[str] = mapped_column(
+        Enum("correct", "false_positive", "false_negative", name="feedback_label"),
+        nullable=False,
+    )
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.current_timestamp()
+    )
+
+    report: Mapped[ThreatReport] = relationship(back_populates="feedbacks")
+    analyst: Mapped[Analyst] = relationship(back_populates="feedbacks")

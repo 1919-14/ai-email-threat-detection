@@ -15,8 +15,7 @@ services:
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-    ports:
-      - "127.0.0.1:3306:3306"
+    # Internal only (core network). For local host access use a temporary override, not the default stack.
     volumes:
       - mysql_data:/var/lib/mysql
     networks: [core]
@@ -29,8 +28,6 @@ services:
 
   redis:
     image: redis:7-alpine
-    ports:
-      - "127.0.0.1:6379:6379"
     networks: [core]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
