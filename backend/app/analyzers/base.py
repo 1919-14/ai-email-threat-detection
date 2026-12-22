@@ -199,21 +199,12 @@ class Analyzer(ABC):
                 "analyzer_failed",
                 extra={"analyzer_module": self.module, "error_type": type(exc).__name__},
             )
-            return Verdict(
-                module=self.module,
-                status="failed",
-                label="error",
-                score=0.0,
-                evidence=[
-                    EvidenceItem(
-                        code="analyzer_error",
-                        severity="high",
-                        detail=f"Analyzer raised {type(exc).__name__}",
-                    )
-                ],
+            return failed_verdict(
+                self.module,
+                "analyzer_error",
+                f"Analyzer raised {type(exc).__name__}",
                 model_version=self.model_version,
-                duration_ms=elapsed_ms,
-            )
+            ).model_copy(update={"duration_ms": elapsed_ms})
         elapsed_ms = int((time.perf_counter() - started) * 1000)
         return verdict.model_copy(
             update={

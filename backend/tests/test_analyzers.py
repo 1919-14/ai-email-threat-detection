@@ -202,7 +202,7 @@ def test_analyzer_run_records_duration_and_turns_crashes_into_failed_verdict() -
     verdict = CrashingAnalyzer().run(_email(body="hi"))
     _assert_valid(verdict)
     assert verdict.status == "failed"
-    assert verdict.label == "error"
+    assert verdict.label == "incomplete"
     assert verdict.score == 0.0
     assert _codes(verdict) == {"analyzer_error"}
     assert "boom" not in verdict.evidence[0].detail

@@ -11,7 +11,7 @@ ModuleName = Literal["text", "link", "image", "document"]
 VerdictStatus = Literal["ok", "partial", "failed", "skipped"]
 EvidenceSeverity = Literal["info", "low", "medium", "high", "critical"]
 
-VERDICT_MODULES: tuple[str, ...] = ("text", "link", "image", "document")
+VERDICT_MODULES: tuple[ModuleName, ...] = ("text", "link", "image", "document")
 
 
 class EvidenceItem(BaseModel):

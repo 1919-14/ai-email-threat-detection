@@ -82,6 +82,11 @@ class Settings(BaseSettings):
     risk_weight_link: float = 0.9
     risk_weight_image: float = 0.5
     risk_weight_document: float = 0.95
+    risk_vt_min_engines: int = 3
+    risk_vt_floor: float = 90.0
+    risk_brand_clone_floor: float = 85.0
+    analyzer_timeout_seconds: int = 30
+    analyzer_max_retries: int = 2
 
     @property
     def effective_database_url(self) -> str:
