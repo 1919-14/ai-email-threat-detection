@@ -50,11 +50,16 @@ def test_risk_weights_from_env_and_defaults() -> None:
 
 
 def test_configured_secret_names_never_return_values() -> None:
+    # Pass every secret explicitly so CI/developer environment variables cannot leak in.
     settings = Settings(
         _env_file=None,
         groq_api_key="gsk_super-secret-value",
         virustotal_api_key="",
+        gmail_client_id="",
+        gmail_client_secret="",
+        imap_password="",
         jwt_secret="jwt-secret-value",
+        fernet_key="",
     )
 
     names = settings.configured_secret_names()
