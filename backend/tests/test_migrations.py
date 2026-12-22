@@ -42,6 +42,7 @@ EXPECTED_COLUMNS = {
         "raw_path",
         "message_hash",
         "status",
+        "parse_error",
     ],
     "sender_geo": [
         "geo_id",
@@ -135,13 +136,24 @@ def test_upgrade_downgrade_upgrade_roundtrip(alembic_config: Config, db_url: str
 
 
 def test_columns_match_canonical_schema(migrated_db: Config, db_url: str) -> None:
+    """All canonical columns appear in schema order, plus documented additions.
+
+    Additions are listed in docs/03_database.md as "Additions to the ER
+    (proposed)"; `email.parse_error` is the only one added beyond db/schema.sql.
+    """
+    documented_additions = {"parse_error": {"email"}}
     engine = create_engine(db_url)
     try:
         with engine.connect() as connection:
             inspector = inspect(connection)
             for table, columns in EXPECTED_COLUMNS.items():
                 actual = [column["name"] for column in inspector.get_columns(table)]
-                assert actual == columns, f"{table} columns differ from db/schema.sql"
+                canonical = [c for c in columns if c not in documented_additions.get(c, set())]
+                additions = [c for c in columns if c in documented_additions.get(c, set())]
+                assert [c for c in actual if c not in additions] == canonical, (
+                    f"{table} columns differ from db/schema.sql"
+                )
+                assert all(column in actual for column in additions)
     finally:
         engine.dispose()
 

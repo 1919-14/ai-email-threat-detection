@@ -1,0 +1,12 @@
+From: broken@example.com
+To: victim@example.com
+Subject: Broken MIME
+Date: not a real date
+Message-ID: <broken-001@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="missing-boundary"
+
+--missing-boundary
+Content-Type: text/plain; charset="utf-8"
+
+This part is never closed and has no closing delimiter.

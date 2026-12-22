@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import base64
 import hashlib
+import io
 import logging
+import zipfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -104,8 +107,9 @@ def test_analyst_upload_stores_row_raw_file_and_is_idempotent(
     assert first_body["account_id"] > 0
     assert first_body["message_id"] == "<upload-1@example.com>"
     assert first_body["message_hash"] == expected_hash
-    assert first_body["status"] == "fetched"
+    assert first_body["status"] == "parsed"
     assert first_body["duplicate"] is False
+    assert first_body["parse_error"] is None
     assert set(first_body) == {
         "email_id",
         "account_id",
@@ -113,6 +117,7 @@ def test_analyst_upload_stores_row_raw_file_and_is_idempotent(
         "message_hash",
         "status",
         "duplicate",
+        "parse_error",
     }
     assert "raw_path" not in first_body
 
@@ -120,10 +125,17 @@ def test_analyst_upload_stores_row_raw_file_and_is_idempotent(
     second_body = second.json()
     assert second_body["email_id"] == first_body["email_id"]
     assert second_body["duplicate"] is True
+    assert second_body["status"] == "parsed"
     assert db_session.scalar(select(func.count()).select_from(Email)) == 1
 
     row = db_session.get(Email, first_body["email_id"])
     assert row is not None
+    assert row.status == "parsed"
+    assert row.parse_error is None
+    assert row.subject == "Invoice attached"
+    assert row.sender == "sender@example.com"
+    assert row.body == "UNIQUE-BODY-TOKEN-123 Please review the invoice."
+    assert row.raw_headers is not None and "From: sender@example.com" in row.raw_headers
     assert row.raw_path is not None
     raw_file = Path(row.raw_path)
     assert raw_file.read_bytes() == RAW_UPLOAD
@@ -226,3 +238,62 @@ def test_upload_requires_authentication(api_client: TestClient) -> None:
 
     assert response.status_code == 401
     assert response.headers["www-authenticate"] == "Bearer"
+
+
+def _zip_bomb_eml() -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("bomb.txt", b"0" * (5 * 1024 * 1024))
+    encoded = base64.encodebytes(buffer.getvalue()).decode("ascii").replace("\n", "\r\n")
+    return (
+        "From: attacker@example.com\r\n"
+        "Subject: Bomb\r\n"
+        "Message-ID: <bomb-001@example.com>\r\n"
+        "MIME-Version: 1.0\r\n"
+        'Content-Type: multipart/mixed; boundary="mix-bound"\r\n'
+        "\r\n"
+        "--mix-bound\r\n"
+        'Content-Type: text/plain; charset="utf-8"\r\n'
+        "\r\n"
+        "See attached.\r\n"
+        "--mix-bound\r\n"
+        'Content-Type: application/zip; name="bomb.zip"\r\n'
+        'Content-Disposition: attachment; filename="bomb.zip"\r\n'
+        "Content-Transfer-Encoding: base64\r\n"
+        "\r\n"
+        f"{encoded}\r\n"
+        "--mix-bound--\r\n"
+    ).encode()
+
+
+def test_upload_zip_bomb_is_recorded_as_failed_not_reported_safe(
+    api_client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    configure_storage(monkeypatch, tmp_path)
+    analyst = make_user(db_session, "analyst@example.com", "analyst")
+    headers = headers_for(analyst)
+    raw = _zip_bomb_eml()
+
+    first = upload(api_client, headers, raw, name="bomb.eml")
+    second = upload(api_client, headers, raw, name="bomb.eml")
+
+    assert first.status_code == 201
+    first_body = first.json()
+    assert first_body["status"] == "failed"
+    assert first_body["duplicate"] is False
+    assert first_body["parse_error"] is not None
+    assert first_body["parse_error"].startswith("zip_bomb: archive_ratio_exceeded")
+    assert len(first_body["parse_error"]) <= 255
+
+    assert second.status_code == 200
+    assert second.json()["duplicate"] is True
+    assert second.json()["status"] == "failed"
+    assert db_session.scalar(select(func.count()).select_from(Email)) == 1
+    row = db_session.get(Email, first_body["email_id"])
+    assert row is not None
+    assert row.status == "failed"
+    assert row.parse_error is not None and row.parse_error.startswith("zip_bomb:")
+    assert row.body is None
