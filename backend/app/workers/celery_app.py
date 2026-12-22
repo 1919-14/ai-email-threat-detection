@@ -1,0 +1,34 @@
+"""Celery application shared by worker and beat.
+
+Import path used by Docker Compose: ``app.workers.celery_app``.
+"""
+
+from __future__ import annotations
+
+from celery import Celery
+
+from app.core.config import get_settings
+
+settings = get_settings()
+
+celery_app = Celery(
+    "email_threat",
+    broker=settings.redis_url,
+    backend=settings.redis_url,
+    include=["app.workers.tasks"],
+)
+
+celery_app.conf.update(
+    timezone="UTC",
+    enable_utc=True,
+    task_serializer="json",
+    result_serializer="json",
+    accept_content=["json"],
+    task_track_started=True,
+    worker_hijack_root_logger=False,
+    broker_connection_retry_on_startup=True,
+    beat_schedule={},
+)
+
+# Celery's `-A app.workers.celery_app` looks for an attribute called `app` first.
+app = celery_app
