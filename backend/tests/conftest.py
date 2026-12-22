@@ -8,6 +8,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from app.core.config import get_settings
+from app.db.base import get_db
 from app.main import app
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
@@ -17,12 +18,40 @@ from sqlalchemy.orm import Session
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _test_env() -> Iterator[None]:
+    """Deterministic dummy secrets for tests; never used in production."""
+    os.environ.setdefault("JWT_SECRET", "test-jwt-secret-not-for-production")
+    os.environ.setdefault("ADMIN_EMAIL", "admin@example.com")
+    os.environ.setdefault("ADMIN_PASSWORD", "test-admin-password")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
 @pytest.fixture
 def client() -> Iterator[TestClient]:
     get_settings.cache_clear()
     with TestClient(app) as test_client:
         yield test_client
     get_settings.cache_clear()
+
+
+@pytest.fixture
+def api_client(db_session: Session) -> Iterator[TestClient]:
+    """TestClient whose get_db dependency yields the rolled-back test session."""
+    get_settings.cache_clear()
+
+    def _override_get_db() -> Iterator[Session]:
+        yield db_session
+
+    app.dependency_overrides[get_db] = _override_get_db
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.clear()
+        get_settings.cache_clear()
 
 
 @pytest.fixture(scope="session")
