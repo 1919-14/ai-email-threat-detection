@@ -165,6 +165,10 @@ class Link(Base):
     final_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     dns_result: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     screenshot_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    # Documented addition to the canonical ER (docs/03): anchor text domain vs link domain flag.
+    is_domain_mismatch: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("0")
+    )
 
     email: Mapped[Email] = relationship(back_populates="links")
     reference_page: Mapped[ReferencePage | None] = relationship(back_populates="links")

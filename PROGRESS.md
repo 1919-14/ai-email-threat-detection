@@ -1,11 +1,11 @@
 # Progress
-Current phase: 2 (next); Phase 1 complete
+Current phase: 3 (next); Phase 2 complete
 
 ## Environment (inspected 2026-12-22)
 - Windows 11 Home, i7-13620H (10C/16T), 16 GB RAM, NVIDIA RTX 4050 Laptop 6 GB, 121 GB free disk
 - Docker 29.4.3 (Docker Desktop, Linux engine, 16 CPUs), Docker Compose v5.1.3
 - Node v24.13.0, npm 11.7.0; Python 3.11.7 local (Docker images use Python 3.12)
-- No `.env` keys provided by user: Groq, VirusTotal, GeoLite2, Gmail OAuth, IMAP all empty
+- User supplied `GROQ_API_KEY` in the local gitignored `.env` on 2026-12-23 (value never printed/logged/committed); VirusTotal, GeoLite2, Gmail OAuth, IMAP remain unset
 - `make` installed locally via winget (ezwinports.make 4.4.1) for `make up/test/demo`
 
 ## Done
@@ -16,7 +16,8 @@ Current phase: 2 (next); Phase 1 complete
 - Phase 1.2 (#13, PR #39): Argon2id password hashing, HS256 JWT login/me, DB-authoritative RBAC dependencies, idempotent admin seed (`python -m app.db.seed`) wired into the api start command after `alembic upgrade head`
 - Phase 1.3 (#14, PR #40): Fernet secret encryption (`app/core/crypto.py`), admin-only `/api/v1/accounts` (create/list, secret encrypted at rest, only `has_secret` exposed, sync 501 stub) and `/api/v1/status`
 - Phase 2.1 (#15, PR #41): raw MIME storage on `mail_store` (`MAIL_STORE_DIR`, content-addressed paths, atomic writes), idempotent ingest on `(account_id, message_hash)`, `MailConnector.fetch_new_emails()` + `EmlFolderConnector`, `POST /api/v1/emails/upload` (admin + analyst, streaming 25 MB limit, 201/200 duplicate, 413/422 errors)
-- Phase 2.2 (#16): `EmailParser` (stdlib `email` + `policy.default`) for headers, decoded text/HTML, quoted-printable/base64, bad charsets, nested `message/rfc822`, malformed MIME; limits (25 MB, parts, attachments, MIME depth, body caps) and `ArchiveGuard` zip/gzip bomb bounds (depth 3, ratio 100, entries, per-archive/total uncompressed caps); migration `0002_email_parse_error` adds `email.parse_error`; `parse_email_row` updates status `fetched -> parsed | failed` with recorded reason; upload parses immediately; fixture suite in `backend/tests/fixtures/emails/`
+- Phase 2.2 (#16, PR #42): `EmailParser` (stdlib `email` + `policy.default`) for headers, decoded text/HTML, quoted-printable/base64, bad charsets, nested `message/rfc822`, malformed MIME; limits (25 MB, parts, attachments, MIME depth, body caps) and `ArchiveGuard` zip/gzip bomb bounds (depth 3, ratio 100, entries, per-archive/total uncompressed caps); migration `0002_email_parse_error` adds `email.parse_error`; `parse_email_row` updates status `fetched -> parsed | failed` with recorded reason; upload parses immediately; fixture suite in `backend/tests/fixtures/emails/`
+- Phase 2.3 (#17): link extraction (HTML `<a>/<area>` href + anchor text, bare http(s)/www URLs from text and non-anchor visible HTML, IDN→punycode, anchor-domain mismatch flag, normalization + dedupe, 50-link cap with logged truncation) and attachment extraction (magic-byte MIME detection incl. OOXML containers, SHA-256/size, inline-image flag, sanitized display basename, content-addressed storage under `<MAIL_STORE_DIR>/attachments/<sha[:2]>/<sha><ext>` with whitelist extensions); migration `0003_link_domain_mismatch` adds `link.is_domain_mismatch`; `ImapConnector` (stdlib `imaplib`, TLS, readonly `select`, `BODY.PEEK[]`, oversize skip, no password in repr/logs/errors); `GmailConnector` (`gmail.readonly`, refresh token OAuth, only `users.messages.list` / `users.messages.get?format=raw`, 401 single refresh, mocked httpx tests); `build_connector` factory decrypting Fernet secrets in memory; `sync_account` idempotent ingest→parse→extract with `last_sync`; Celery tasks `sync_account`, `parse_email`, beat `sync_all_accounts` (15 min via `SYNC_INTERVAL_MINUTES`), `POST /api/v1/accounts/{id}/sync` returns 202 queued or 503 when queue unavailable; upload runs the same parse+extract pipeline
 
 ## Test results
 ### Phase 0
@@ -45,11 +46,21 @@ Run against MySQL 8.4 compose container (local, host-published through a tempora
 - Limits verified: oversize (> 25 MB) rejected before parsing; > 200 parts; > 50 attachments; MIME nesting > 20; empty email; zip bomb ratio (5 MB zeros in a ~5 KB zip) and gzip bomb rejected without decompressing; nested archive depth allows 3 levels and rejects 4th; entry count/per-archive/total uncompressed caps; clean zip allowed
 - Service/API: parse updates subject/sender/received_at/raw_headers/body/status; zip-bomb upload stored as `failed` with `parse_error` (never reported safe), duplicate re-upload keeps one row; missing raw file marks failed
 
+### Phase 2.3 (incremental) and Phase 2 gate
+- `ruff check`/`format --check`/`mypy app` clean (45 files); pytest **155 passed, 1 skipped** locally with MySQL 8.4 (skip = Windows symlink privilege as above); backend coverage 89%
+- Link extraction: href+anchor text, plain-text URLs, IDN/punycode normalisation, anchor-vs-domain mismatch rules (subdomains/`www.` compatible, `paypal.com@evil.example` flagged, punycode anchor flagged), dedupe, non-http schemes skipped, 50-link cap with truncation log; DB rows persisted
+- Attachments: magic bytes override declared MIME (PNG declared as PDF, PDF declared as text), OOXML docx/xlsx/pptx classification, suspicious binaries → octet-stream, extension whitelist, display basename sanitised; attachment names `../../escape.txt` / `../invoice.pdf` cannot escape the storage dir (stored content-addressed path verified under `mail_store`, no outside file); inline images flagged; zip-bomb / zip-bomb uploads produce `failed` rows with `parse_error` and no attachment/link rows
+- IMAP: fake server asserts TLS `SSLContext` (CERT_REQUIRED), `select("INBOX", readonly=True)`, `uid("fetch", uid, "(RFC822.SIZE BODY.PEEK[])")`, no `store`/`expunge`/`copy`/`move`/`delete`, logout in finally, oversize skipped, password absent from repr/logs/errors; resync with same fake server creates no duplicate rows
+- Gmail: mocked `httpx.MockTransport` asserts token refresh POST + only GET `users/me/messages` / `users/me/messages/{id}?format=raw`, pagination, no modify/labels/trash/send paths, token cached, single refresh on 401, oversize/non-base64 raw skipped, failures carry no secrets; live OAuth remains blocked (see Blocked)
+- Sync/tasks: `sync_account` ingests+parses+extracts and is idempotent on second sync; 55-link email stores 50 `link` rows and logs `email_links_truncated`; `last_sync` updated; task `sync_account` returns ok/error summary and logs without secrets; `parse_email` task parses+extracts; beat `sync_all_accounts` queues only `active` accounts, survives enqueue errors, and beat schedule is registered (`sync-mailboxes`, 15 min); factory builds eml/imap/gmail connectors or raises `ConnectorConfigError` without leaking secrets
+- Sync API: admin `POST /accounts/{id}/sync` → 202 `{"account_id", "status":"queued"}` and enqueues id; unknown 404; queue failure 503; analyst/anonymous still 401/403
+- Phase 2 gate: parser fixture suite green; oversize (25 MB) and zip-bomb rejected safely; resync creates no duplicates (EML folder, IMAP fixture, upload, worker task) — ticked in `TASKS.md`
+
 ## Blocked / needs user
 - API keys for live checks (not needed for mocked tests / offline demo):
-  - `GROQ_API_KEY` (agent + explanations; live phases 5/7)
   - `VIRUSTOTAL_API_KEY` (hash lookup; live phase 6)
   - GeoLite2-City.mmdb + MaxMind licence key (geolocation; phase 4)
-  - `GMAIL_CLIENT_ID` / `GMAIL_CLIENT_SECRET` and an IMAP account/app password (live mailbox; phase 2)
+  - `GMAIL_CLIENT_ID` / `GMAIL_CLIENT_SECRET` (and a test mailbox OAuth consent) and an IMAP account/app password (live mailbox; both connectors are tested against fixtures/mocks)
+  - Note: `GROQ_API_KEY` was added by the user to the local gitignored `.env`; live Groq tests will be exercised once the agent/explain modules are implemented (phases 5/7).
 - Local Docker image builds for `api`/`worker` intermittently stall on PyPI downloads on this network; GitHub Actions `compose`/`backend` jobs are authoritative for image builds and tests.
 - Host port 3306 is occupied by the user's own MySQL; compose publishes no host ports for `mysql`/`redis` (internal-only networks). Local host-side DB tests use a temporary compose override mapping `127.0.0.1:13306` / `127.0.0.1:16379` (not committed).

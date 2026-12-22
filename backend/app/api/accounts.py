@@ -1,7 +1,7 @@
 """Admin-only mailbox account management.
 
 Secrets are encrypted at rest with Fernet; responses only expose ``has_secret``.
-Mailbox sync itself arrives in Phase 2; the sync route is an honest 501 stub.
+``POST /accounts/{id}/sync`` queues a read-only sync task via Celery.
 """
 
 from __future__ import annotations
@@ -16,7 +16,8 @@ from app.api.deps import require_admin
 from app.core.crypto import SecretConfigError, encrypt_secret
 from app.db.base import get_db
 from app.db.models import Analyst, MailAccount
-from app.schemas.account import AccountCreate, AccountOut
+from app.schemas.account import AccountCreate, AccountOut, AccountSyncOut
+from app.workers.tasks import enqueue_account_sync
 
 logger = logging.getLogger(__name__)
 
@@ -90,16 +91,32 @@ def create_account(
     return _to_out(account)
 
 
-@router.post("/{account_id}/sync", status_code=status.HTTP_501_NOT_IMPLEMENTED)
+@router.post(
+    "/{account_id}/sync",
+    response_model=AccountSyncOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
 def trigger_sync(
     account_id: int,
     admin: Analyst = Depends(require_admin),
     db: Session = Depends(get_db),
-) -> None:
+) -> AccountSyncOut:
     account = db.get(MailAccount, account_id)
     if account is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Account not found")
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Mailbox sync is implemented in Phase 2",
+    try:
+        enqueue_account_sync(account.account_id)
+    except Exception as exc:
+        logger.error(
+            "account_sync_enqueue_failed",
+            extra={"account_id": account.account_id, "error_type": type(exc).__name__},
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Mailbox sync queue is unavailable",
+        ) from exc
+    logger.info(
+        "account_sync_queued",
+        extra={"account_id": account.account_id, "queued_by": admin.analyst_id},
     )
+    return AccountSyncOut(account_id=account.account_id, status="queued")

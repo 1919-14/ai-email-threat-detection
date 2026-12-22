@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from datetime import datetime
 
 import pytest
+from app.api import accounts as accounts_module
 from app.api import status as status_module
 from app.core.config import get_settings
 from app.core.crypto import decrypt_secret
@@ -184,19 +185,48 @@ def test_create_account_returns_503_when_fernet_missing(
     assert db_session.scalars(select(MailAccount)).all() == []
 
 
-def test_sync_stub_returns_501_and_404(api_client: TestClient, db_session: Session) -> None:
+def test_sync_endpoint_queues_task_and_returns_404_for_unknown_account(
+    api_client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    queued: list[int] = []
+    monkeypatch.setattr(accounts_module, "enqueue_account_sync", queued.append)
     admin = make_user(db_session, "admin@example.com", "admin")
     headers = headers_for(admin)
     created = api_client.post("/api/v1/accounts", json=ACCOUNT_PAYLOAD, headers=headers)
     account_id = created.json()["account_id"]
 
-    not_implemented = api_client.post(f"/api/v1/accounts/{account_id}/sync", headers=headers)
+    accepted = api_client.post(f"/api/v1/accounts/{account_id}/sync", headers=headers)
     missing = api_client.post("/api/v1/accounts/999999/sync", headers=headers)
 
-    assert not_implemented.status_code == 501
-    assert not_implemented.json()["detail"] == "Mailbox sync is implemented in Phase 2"
+    assert accepted.status_code == 202
+    assert accepted.json() == {"account_id": account_id, "status": "queued"}
+    assert queued == [account_id]
+    assert ACCOUNT_PAYLOAD["secret"] not in accepted.text
     assert missing.status_code == 404
     assert missing.json()["detail"] == "Account not found"
+    assert queued == [account_id]
+
+
+def test_sync_endpoint_returns_503_when_queue_unavailable(
+    api_client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def _unavailable(account_id: int) -> None:
+        raise ConnectionError("broker down")
+
+    monkeypatch.setattr(accounts_module, "enqueue_account_sync", _unavailable)
+    admin = make_user(db_session, "admin@example.com", "admin")
+    headers = headers_for(admin)
+    created = api_client.post("/api/v1/accounts", json=ACCOUNT_PAYLOAD, headers=headers)
+    account_id = created.json()["account_id"]
+
+    response = api_client.post(f"/api/v1/accounts/{account_id}/sync", headers=headers)
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Mailbox sync queue is unavailable"
 
 
 def test_admin_status_returns_health_counts_and_last_sync(

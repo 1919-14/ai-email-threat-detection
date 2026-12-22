@@ -3,7 +3,7 @@ Do phases in order (4-6 may be parallel). Tick a phase only after its gate passe
 
 - [ ] Phase 0: Setup → tasks/phase_0_setup.md | gate: compose config valid; all services healthy; GET /health 200
 - [x] Phase 1: Database and auth → tasks/phase_1_database.md | gate: migrate up and down on empty MySQL; constraint tests; role access tests
-- [ ] Phase 2: Ingest and parsing → tasks/phase_2_ingest_parse.md | gate: parser fixtures pass; resync creates no duplicates; oversize and zip-bomb handled
+- [x] Phase 2: Ingest and parsing → tasks/phase_2_ingest_parse.md | gate: parser fixtures pass; resync creates no duplicates; oversize and zip-bomb handled
 - [ ] Phase 3: Vertical slice → tasks/phase_3_vertical_slice.md | gate: sample .eml produces report in UI; a crashing analyzer yields INCOMPLETE
 - [ ] Phase 4: Text and geolocation → tasks/phase_4_text_geo.md | gate: A5 metrics report; header fixtures including forged
 - [ ] Phase 5: Link analyzer and agent → tasks/phase_5_link_agent.md | gate: A7 fixture metrics; SSRF tests; injection and Groq-down tests
