@@ -314,6 +314,8 @@ def test_parse_email_task_and_missing_email(
         yield db_session
 
     monkeypatch.setattr(tasks, "session_scope", scope)
+    queued: list[int] = []
+    monkeypatch.setattr(tasks, "enqueue_email_analysis", queued.append)
     account = MailAccount(provider="eml", address="upload@example.test", auth_type="none")
     db_session.add(account)
     db_session.flush()
@@ -330,11 +332,13 @@ def test_parse_email_task_and_missing_email(
     assert parsed["email_id"] == result.email.email_id
     assert parsed["status"] == "parsed"
     assert parsed["error"] is None
+    assert queued == [result.email.email_id]
     db_session.refresh(result.email)
     assert result.email.status == "parsed"
     links = db_session.scalars(select(Link).where(Link.email_id == result.email.email_id)).all()
     assert [link.url for link in links] == ["https://example.test/a"]
     assert tasks.parse_email_task(999_999) == {"email_id": 999_999, "status": "not_found"}
+    assert queued == [result.email.email_id]  # missing email does not enqueue analysis
 
 
 def test_sync_all_accounts_queues_only_active_accounts_and_survives_enqueue_errors(

@@ -2,9 +2,9 @@
 
 ## Tasks
 - [x] Verdict schema, Analyzer base and registry
-- [ ] Celery parallel fan-out and join with timeouts
+- [x] Celery parallel fan-out and join with timeouts
 - [x] simple rule-based version of all 4 analyzers
-- [ ] RiskScorer and report storage
+- [x] RiskScorer and report storage
 - [ ] reports API, basic React list and detail
 
 ## Gate tests
