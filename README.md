@@ -15,12 +15,26 @@ Ingest -> Parse -> [ Text | Link | Image | Document ] in parallel -> Score -> Re
                                                                        (Explain & Feedback on demand)
 ```
 
-- **Text** — spam/phishing detection with fine-tuned Laya, sender IP trace + geolocation from headers.
-- **Link** — DNS/RDAP/TLS/lexical checks, sandboxed browser render, visual brand-clone match, page-source
-  review, and a bounded Groq tool-calling agent.
+- **Text** — spam/phishing detection with fine-tuned [Laya](https://github.com/nandhakishorm/laya),
+  sender IP trace + geolocation from headers.
+- **Link** — DNS/RDAP/TLS/lexical checks, sandboxed browser render, visual brand-clone match,
+  page-source review, and a bounded Groq tool-calling agent.
 - **Image** — magic bytes, appended data, embedded payload signatures, metadata and weak stego signals.
 - **Document** — PDF/Office static checks, YARA, VirusTotal hash lookup (never uploads), no-network sandbox.
 - **Score & report** — one 0–100 risk score with evidence, flagged `INCOMPLETE` if any module fails.
+
+## Services (`docker compose up --build`)
+
+| Service | Role | Networks |
+|---|---|---|
+| `api` | FastAPI REST API, auth, explain, feedback (`127.0.0.1:8000`) | core, web, outbound |
+| `worker` | Celery: ingest, parse, analyzers, scoring | core, render, outbound |
+| `beat` | Periodic mailbox sync scheduler | core |
+| `browser` | Isolated Playwright Chromium renderer for untrusted URLs | render, external |
+| `sandbox` | No-network document analysis worker (no network, read-only rootfs) | none |
+| `frontend` | React + Vite + Tailwind dashboard (`127.0.0.1:3000`) | web |
+| `mysql` | MySQL 8.4 database | core |
+| `redis` | Celery broker + cache | core |
 
 ## Planned stack
 
@@ -31,14 +45,33 @@ VirusTotal v3 · GeoLite2 · Playwright · React + Vite + Tailwind + Leaflet · 
 
 | Path | Purpose |
 |---|---|
-| [`context/`](context/) | Handoff pack: design docs `01`–`11`, diagrams, DB schema, phase task lists |
-| [`context/docs/diagrams/`](context/docs/diagrams/) | Flowchart, DFDs, use cases, ER, class and sequence diagrams |
-| [`merge_when_green.sh`](merge_when_green.sh) | Merges a PR only after every CI check has concluded `SUCCESS` |
-| `backend/`, `browser/`, `sandbox/`, `frontend/`, `ml/`, `samples/` | Application code (built from Phase 0 onward) |
+| `docs/` | Design docs `01`–`11` (context, architecture, DB, modules, API, stack, security, Docker, plan, acceptance, testing) and `docs/diagrams/` |
+| `design/design.md` | Hand-drawn design system followed by the frontend |
+| `db/schema.sql` | Canonical 11-table MySQL schema |
+| `tasks/` | Per-phase checklists and gate tests |
+| `AGENTS.md`, `TASKS.md`, `PROGRESS.md`, `DECISIONS.md` | Working rules and live project state |
+| `backend/` | FastAPI app, Alembic migrations, tests |
+| `browser/` | Playwright render micro-service |
+| `sandbox/` | No-network document sandbox worker |
+| `frontend/` | React dashboard |
+| `ml/` | Dataset scripts, training, evaluation, model reports |
+| `samples/` | Synthetic `.eml` and analyzer fixtures |
+| `scripts/merge_when_green.sh` | Merges a PR only after every CI check has concluded `SUCCESS` |
+| `.github/workflows/ci.yml` | CI: backend, frontend, compose validation and image builds |
 
-Start with [`context/AGENTS.md`](context/AGENTS.md), then
-[`context/docs/01_context.md`](context/docs/01_context.md) and
-[`context/TASKS.md`](context/TASKS.md).
+## Quick start
+
+```bash
+cp .env.example .env        # fill secrets: JWT_SECRET, FERNET_KEY, ADMIN_*, API keys (optional for demo)
+docker compose up --build -d
+docker compose ps           # all services healthy
+curl http://127.0.0.1:8000/health
+make test                   # backend pytest + frontend vitest
+```
+
+Open the dashboard at http://127.0.0.1:3000. Groq, VirusTotal, GeoLite2 and Gmail/IMAP keys are optional
+for the offline demo and tests; without them the affected checks report as unavailable/INCOMPLETE, never
+as safe.
 
 ## Roadmap
 
@@ -48,7 +81,5 @@ Tracked in GitHub Issues and Milestones:
 2. **M2 — Deep analyzers:** Phase 4 text + geolocation, Phase 5 link + Groq agent, Phase 6 image + document.
 3. **M3 — Harden & deliver:** Phase 7 explain, feedback & dashboard, Phase 8 harden/evaluate/deliver, Final audit (A1–A17).
 
-## Status
-
-Design and plan are complete; implementation starts at Phase 0. Every change lands through a branch, a PR
-with green CI, and a squash merge.
+Start with [`AGENTS.md`](AGENTS.md), then [`docs/01_context.md`](docs/01_context.md) and [`TASKS.md`](TASKS.md).
+Every change lands through a branch, a PR with green CI, and a squash merge.

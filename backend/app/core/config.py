@@ -1,0 +1,108 @@
+"""Application settings loaded from environment variables.
+
+Never log or print the values of secret settings. `.env.example` lists every
+supported variable; extra variables are ignored so the handoff pack's env file
+keeps working unchanged.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from urllib.parse import quote_plus
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEFAULT_RISK_WEIGHTS: dict[str, float] = {
+    "text": 0.6,
+    "link": 0.9,
+    "image": 0.5,
+    "document": 0.95,
+}
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    app_name: str = "AI Email Threat Platform"
+    app_version: str = "0.1.0"
+    app_env: str = "development"
+    log_level: str = "INFO"
+
+    # Database / queue
+    mysql_database: str = "threatdb"
+    mysql_user: str = "threat"
+    mysql_password: str = ""
+    mysql_root_password: str = ""
+    database_url: str = ""
+    redis_url: str = "redis://redis:6379/0"
+
+    # Auth / crypto
+    jwt_secret: str = ""
+    fernet_key: str = ""
+    admin_email: str = ""
+    admin_password: str = ""
+
+    # External services (names only in logs!)
+    llm_provider: str = "groq"
+    groq_api_key: str = ""
+    groq_model_explain: str = "openai/gpt-oss-120b"
+    groq_model_agent: str = "openai/gpt-oss-20b"
+    virustotal_api_key: str = ""
+    geoip_db_path: str = "/models/GeoLite2-City.mmdb"
+    gmail_client_id: str = ""
+    gmail_client_secret: str = ""
+    imap_host: str = ""
+    imap_user: str = ""
+    imap_password: str = ""
+    live_link_rendering: bool = False
+
+    # Limits / scoring
+    max_email_bytes: int = 25 * 1024 * 1024
+    max_links_per_email: int = 50
+    max_archive_depth: int = 3
+    max_archive_ratio: int = 100
+    risk_weight_text: float = 0.6
+    risk_weight_link: float = 0.9
+    risk_weight_image: float = 0.5
+    risk_weight_document: float = 0.95
+
+    @property
+    def effective_database_url(self) -> str:
+        """DATABASE_URL if provided, otherwise build one from MYSQL_* values."""
+        if self.database_url:
+            return self.database_url
+        user = quote_plus(self.mysql_user)
+        password = quote_plus(self.mysql_password)
+        return f"mysql+pymysql://{user}:{password}@mysql:3306/{self.mysql_database}"
+
+    @property
+    def risk_weights(self) -> dict[str, float]:
+        return {
+            "text": self.risk_weight_text,
+            "link": self.risk_weight_link,
+            "image": self.risk_weight_image,
+            "document": self.risk_weight_document,
+        }
+
+    def configured_secret_names(self) -> list[str]:
+        """Names (never values) of secrets that are set, for startup diagnostics."""
+        mapping = {
+            "GROQ_API_KEY": self.groq_api_key,
+            "VIRUSTOTAL_API_KEY": self.virustotal_api_key,
+            "GMAIL_CLIENT_ID": self.gmail_client_id,
+            "GMAIL_CLIENT_SECRET": self.gmail_client_secret,
+            "IMAP_PASSWORD": self.imap_password,
+            "JWT_SECRET": self.jwt_secret,
+            "FERNET_KEY": self.fernet_key,
+        }
+        return sorted(name for name, value in mapping.items() if value)
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()
