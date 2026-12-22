@@ -1,9 +1,9 @@
 # Phase 3: Vertical slice
 
 ## Tasks
-- [ ] Verdict schema, Analyzer base and registry
+- [x] Verdict schema, Analyzer base and registry
 - [ ] Celery parallel fan-out and join with timeouts
-- [ ] simple rule-based version of all 4 analyzers
+- [x] simple rule-based version of all 4 analyzers
 - [ ] RiskScorer and report storage
 - [ ] reports API, basic React list and detail
 
