@@ -1,5 +1,5 @@
 # Progress
-Current phase: 1 (next)
+Current phase: 2 (next); Phase 1 complete
 
 ## Environment (inspected 2026-12-22)
 - Windows 11 Home, i7-13620H (10C/16T), 16 GB RAM, NVIDIA RTX 4050 Laptop 6 GB, 121 GB free disk
@@ -12,12 +12,26 @@ Current phase: 1 (next)
 - Repo created (public) with description, 20 topics, 10 issues (#1-#10), 3 milestones, phase/area labels
 - Design system written to `design/design.md`; hand-drawn tokens/primitives in `frontend/src/theme` and `frontend/src/components`
 - Phase 0: root layout promoted from `context/`, backend FastAPI skeleton with `/health` + `/api/v1/health`, JSON logging with redaction, Celery worker/beat skeleton, browser + sandbox + frontend skeletons, Docker Compose with per-service healthchecks and network isolation, Makefile, GitHub Actions CI (`backend`, `frontend`, `compose`)
+- Phase 1.1 (#12, PR #38): SQLAlchemy 2 models for all 11 canonical tables, Alembic initial migration `0001_initial`, constraint/cascade/migration tests
+- Phase 1.2 (#13, PR #39): Argon2id password hashing, HS256 JWT login/me, DB-authoritative RBAC dependencies, idempotent admin seed (`python -m app.db.seed`) wired into the api start command after `alembic upgrade head`
+- Phase 1.3 (#14): Fernet secret encryption (`app/core/crypto.py`), admin-only `/api/v1/accounts` (create/list, secret encrypted at rest, only `has_secret` exposed, sync 501 stub) and `/api/v1/status`
 
-## Test results (Phase 0)
+## Test results
+### Phase 0
 - Backend: ruff clean, mypy clean (11 files), pytest 14 passed
 - Frontend: eslint clean, tsc clean, vitest 3 passed, vite build OK
-- Docker Compose: config valid; full stack health verified (see below)
-- CI: workflow green on Phase 0 PR; required checks + branch protection on `main` verified
+- Docker Compose: config valid. CI `compose` job builds all images on GitHub runners. Local host full-stack bring-up is still blocked by intermittent PyPI timeouts while building the `api`/`worker` images on this network (see Blocked); local stack `/health` verification will be recorded when the build completes.
+- CI: workflow green on Phase 0 PR (#11); required checks + branch protection on `main` verified
+
+### Phase 1 (gate)
+Run against MySQL 8.4 compose container (local, host-published through a temporary override on `127.0.0.1:13306`) and in CI `backend` job (MySQL 8.4 + Redis services):
+- `ruff check` clean, `ruff format --check` clean, `mypy app` clean (25 files)
+- `pytest`: **70 passed** (no skips when `DATABASE_URL` points at MySQL; DB tests skip only when no database is reachable, e.g. plain `pytest` without `DATABASE_URL`)
+- Gate items:
+  - Migrate up/down on empty MySQL: `test_migrations.py` runs `upgrade head` → `downgrade base` → `upgrade head`, compares all 11 tables' columns against `db/schema.sql`, checks unique keys/FKs/cascade rules (passed in CI and locally)
+  - Constraint tests: `test_db_models.py` (duplicate message hash per account, duplicate report per email, FK violations, one-to-one uniques, invalid enums, cascades, restrict deletes, JSON/Decimal/defaults) (passed)
+  - Role access tests: `test_auth.py`, `test_accounts.py` (401 anonymous, 403 analyst on admin routes, admin 200, forged `role=admin` claim for an analyst rejected using DB role, deleted-user token rejected, missing `JWT_SECRET` → 503) (passed)
+  - No decrypted secret or password hash leaves the API: login response has no password/hash; account responses expose only `has_secret`; secrets/hashes absent from captured logs (`test_auth.py`, `test_accounts.py`, `test_crypto.py`, `test_seed.py`) (passed)
 
 ## Blocked / needs user
 - API keys for live checks (not needed for mocked tests / offline demo):
@@ -25,4 +39,5 @@ Current phase: 1 (next)
   - `VIRUSTOTAL_API_KEY` (hash lookup; live phase 6)
   - GeoLite2-City.mmdb + MaxMind licence key (geolocation; phase 4)
   - `GMAIL_CLIENT_ID` / `GMAIL_CLIENT_SECRET` and an IMAP account/app password (live mailbox; phase 2)
-- GitHub Actions / Docker live verification steps will be filled in as phases complete
+- Local Docker image builds for `api`/`worker` intermittently stall on PyPI downloads on this network; GitHub Actions `compose`/`backend` jobs are authoritative for image builds and tests.
+- Host port 3306 is occupied by the user's own MySQL; compose publishes no host ports for `mysql`/`redis` (internal-only networks). Local host-side DB tests use a temporary compose override mapping `127.0.0.1:13306` / `127.0.0.1:16379` (not committed).

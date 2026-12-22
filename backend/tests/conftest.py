@@ -10,6 +10,7 @@ from alembic.config import Config
 from app.core.config import get_settings
 from app.db.base import get_db
 from app.main import app
+from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
@@ -24,6 +25,7 @@ def _test_env() -> Iterator[None]:
     os.environ.setdefault("JWT_SECRET", "test-jwt-secret-not-for-production")
     os.environ.setdefault("ADMIN_EMAIL", "admin@example.com")
     os.environ.setdefault("ADMIN_PASSWORD", "test-admin-password")
+    os.environ.setdefault("FERNET_KEY", Fernet.generate_key().decode("ascii"))
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
