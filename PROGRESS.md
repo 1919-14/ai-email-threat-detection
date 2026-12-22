@@ -1,5 +1,5 @@
 # Progress
-Current phase: 3 (next); Phase 2 complete
+Current phase: 3 (in progress); Phase 2 complete
 
 ## Environment (inspected 2026-12-22)
 - Windows 11 Home, i7-13620H (10C/16T), 16 GB RAM, NVIDIA RTX 4050 Laptop 6 GB, 121 GB free disk
@@ -55,6 +55,18 @@ Run against MySQL 8.4 compose container (local, host-published through a tempora
 - Sync/tasks: `sync_account` ingests+parses+extracts and is idempotent on second sync; 55-link email stores 50 `link` rows and logs `email_links_truncated`; `last_sync` updated; task `sync_account` returns ok/error summary and logs without secrets; `parse_email` task parses+extracts; beat `sync_all_accounts` queues only `active` accounts, survives enqueue errors, and beat schedule is registered (`sync-mailboxes`, 15 min); factory builds eml/imap/gmail connectors or raises `ConnectorConfigError` without leaking secrets
 - Sync API: admin `POST /accounts/{id}/sync` → 202 `{"account_id", "status":"queued"}` and enqueues id; unknown 404; queue failure 503; analyst/anonymous still 401/403
 - Phase 2 gate: parser fixture suite green; oversize (25 MB) and zip-bomb rejected safely; resync creates no duplicates (EML folder, IMAP fixture, upload, worker task) — ticked in `TASKS.md`
+
+### Phase 3.1 (incremental)
+- `ruff check`/`format --check`/`mypy app` clean (54 files); pytest **177 passed, 1 skipped** locally with MySQL 8.4 (skip = Windows symlink privilege); backend coverage 91%
+- Verdict contract (`app/schemas/verdict.py`): `{module: text|link|image|document, status: ok|partial|failed|skipped, label, score 0..1 clamped & finite, evidence: [{code, severity, detail}], model_version, duration_ms}`, extra fields forbidden
+- `Analyzer` base + `register_analyzer` decorator + single registry (`app/analyzers/registry.py`) exposing `registered_modules()` in canonical order, `create_analyzer(s)`, duplicate/invalid/missing registration errors; `Analyzer.run()` measures `duration_ms` and converts any exception into a `failed` verdict with `analyzer_error` evidence (never raises, never logs the exception message)
+- Four `rules-v0` analyzers (registered on import of `app.analyzers`):
+  - `TextAnalyzer`: urgency / credential-request / financial-lure / threat keyword rules over subject + body; phishing fixture scores ≥ 0.75 (malicious), clean mail 0.0 (clean), empty mail skipped
+  - `LinkAnalyzer`: offline only (no network I/O); IP hosts, shorteners, punycode, conservative brand look-alikes (`paypa1`, `paypalsecure`, `paypal-secure`, `paypal.evil.example`, `micros0ft`, `g00gle`, `app1e`; legitimate `www.paypal.com`, `appleid.apple.com`, `mail.google.com`, `login.microsoftonline.com`, `pineapple.example`, `notpaypal.example` stay clean), anchor/domain mismatch, suspicious TLDs, nonstandard ports, userinfo obfuscation, insecure http; evidence aggregated per code ("2 item(s) ...")
+  - `ImageAnalyzer`: magic bytes vs declared type and vs filename extension, appended data after PNG IEND / JPEG EOI / GIF trailer / BMP declared size, embedded archive/executable signatures, SVG active content, excessive pixel dimensions, malformed header; clean PNG/JPEG/SVG score 0.0; unreadable attachment bytes mark the module `failed` (INCOMPLETE), no image attachments → `skipped`
+  - `DocumentAnalyzer`: static only; EICAR test signature, executable and archive signatures, extension/signature mismatches, PDF `/JavaScript` `/JS` `/OpenAction` `/AA` `/Launch` `/EmbeddedFile` `/RichMedia` `/XFA`, OOXML VBA macro project, legacy OLE container note; clean PDF/DOCX score 0.0; unreadable attachment → `failed`; images excluded (handled by image analyzer)
+- `EmailContext` snapshot loader (`app/analyzers/context.py`) reads persisted links + attachment bytes (missing files become `data=None`, surfaced as `failed`, not clean)
+- Unit tests in `test_analyzers.py` cover suspicious/clean fixtures per analyzer, clamped scores, evidence codes, registry rules, crash-to-failed, and DB-backed context loading
 
 ## Blocked / needs user
 - API keys for live checks (not needed for mocked tests / offline demo):
