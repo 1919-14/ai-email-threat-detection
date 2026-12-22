@@ -7,6 +7,7 @@ application settings (``DATABASE_URL`` or the ``MYSQL_*`` values).
 
 from __future__ import annotations
 
+import sys
 from logging.config import fileConfig
 
 from alembic import context
@@ -16,8 +17,10 @@ from sqlalchemy import create_engine, pool
 
 config = context.config
 
-if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+# Configure Alembic CLI logging, but leave the application/test logging untouched
+# when migrations are invoked in-process (e.g. from pytest fixtures).
+if config.config_file_name is not None and "pytest" not in sys.modules:
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 
