@@ -1,0 +1,10 @@
+From: sender@example.org
+To: victim@example.com
+Subject: Bad charset test
+Date: Mon, 21 Dec 2026 12:00:00 -0500
+Message-ID: <charset-001@example.org>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="x-bogus-charset"
+Content-Transfer-Encoding: base64
+
+Y2Fm6SBib2R5IHdpdGggYmFkIGNoYXJzZXQ=

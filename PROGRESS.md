@@ -15,7 +15,8 @@ Current phase: 2 (next); Phase 1 complete
 - Phase 1.1 (#12, PR #38): SQLAlchemy 2 models for all 11 canonical tables, Alembic initial migration `0001_initial`, constraint/cascade/migration tests
 - Phase 1.2 (#13, PR #39): Argon2id password hashing, HS256 JWT login/me, DB-authoritative RBAC dependencies, idempotent admin seed (`python -m app.db.seed`) wired into the api start command after `alembic upgrade head`
 - Phase 1.3 (#14, PR #40): Fernet secret encryption (`app/core/crypto.py`), admin-only `/api/v1/accounts` (create/list, secret encrypted at rest, only `has_secret` exposed, sync 501 stub) and `/api/v1/status`
-- Phase 2.1 (#15): raw MIME storage on `mail_store` (`MAIL_STORE_DIR`, content-addressed paths, atomic writes), idempotent ingest on `(account_id, message_hash)`, `MailConnector.fetch_new_emails()` + `EmlFolderConnector`, `POST /api/v1/emails/upload` (admin + analyst, streaming 25 MB limit, 201/200 duplicate, 413/422 errors)
+- Phase 2.1 (#15, PR #41): raw MIME storage on `mail_store` (`MAIL_STORE_DIR`, content-addressed paths, atomic writes), idempotent ingest on `(account_id, message_hash)`, `MailConnector.fetch_new_emails()` + `EmlFolderConnector`, `POST /api/v1/emails/upload` (admin + analyst, streaming 25 MB limit, 201/200 duplicate, 413/422 errors)
+- Phase 2.2 (#16): `EmailParser` (stdlib `email` + `policy.default`) for headers, decoded text/HTML, quoted-printable/base64, bad charsets, nested `message/rfc822`, malformed MIME; limits (25 MB, parts, attachments, MIME depth, body caps) and `ArchiveGuard` zip/gzip bomb bounds (depth 3, ratio 100, entries, per-archive/total uncompressed caps); migration `0002_email_parse_error` adds `email.parse_error`; `parse_email_row` updates status `fetched -> parsed | failed` with recorded reason; upload parses immediately; fixture suite in `backend/tests/fixtures/emails/`
 
 ## Test results
 ### Phase 0
@@ -37,6 +38,12 @@ Run against MySQL 8.4 compose container (local, host-published through a tempora
 ### Phase 2.1 (incremental)
 - `ruff check`/`format --check`/`mypy app` clean; pytest **95 passed, 1 skipped** locally with MySQL 8.4 (the skip is a symlink test that needs privileges on Windows; it runs on Linux CI)
 - Covered: content-addressed raw file write + row creation, duplicate upload/resync returns existing row and single file, `message_id` extraction/fallback/truncation, upload 413 while reading and 422 for bad extension/empty/missing file, auth (401 anonymous, analyst and admin allowed), oversize skip in connector/service, no email body in responses or logs
+
+### Phase 2.2 (incremental)
+- `ruff check`/`format --check`/`mypy app` clean (35 files); pytest **120 passed, 1 skipped** locally with MySQL 8.4 (skip = Windows symlink privilege as above); backend coverage 90%
+- Parser fixtures pass: multipart/alternative (RFC 2047 subject, quoted-printable + base64, decoded text/HTML), HTML-only (date to UTC, HTML fallback in `body`), nested `message/rfc822` (inner body + attachment), bad charset (latin-1 fallback), malformed MIME, raw garbage bytes, folded Message-ID, inline image `cid`
+- Limits verified: oversize (> 25 MB) rejected before parsing; > 200 parts; > 50 attachments; MIME nesting > 20; empty email; zip bomb ratio (5 MB zeros in a ~5 KB zip) and gzip bomb rejected without decompressing; nested archive depth allows 3 levels and rejects 4th; entry count/per-archive/total uncompressed caps; clean zip allowed
+- Service/API: parse updates subject/sender/received_at/raw_headers/body/status; zip-bomb upload stored as `failed` with `parse_error` (never reported safe), duplicate re-upload keeps one row; missing raw file marks failed
 
 ## Blocked / needs user
 - API keys for live checks (not needed for mocked tests / offline demo):

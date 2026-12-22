@@ -10,3 +10,4 @@ class EmailUploadOut(BaseModel):
     message_hash: str
     status: str
     duplicate: bool
+    parse_error: str | None = None

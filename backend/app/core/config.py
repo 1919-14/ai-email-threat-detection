@@ -68,8 +68,14 @@ class Settings(BaseSettings):
     # Limits / scoring
     max_email_bytes: int = 25 * 1024 * 1024
     max_links_per_email: int = 50
+    max_email_parts: int = 200
+    max_email_attachments: int = 50
+    max_mime_depth: int = 20
     max_archive_depth: int = 3
     max_archive_ratio: int = 100
+    max_archive_entries: int = 1000
+    max_archive_uncompressed_bytes: int = 50 * 1024 * 1024
+    max_total_uncompressed_bytes: int = 100 * 1024 * 1024
     risk_weight_text: float = 0.6
     risk_weight_link: float = 0.9
     risk_weight_image: float = 0.5

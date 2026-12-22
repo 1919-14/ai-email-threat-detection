@@ -1,0 +1,20 @@
+From: "Acme Security" <security@acme.example>
+To: victim@example.com
+Subject: =?utf-8?B?VXJnZW50OiB2ZXJpZnkgeW91ciBhY2NvdW50?=
+Date: Tue, 22 Dec 2026 10:30:00 +0000
+Message-ID: <alt-001@acme.example>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="alt-boundary"
+
+--alt-boundary
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Hello =E2=9C=93 please verify: https://acme.example/login?x=3D1
+--alt-boundary
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: base64
+
+PGh0bWw+PGJvZHk+PHA+SGVsbG8gJiMxMDAwMzsgcGxlYXNlIDxhIGhyZWY9Imh0dHBzOi8vYWNt
+ZS5leGFtcGxlL2xvZ2luP3g9MSI+dmVyaWZ5PC9hPjwvcD48L2JvZHk+PC9odG1sPg==
+--alt-boundary--

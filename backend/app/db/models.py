@@ -97,6 +97,8 @@ class Email(Base):
         default="fetched",
         server_default="fetched",
     )
+    # Documented addition to the canonical ER (docs/03): rejection reason code/detail.
+    parse_error: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     account: Mapped[MailAccount] = relationship(back_populates="emails")
     sender_geo: Mapped[SenderGeo | None] = relationship(

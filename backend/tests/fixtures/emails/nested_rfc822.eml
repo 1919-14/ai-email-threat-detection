@@ -1,0 +1,35 @@
+From: forwarder@example.com
+To: victim@example.com
+Subject: Fwd: Inner notice
+Date: Wed, 23 Dec 2026 08:00:00 +0530
+Message-ID: <outer-001@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="outer-bound"
+
+--outer-bound
+Content-Type: text/plain; charset="utf-8"
+
+Please see the forwarded message below.
+--outer-bound
+Content-Type: message/rfc822
+Content-Disposition: inline
+
+From: inner@example.com
+Subject: Inner notice
+Date: Tue, 22 Dec 2026 09:00:00 +0000
+Message-ID: <inner-001@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="inner-bound"
+
+--inner-bound
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: base64
+
+SW5uZXIgYm9keSB3aXRoIHRyYXBwaW5nOiBodHRwczovL2V2aWwuZXhhbXBsZS9sb2dpbg==
+--inner-bound
+Content-Type: text/plain; name="inner-notes.txt"
+Content-Disposition: attachment; filename="inner-notes.txt"
+
+attached notes inside forwarded message
+--inner-bound--
+--outer-bound--

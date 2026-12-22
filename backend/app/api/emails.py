@@ -12,6 +12,7 @@ from app.core.config import get_settings
 from app.db.base import get_db
 from app.db.models import Analyst
 from app.ingest.service import get_or_create_upload_account, ingest_raw_email
+from app.parsing.service import parse_email_row
 from app.schemas.email import EmailUploadOut
 
 logger = logging.getLogger(__name__)
@@ -61,6 +62,8 @@ async def upload_email(
 
     account = get_or_create_upload_account(db)
     result = ingest_raw_email(db, account, bytes(buffer))
+    if result.email.status != "parsed":
+        parse_email_row(db, result.email)
     db.commit()
     db.refresh(result.email)
 
@@ -82,4 +85,5 @@ async def upload_email(
         message_hash=result.email.message_hash,
         status=result.email.status,
         duplicate=not result.created,
+        parse_error=result.email.parse_error,
     )
