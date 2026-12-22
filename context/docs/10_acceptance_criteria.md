@@ -1,0 +1,18 @@
+# Acceptance criteria (numeric targets are proposed)
+- [ ] A1 Clean clone + .env + `docker compose up --build`: all services healthy.
+- [ ] A2 Admin can log in, add an account and see system status; analyst cannot use admin APIs.
+- [ ] A3 .eml upload and IMAP sync work; Gmail works with real OAuth credentials; no duplicates on resync; mail stays unread.
+- [ ] A4 Parser passes the fixture suite (multipart, HTML, nested, bad charset, attachments, malformed).
+- [ ] A5 Text: F1 ≥ 0.95 and false-positive rate ≤ 3% on a held-out set; metrics vs baseline documented.
+- [ ] A6 Sender IP/geo shown when present, "unavailable" otherwise.
+- [ ] A7 Link: recall ≥ 0.85 and precision ≥ 0.85 on ≥50 labelled local fixtures; brand clone detected.
+- [ ] A8 Agent stays within step/time limits, survives prompt-injection fixtures, works with Groq down.
+- [ ] A9 Image fixtures (appended data, fake extension, embedded archive) flagged; clean images not.
+- [ ] A10 EICAR, macro and PDF-JavaScript fixtures flagged; sandbox verified to have no network.
+- [ ] A11 Every processed email has one report with four module results; failures show INCOMPLETE.
+- [ ] A12 Explain calls Groq only on click; second click uses the saved text.
+- [ ] A13 Feedback saved and exportable.
+- [ ] A14 SSRF, auth, XSS and secret-leak tests pass.
+- [ ] A15 Typical email (no live rendering) reported in ≤ 30 s on CPU.
+- [ ] A16 Backend coverage ≥ 70%; e2e demo test passes; `make demo` seeds and runs the demo.
+- [ ] A17 README, setup guide, model card, limitations and viva demo script written.

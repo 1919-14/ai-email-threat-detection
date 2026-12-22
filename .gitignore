@@ -1,0 +1,32 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# Runtime data and models
+models/
+data/
+*.db
+*.sqlite3
+
+# Local copies of source assets (canonical copies live in context/docs/diagrams/)
+/*.png
+/*.jpeg
+/*.jpg
+/*.pptx
