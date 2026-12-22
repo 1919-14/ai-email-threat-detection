@@ -1,9 +1,12 @@
 """Celery application shared by worker and beat.
 
-Import path used by Docker Compose: ``app.workers.celery_app``.
+Import path used by Docker Compose: ``app.workers.celery_app``. Beat runs a
+periodic sync fan-out over all active mail accounts.
 """
 
 from __future__ import annotations
+
+from datetime import timedelta
 
 from celery import Celery
 
@@ -27,7 +30,13 @@ celery_app.conf.update(
     task_track_started=True,
     worker_hijack_root_logger=False,
     broker_connection_retry_on_startup=True,
-    beat_schedule={},
+    task_publish_retry=False,
+    beat_schedule={
+        "sync-mailboxes": {
+            "task": "app.workers.tasks.sync_all_accounts",
+            "schedule": timedelta(minutes=max(1, settings.sync_interval_minutes)),
+        },
+    },
 )
 
 # Celery's `-A app.workers.celery_app` looks for an attribute called `app` first.

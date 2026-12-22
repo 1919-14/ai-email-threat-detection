@@ -58,6 +58,7 @@ class Settings(BaseSettings):
     gmail_client_id: str = ""
     gmail_client_secret: str = ""
     imap_host: str = ""
+    imap_port: int = 993
     imap_user: str = ""
     imap_password: str = ""
     live_link_rendering: bool = False
@@ -76,6 +77,7 @@ class Settings(BaseSettings):
     max_archive_entries: int = 1000
     max_archive_uncompressed_bytes: int = 50 * 1024 * 1024
     max_total_uncompressed_bytes: int = 100 * 1024 * 1024
+    sync_interval_minutes: int = 15
     risk_weight_text: float = 0.6
     risk_weight_link: float = 0.9
     risk_weight_image: float = 0.5

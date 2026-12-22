@@ -19,7 +19,7 @@ from email.parser import BytesParser
 from email.utils import parsedate_to_datetime
 
 from app.core.config import Settings, get_settings
-from app.ingest.service import extract_message_id
+from app.core.message import extract_message_id
 from app.parsing.archive import ArchiveGuard, ArchiveLimitError, ArchiveLimits, archive_kind
 
 logger = logging.getLogger(__name__)

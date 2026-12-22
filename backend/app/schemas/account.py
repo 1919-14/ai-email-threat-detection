@@ -34,3 +34,8 @@ class AccountOut(BaseModel):
     last_sync: datetime | None
     status: str
     has_secret: bool
+
+
+class AccountSyncOut(BaseModel):
+    account_id: int
+    status: str

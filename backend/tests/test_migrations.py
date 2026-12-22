@@ -64,6 +64,7 @@ EXPECTED_COLUMNS = {
         "final_url",
         "dns_result",
         "screenshot_path",
+        "is_domain_mismatch",
     ],
     "attachment": [
         "attachment_id",
@@ -141,7 +142,7 @@ def test_columns_match_canonical_schema(migrated_db: Config, db_url: str) -> Non
     Additions are listed in docs/03_database.md as "Additions to the ER
     (proposed)"; `email.parse_error` is the only one added beyond db/schema.sql.
     """
-    documented_additions = {"parse_error": {"email"}}
+    documented_additions = {"parse_error": {"email"}, "is_domain_mismatch": {"link"}}
     engine = create_engine(db_url)
     try:
         with engine.connect() as connection:

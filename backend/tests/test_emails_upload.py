@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from app.core.config import get_settings
 from app.core.security import create_access_token
-from app.db.models import Analyst, Email, MailAccount
+from app.db.models import Analyst, Attachment, Email, Link, MailAccount
 from app.ingest.service import UPLOAD_ACCOUNT_ADDRESS
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
@@ -297,3 +297,70 @@ def test_upload_zip_bomb_is_recorded_as_failed_not_reported_safe(
     assert row.status == "failed"
     assert row.parse_error is not None and row.parse_error.startswith("zip_bomb:")
     assert row.body is None
+    assert db_session.scalar(select(func.count()).select_from(Attachment)) == 0
+    assert db_session.scalar(select(func.count()).select_from(Link)) == 0
+
+
+def test_upload_parses_and_extracts_links_and_attachments(
+    api_client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    store_dir = configure_storage(monkeypatch, tmp_path)
+    analyst = make_user(db_session, "analyst@example.com", "analyst")
+    headers = headers_for(analyst)
+    pdf = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n"
+    encoded_pdf = base64.encodebytes(pdf).decode("ascii").replace("\n", "\r\n").strip()
+    raw = (
+        "From: sender@evil.example\r\n"
+        "To: victim@example.com\r\n"
+        "Subject: Extracted upload\r\n"
+        "Message-ID: <upload-extract-1@evil.example>\r\n"
+        "MIME-Version: 1.0\r\n"
+        'Content-Type: multipart/mixed; boundary="mix-bound"\r\n'
+        "\r\n"
+        "--mix-bound\r\n"
+        'Content-Type: text/html; charset="utf-8"\r\n'
+        "\r\n"
+        '<a href="https://evil.example/login">https://www.paypal.com/signin</a>\r\n'
+        "--mix-bound\r\n"
+        'Content-Type: application/octet-stream; name="../../invoice.pdf"\r\n'
+        'Content-Disposition: attachment; filename="../../invoice.pdf"\r\n'
+        "Content-Transfer-Encoding: base64\r\n"
+        "\r\n"
+        f"{encoded_pdf}\r\n"
+        "--mix-bound--\r\n"
+    ).encode()
+
+    first = upload(api_client, headers, raw, name="extract.eml")
+
+    assert first.status_code == 201
+    body = first.json()
+    assert body["status"] == "parsed"
+    email_id = body["email_id"]
+    links = db_session.scalars(select(Link).where(Link.email_id == email_id)).all()
+    assert len(links) == 1
+    assert links[0].url == "https://evil.example/login"
+    assert links[0].is_domain_mismatch is True
+
+    attachments = db_session.scalars(
+        select(Attachment).where(Attachment.email_id == email_id)
+    ).all()
+    assert len(attachments) == 1
+    attachment = attachments[0]
+    assert attachment.file_type == "application/pdf"
+    assert attachment.file_name is not None
+    assert "/" not in attachment.file_name and "\\" not in attachment.file_name
+    assert attachment.file_path is not None
+    stored = Path(attachment.file_path)
+    assert stored.is_relative_to(store_dir.resolve())
+    assert stored.read_bytes() == pdf
+    assert stored.name == f"{attachment.sha256}.pdf"
+    assert not (tmp_path / "invoice.pdf").exists()
+
+    duplicate = upload(api_client, headers, raw, name="extract.eml")
+    assert duplicate.status_code == 200
+    assert duplicate.json()["duplicate"] is True
+    assert db_session.scalar(select(func.count()).select_from(Link)) == 1
+    assert db_session.scalar(select(func.count()).select_from(Attachment)) == 1

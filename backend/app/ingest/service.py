@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-import hashlib
 import logging
 from dataclasses import dataclass
-from email import policy
-from email.parser import BytesHeaderParser
 from pathlib import Path
 
 from sqlalchemy import select
@@ -14,6 +11,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.message import (
+    MESSAGE_ID_MAX_LENGTH,
+    compute_message_hash,
+    extract_message_id,
+)
 from app.db.models import Email, MailAccount
 from app.ingest.connectors import MailConnector, MailTooLargeError
 from app.ingest.storage import RawMailStore
@@ -22,7 +24,19 @@ logger = logging.getLogger(__name__)
 
 UPLOAD_ACCOUNT_ADDRESS = "local-uploads@localhost"
 UPLOAD_ACCOUNT_PROVIDER = "eml"
-MESSAGE_ID_MAX_LENGTH = 512
+
+__all__ = [
+    "MESSAGE_ID_MAX_LENGTH",
+    "UPLOAD_ACCOUNT_ADDRESS",
+    "UPLOAD_ACCOUNT_PROVIDER",
+    "IngestResult",
+    "IngestSummary",
+    "compute_message_hash",
+    "extract_message_id",
+    "get_or_create_upload_account",
+    "ingest_connector_emails",
+    "ingest_raw_email",
+]
 
 
 @dataclass(frozen=True)
@@ -37,32 +51,6 @@ class IngestSummary:
     created: int
     duplicates: int
     skipped: int
-
-
-def compute_message_hash(raw_bytes: bytes) -> str:
-    """SHA-256 hex digest of the exact raw MIME bytes."""
-    return hashlib.sha256(raw_bytes).hexdigest()
-
-
-def extract_message_id(raw_bytes: bytes, fallback: str) -> str:
-    """Return the unfolded Message-ID header, or ``fallback`` when absent/unusable.
-
-    Uses the permissive ``compat32`` policy so a folded (or slightly malformed)
-    Message-ID is kept whole and normalised to single spaces instead of being
-    truncated by the strict header parser.
-    """
-    value: object | None = None
-    try:
-        headers = BytesHeaderParser(policy=policy.compat32).parsebytes(raw_bytes)
-        value = headers.get("Message-ID")
-    except (ValueError, TypeError, IndexError, UnicodeError):
-        value = None
-    if value is None:
-        return fallback
-    cleaned = " ".join(str(value).split())
-    if not cleaned:
-        return fallback
-    return cleaned[:MESSAGE_ID_MAX_LENGTH]
 
 
 def get_or_create_upload_account(session: Session) -> MailAccount:
