@@ -14,7 +14,8 @@ Current phase: 2 (next); Phase 1 complete
 - Phase 0: root layout promoted from `context/`, backend FastAPI skeleton with `/health` + `/api/v1/health`, JSON logging with redaction, Celery worker/beat skeleton, browser + sandbox + frontend skeletons, Docker Compose with per-service healthchecks and network isolation, Makefile, GitHub Actions CI (`backend`, `frontend`, `compose`)
 - Phase 1.1 (#12, PR #38): SQLAlchemy 2 models for all 11 canonical tables, Alembic initial migration `0001_initial`, constraint/cascade/migration tests
 - Phase 1.2 (#13, PR #39): Argon2id password hashing, HS256 JWT login/me, DB-authoritative RBAC dependencies, idempotent admin seed (`python -m app.db.seed`) wired into the api start command after `alembic upgrade head`
-- Phase 1.3 (#14): Fernet secret encryption (`app/core/crypto.py`), admin-only `/api/v1/accounts` (create/list, secret encrypted at rest, only `has_secret` exposed, sync 501 stub) and `/api/v1/status`
+- Phase 1.3 (#14, PR #40): Fernet secret encryption (`app/core/crypto.py`), admin-only `/api/v1/accounts` (create/list, secret encrypted at rest, only `has_secret` exposed, sync 501 stub) and `/api/v1/status`
+- Phase 2.1 (#15): raw MIME storage on `mail_store` (`MAIL_STORE_DIR`, content-addressed paths, atomic writes), idempotent ingest on `(account_id, message_hash)`, `MailConnector.fetch_new_emails()` + `EmlFolderConnector`, `POST /api/v1/emails/upload` (admin + analyst, streaming 25 MB limit, 201/200 duplicate, 413/422 errors)
 
 ## Test results
 ### Phase 0
@@ -32,6 +33,10 @@ Run against MySQL 8.4 compose container (local, host-published through a tempora
   - Constraint tests: `test_db_models.py` (duplicate message hash per account, duplicate report per email, FK violations, one-to-one uniques, invalid enums, cascades, restrict deletes, JSON/Decimal/defaults) (passed)
   - Role access tests: `test_auth.py`, `test_accounts.py` (401 anonymous, 403 analyst on admin routes, admin 200, forged `role=admin` claim for an analyst rejected using DB role, deleted-user token rejected, missing `JWT_SECRET` → 503) (passed)
   - No decrypted secret or password hash leaves the API: login response has no password/hash; account responses expose only `has_secret`; secrets/hashes absent from captured logs (`test_auth.py`, `test_accounts.py`, `test_crypto.py`, `test_seed.py`) (passed)
+
+### Phase 2.1 (incremental)
+- `ruff check`/`format --check`/`mypy app` clean; pytest **95 passed, 1 skipped** locally with MySQL 8.4 (the skip is a symlink test that needs privileges on Windows; it runs on Linux CI)
+- Covered: content-addressed raw file write + row creation, duplicate upload/resync returns existing row and single file, `message_id` extraction/fallback/truncation, upload 413 while reading and 422 for bad extension/empty/missing file, auth (401 anonymous, analyst and admin allowed), oversize skip in connector/service, no email body in responses or logs
 
 ## Blocked / needs user
 - API keys for live checks (not needed for mocked tests / offline demo):

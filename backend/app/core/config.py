@@ -62,6 +62,9 @@ class Settings(BaseSettings):
     imap_password: str = ""
     live_link_rendering: bool = False
 
+    # Storage
+    mail_store_dir: str = "/data/mail"
+
     # Limits / scoring
     max_email_bytes: int = 25 * 1024 * 1024
     max_links_per_email: int = 50

@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from app.api import accounts, auth, health, status
+from app.api import accounts, auth, emails, health, status
 
 api_router = APIRouter()
 api_router.include_router(health.router)
 api_router.include_router(auth.router)
 api_router.include_router(accounts.router)
 api_router.include_router(status.router)
+api_router.include_router(emails.router)
