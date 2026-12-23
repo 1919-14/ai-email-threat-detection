@@ -4,7 +4,7 @@
 - [x] run security suite
 - [x] performance check
 - [ ] end-to-end evaluation on mixed set
-- [ ] demo seed and script
+- [x] demo seed and script
 - [ ] README, model card, limitations
 - [ ] audit A1-A17 with evidence
 

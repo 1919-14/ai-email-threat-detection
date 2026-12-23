@@ -70,7 +70,7 @@ jobs:
       - name: Mypy
         run: mypy app
       - name: Pytest
-        run: pytest --cov=app --cov-report=term-missing
+        run: pytest --cov=app --cov-report=term-missing --cov-fail-under=70
 
   frontend:
     name: frontend
@@ -130,6 +130,12 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('frontend/package-lock.json') }}
+          restore-keys: ${{ runner.os }}-playwright-
       - name: Install Playwright Chromium
         working-directory: frontend
         run: npx playwright install --with-deps chromium
@@ -151,10 +157,15 @@ jobs:
           sed -i "s|^LINK_AGENT_ENABLED=.*|LINK_AGENT_ENABLED=false|" .env
           sed -i "s|^LIVE_LINK_RENDERING=.*|LIVE_LINK_RENDERING=false|" .env
           docker compose -f docker-compose.yml -f docker-compose.e2e.yml config -q
-          docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build --wait
+          docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build --wait mysql redis api worker beat frontend mock-groq
       - name: Run Playwright e2e
         working-directory: frontend
         run: npx playwright test
+      - name: Run offline demo seed and script
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.e2e.yml exec -T api python -m app.demo | tee demo.log
+          grep -q "DEMO_OK" demo.log
+          grep -q '"reports_complete": true' demo.log
       - name: Compose logs on failure
         if: failure()
         run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml logs --tail=250
