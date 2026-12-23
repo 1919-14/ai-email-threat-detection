@@ -1,0 +1,120 @@
+{
+  "limit_ms": 30000,
+  "results": [
+    {
+      "sample": "clean.eml",
+      "total_ms": 1736.94,
+      "parse_ms": 33.3,
+      "context_ms": 0.03,
+      "modules_ms": {
+        "text": 1703.51,
+        "link": 0.01,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "score_ms": 0.05,
+      "risk_score": 0.92,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "within_a15_30s": true
+    },
+    {
+      "sample": "spam.eml",
+      "total_ms": 8.16,
+      "parse_ms": 1.26,
+      "context_ms": 0.03,
+      "modules_ms": {
+        "text": 6.78,
+        "link": 0.01,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "score_ms": 0.04,
+      "risk_score": 59.86,
+      "risk_level": "medium",
+      "is_incomplete": false,
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "within_a15_30s": true
+    },
+    {
+      "sample": "phishing-text.eml",
+      "total_ms": 11.8,
+      "parse_ms": 1.95,
+      "context_ms": 2.16,
+      "modules_ms": {
+        "text": 7.42,
+        "link": 0.2,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "score_ms": 0.04,
+      "risk_score": 89.52,
+      "risk_level": "critical",
+      "is_incomplete": false,
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "within_a15_30s": true
+    },
+    {
+      "sample": "forged-headers.eml",
+      "total_ms": 7.85,
+      "parse_ms": 1.44,
+      "context_ms": 0.13,
+      "modules_ms": {
+        "text": 6.0,
+        "link": 0.21,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "score_ms": 0.04,
+      "risk_score": 89.49,
+      "risk_level": "critical",
+      "is_incomplete": false,
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "within_a15_30s": true
+    },
+    {
+      "sample": "xss.eml",
+      "total_ms": 7.8,
+      "parse_ms": 1.6,
+      "context_ms": 0.43,
+      "modules_ms": {
+        "text": 5.56,
+        "link": 0.16,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "score_ms": 0.03,
+      "risk_score": 59.96,
+      "risk_level": "medium",
+      "is_incomplete": false,
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "within_a15_30s": true
+    }
+  ]
+}
