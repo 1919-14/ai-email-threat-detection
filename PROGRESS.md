@@ -175,6 +175,14 @@ Run against MySQL 8.4 compose container (local, host-published through a tempora
 - Tests `test_image_checks.py` (clean real PNG/JPEG zero findings, metadata active payload/archive signature, oversized metadata weak, LSB stego weak vs random clean, JPEG dimension/bomb header without decode, embedded PDF signature) + existing analyzer suite; 7 new pass; `ruff`/`mypy` clean (79 files)
 - Gate progress: image checks done; next P6.2 PDF/Office/YARA static checks, P6.3 VT client + sandbox
 
+### Phase 6.2 (incremental): document static analyzer v1 (PDF/Office/YARA/entropy)
+- `backend/app/analyzers/document.py` upgraded to `document-static-v1` and new `document_checks.py` + in-repo YARA rules `backend/app/analyzers/rules/malware.yar` (EICAR, PDF JavaScript/launch/embedded/OpenAction, suspicious macro keywords, PowerShell download cradle)
+- PDF deep scan: bounded pypdf 7.4.2 object inspection (catalog `/OpenAction`, AcroForm `/XFA`, page `/AA`, annotations `/A` JavaScript/Launch/RichMedia, embedded file names, encryption/pages capped 200) plus bounded zlib-decoded stream scan (50 streams, 500 KB compressed/1 MB decompressed cap) to find `/JavaScript`/`/JS` hidden inside compressed streams; raw marker scan preserved; findings codes `pdf_javascript`, `pdf_auto_action`, `pdf_launch_action`, `pdf_embedded_file`, `pdf_xfa_form`, `pdf_additional_actions`, `pdf_rich_media`
+- Office/VBA: OOXML zip entry scan capped 1000 entries (`word/vbaProject.bin`, `*.vba`) + lazy `oletools==0.60.2` `VBA_Parser` scan (`office_macro_project` 0.75; suspicious keywords/AutoOpen/Shell/CreateObject/PowerShell/WScript.Shell -> `office_vba_suspicious` 0.8); legacy OLE still low `document_legacy_ole_container`
+- YARA: lazy compiled `yara-python==4.5.4` scanner over attachment bytes (5 MB cap) -> `document_yara_match` high 0.6/critical for EICAR; injected scanner/vba scanner protocols for tests; entropy weak signal `document_high_entropy` low 0.1 (>=7.5, >=1 KB); malformed PDF/ZIP handled safely; EICAR generated at test time; no macros/attachments executed
+- Added requirements pins `pypdf==7.4.2`, `yara-python==4.5.4`, `oletools==0.60.2`; tests `test_document_checks.py` (clean PDF/DOCX zero findings, generated EICAR + YARA rule name, compressed PDF JS stream, OpenAction/embedded YARA, macro + injected VBA keywords, injected YARA, entropy weak, malformed inputs, bounded helpers) plus existing analyzer suite; 33 passed, 1 skipped locally; `ruff`/`mypy` clean (80 files)
+- Gate progress: PDF/Office/YARA static checks done; next P6.3 VT hash client + sandbox protocol/isolation, Phase 6 gate
+
 ## Blocked / needs user
 - API keys for live checks (not needed for mocked tests / offline demo):
   - `VIRUSTOTAL_API_KEY` (hash lookup; live phase 6)

@@ -16,6 +16,9 @@ httpx==0.29.0
 geoip2==5.4.0
 dnspython==2.9.2
 Pillow==13.0.0
+pypdf==7.4.2
+yara-python==4.5.4
+oletools==0.60.2
 numpy==2.4.6
 scipy==1.17.1
 scikit-learn==1.9.1
