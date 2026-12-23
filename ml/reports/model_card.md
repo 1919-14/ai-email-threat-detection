@@ -40,7 +40,7 @@ text module so the report is marked INCOMPLETE, never clean.
 | Operating thresholds | stock `0.72`, fine-tuned `0.88` (both selected on validation only to maximise F1 subject to FPR <= 1%) |
 | Fine-tune config | 2 epochs, micro-batch 8 x grad-accum 8, `soft-ce`, `calib_max=400`, `calib_frac=0.1`, seed 0 (Laya defaults), unfrozen encoder |
 | Runtime environment | Kaggle Tesla T4, Python 3.13.16, torch 2.11.0+cu130, transformers 5.20.2, laya 0.6.0 |
-| Fine-tuned checkpoint | `models/laya-email-finetuned/` (gitignored, ~0.85 GB); `model.safetensors` sha256 `fc3ef52deb528a2760b3ac37ac395683a3d84f69d380d540d1ad734d66760c56`; not committed (GitHub 100 MB limit) |
+| Fine-tuned checkpoint | `models/laya-email-finetuned/` (gitignored, ~0.85 GB); `model.safetensors` sha256 `fc3ef52deb528a2760b3ac37ac395683a3d84f69d380d540d1ad734d66760c56`; not committed to git (GitHub 100 MB limit). Published publicly on Kaggle Models: <https://www.kaggle.com/models/vssksainarayana/laya-email-threat-classifier/PyTorch/laya-email-ft-v1> (Apache-2.0, variation `laya-email-ft-v1`, version 1, files under `laya-email-finetuned/`, archive sha256 `a095ea09fbee3bfcb651caa465b72019caf25be4fd497554c804b61b10fd07c7`); demo notebook: <https://www.kaggle.com/code/vssksainarayana/aetd-laya-email-threat-classifier-demo> |
 | Reproducibility | Kaggle T4 batch kernel clone commit `210c74a4e07cb58518bc9f1fa674881cfc3e3cd1`; training summary `ml/reports/laya_training.json`; evaluation report `ml/reports/laya_metrics.{json,md}` |
 
 The runtime adapter validates typed-answer shapes/ranges, rejects abstentions, chunks long mail and

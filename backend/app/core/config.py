@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     groq_model_explain: str = "openai/gpt-oss-120b"
     groq_model_agent: str = "openai/gpt-oss-20b"
+    groq_explain_timeout_seconds: float = 15.0
+    groq_explain_max_attempts: int = 2
+    groq_explain_backoff_seconds: float = 0.5
     virustotal_api_key: str = ""
     virustotal_enabled: bool = True
     virustotal_rate_per_minute: int = 4

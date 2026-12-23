@@ -122,3 +122,11 @@ class ReportDetailOut(ReportListItem):
     summary: str | None = None
     modules: list[ModuleResultOut] = []
     email: EmailDetailOut
+
+
+class ExplanationOut(BaseModel):
+    report_id: int
+    explanation_text: str
+    llm_model: str
+    cached: bool = False
+    created_at: datetime | None = None

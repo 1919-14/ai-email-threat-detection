@@ -7,8 +7,9 @@
 | POST | /emails/upload (.eml) | both |
 | GET | /emails, /emails/{id} (pagination `limit` 1..100, `offset`; detail gives plain-text body, links incl. mismatch flag, attachment metadata) | analyst |
 | GET | /reports, /reports/{id} (filters: `level=low\|medium\|high\|critical`, inclusive `date_from`/`date_to`; pagination `limit` 1..100, `offset`; detail gives summary, four module results, nested email) | analyst |
-| POST | /reports/{id}/explain | analyst |
+| POST | /reports/{id}/explain (first click calls Groq with redacted structured evidence and saves; later clicks return saved copy) | analyst |
 | POST | /reports/{id}/feedback | analyst |
+| GET | /feedback/export?format=csv\|json | analyst |
 | GET/POST | /reference-pages | admin |
 | GET | /health | public |
 
