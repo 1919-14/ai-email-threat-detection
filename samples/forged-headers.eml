@@ -1,0 +1,20 @@
+From: "Microsoft 365 Support" <no-reply@micros0ft.example>
+To: employee@example.org
+Reply-To: recovery@micros0ft.example
+Subject: Action required: mailbox password expires today
+Date: Mon, 21 Dec 2026 06:45:00 +0000
+Message-ID: <sample-forged-headers-001@micros0ft.example>
+Received: from unknown (HELO mail.micros0ft.example) (198.51.100.24) by mx.example.org with SMTP id 4T1; Mon, 21 Dec 2026 06:45:10 +0000
+Received: from forged-relay.example (203.0.113.9) by mail.micros0ft.example with ESMTP id 9A2; Mon, 21 Dec 2026 06:44:58 +0000
+Authentication-Results: mx.example.org; spf=fail smtp.mailfrom=micros0ft.example; dkim=none; dmarc=fail header.from=micros0ft.example
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<html>
+<body>
+<p>Your mailbox password expires today.</p>
+<p>Your account will be suspended unless you verify your account now.
+Click here to confirm your identity and keep the same password.</p>
+<p><a href="https://micros0ft.example/owa/verify">https://login.microsoftonline.com/</a></p>
+</body>
+</html>

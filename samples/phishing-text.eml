@@ -1,0 +1,32 @@
+From: "Account Security" <security-alert@paypa1.example>
+To: customer@example.org
+Subject: URGENT: Your account will be suspended within 24 hours
+Date: Sun, 20 Dec 2026 14:02:00 +0000
+Message-ID: <sample-phishing-text-001@paypa1.example>
+Reply-To: helpdesk@paypa1.example
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="phish-boundary"
+
+--phish-boundary
+Content-Type: text/plain; charset="utf-8"
+
+URGENT: Your account will be suspended within 24 hours.
+
+We noticed unusual activity and your account has been locked.
+Verify your account immediately and confirm your password to restore access.
+
+https://paypa1.example/login
+
+--phish-boundary
+Content-Type: text/html; charset="utf-8"
+
+<html>
+<body>
+<p>URGENT: Your account will be suspended within 24 hours.</p>
+<p>We noticed unusual activity and your account has been locked.
+Verify your account immediately and confirm your password to restore access.</p>
+<p><a href="https://paypa1.example/login">https://www.paypal.com/signin</a></p>
+</body>
+</html>
+
+--phish-boundary--

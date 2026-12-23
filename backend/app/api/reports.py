@@ -1,0 +1,57 @@
+"""Read-only threat report endpoints (analyst + admin)."""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
+
+from app.api.deps import require_analyst
+from app.db.base import get_db
+from app.db.models import Analyst
+from app.reports.read import get_report_detail, list_reports
+from app.schemas.report import ReportDetailOut, ReportListOut
+
+router = APIRouter(prefix="/reports", tags=["reports"])
+
+RiskLevel = Literal["low", "medium", "high", "critical"]
+
+
+@router.get("", response_model=ReportListOut)
+def list_reports_endpoint(
+    level: RiskLevel | None = Query(default=None, description="Filter by risk level"),
+    date_from: date | None = Query(default=None, description="Inclusive earliest date"),
+    date_to: date | None = Query(default=None, description="Inclusive latest date"),
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    _analyst: Analyst = Depends(require_analyst),
+    db: Session = Depends(get_db),
+) -> ReportListOut:
+    if date_from is not None and date_to is not None and date_to < date_from:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="date_to must not be before date_from",
+        )
+    items, total = list_reports(
+        db,
+        level=level,
+        date_from=date_from,
+        date_to=date_to,
+        limit=limit,
+        offset=offset,
+    )
+    return ReportListOut(items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get("/{report_id}", response_model=ReportDetailOut)
+def get_report_endpoint(
+    report_id: int,
+    _analyst: Analyst = Depends(require_analyst),
+    db: Session = Depends(get_db),
+) -> ReportDetailOut:
+    detail = get_report_detail(db, report_id)
+    if detail is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found")
+    return detail

@@ -1,0 +1,548 @@
+from __future__ import annotations
+
+import base64
+import io
+import logging
+import zipfile
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from app.api import emails as emails_api
+from app.core.config import get_settings
+from app.core.sanitize import MAX_BODY_CHARS, html_to_plain_text, plain_text_body
+from app.core.security import create_access_token
+from app.db.models import AnalysisResult, Analyst, Email, ThreatReport
+from app.reports.pipeline import run_analysis_pipeline
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+SAMPLES_DIR = Path(__file__).resolve().parents[2] / "samples"
+SAMPLE_NAMES = ("clean.eml", "spam.eml", "phishing-text.eml", "forged-headers.eml")
+
+
+def _make_user(session: Session, email: str, role: str) -> Analyst:
+    user = Analyst(name=role.title(), email=email, role=role, password_hash="not-used-in-api-tests")
+    session.add(user)
+    session.flush()
+    return user
+
+
+def _headers_for(user: Analyst) -> dict[str, str]:
+    token = create_access_token(user.analyst_id, user.role)
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def mail_store(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Path]:
+    target = tmp_path / "mail_store"
+    monkeypatch.setenv("MAIL_STORE_DIR", str(target))
+    get_settings.cache_clear()
+    yield target
+    get_settings.cache_clear()
+
+
+def _upload(
+    client: TestClient,
+    headers: dict[str, str],
+    raw: bytes,
+    name: str = "sample.eml",
+):
+    return client.post(
+        "/api/v1/emails/upload",
+        headers=headers,
+        files={"file": (name, raw, "message/rfc822")},
+    )
+
+
+def _inline_analysis(monkeypatch: pytest.MonkeyPatch, db_session: Session) -> list[int]:
+    """Fake queue that runs the real pipeline in the same test session."""
+    queued: list[int] = []
+
+    def _enqueue(email_id: int) -> None:
+        queued.append(email_id)
+        run_analysis_pipeline(db_session, email_id)
+        db_session.flush()
+
+    monkeypatch.setattr(emails_api, "enqueue_email_analysis", _enqueue)
+    return queued
+
+
+def _html_bomb_email() -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("bomb.txt", b"0" * (5 * 1024 * 1024))
+    encoded = base64.encodebytes(buffer.getvalue()).decode("ascii").replace("\n", "\r\n")
+    return (
+        "From: attacker@example.com\r\n"
+        "Subject: Bomb\r\n"
+        "Message-ID: <zip-bomb-api@example.com>\r\n"
+        "MIME-Version: 1.0\r\n"
+        'Content-Type: multipart/mixed; boundary="mix-bound"\r\n'
+        "\r\n"
+        "--mix-bound\r\n"
+        'Content-Type: text/plain; charset="utf-8"\r\n'
+        "\r\n"
+        "See attached.\r\n"
+        "--mix-bound\r\n"
+        'Content-Type: application/zip; name="bomb.zip"\r\n'
+        'Content-Disposition: attachment; filename="bomb.zip"\r\n'
+        "Content-Transfer-Encoding: base64\r\n"
+        "\r\n"
+        f"{encoded}\r\n"
+        "--mix-bound--\r\n"
+    ).encode()
+
+
+def _xss_html_email() -> bytes:
+    return (
+        b"From: Mallory <mallory@evil.example>\r\n"
+        b"To: analyst@example.org\r\n"
+        b"Subject: HTML-only message\r\n"
+        b"Message-ID: <xss-html-1@evil.example>\r\n"
+        b"MIME-Version: 1.0\r\n"
+        b'Content-Type: text/html; charset="utf-8"\r\n'
+        b"\r\n"
+        b"<html><head><title>Hidden</title><style>body{color:red}</style>"
+        b"<script>alert('xss')</script></head>"
+        b"<body><p>Hello <b>analyst</b>,</p>"
+        b'<p><img src="x" onerror="alert(1)">Please review '
+        b'<a href="https://evil.example/login">the portal</a>.</p>'
+        b"<p>Regards &amp; thanks</p></body></html>\r\n"
+    )
+
+
+def test_reports_and_emails_require_authentication(api_client: TestClient) -> None:
+    for path in (
+        "/api/v1/emails",
+        "/api/v1/emails/1",
+        "/api/v1/reports",
+        "/api/v1/reports/1",
+    ):
+        response = api_client.get(path)
+        assert response.status_code == 401, path
+        assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_upload_samples_produce_reports_visible_via_api(
+    api_client: TestClient,
+    db_session: Session,
+    mail_store: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    queued = _inline_analysis(monkeypatch, db_session)
+    analyst = _make_user(db_session, "analyst@example.com", "analyst")
+    headers = _headers_for(analyst)
+
+    email_ids: list[int] = []
+    for name in SAMPLE_NAMES:
+        raw = (SAMPLES_DIR / name).read_bytes()
+        response = _upload(api_client, headers, raw, name=name)
+        assert response.status_code == 201, (name, response.text)
+        payload = response.json()
+        assert payload["status"] == "parsed", name
+        assert payload["parse_error"] is None
+        email_ids.append(payload["email_id"])
+    assert queued == email_ids
+
+    # Inbox list: newest first, each row carries its report summary.
+    listing = api_client.get("/api/v1/emails", headers=headers)
+    assert listing.status_code == 200
+    body = listing.json()
+    assert body["total"] == 4
+    assert body["limit"] == 20 and body["offset"] == 0
+    assert [item["email_id"] for item in body["items"]] == list(reversed(email_ids))
+    by_email_id = {item["email_id"]: item for item in body["items"]}
+    assert all(item["report"] is not None for item in body["items"])
+    assert by_email_id[email_ids[0]]["subject"] == "Project sync notes - Friday"
+    assert "body" not in by_email_id[email_ids[0]]
+
+    # Reports list shows the same four reports.
+    reports_response = api_client.get("/api/v1/reports", headers=headers)
+    assert reports_response.status_code == 200
+    reports_body = reports_response.json()
+    assert reports_body["total"] == 4
+    assert len(reports_body["items"]) == 4
+    assert {item["email_id"] for item in reports_body["items"]} == set(email_ids)
+    report_by_email = {item["email_id"]: item for item in reports_body["items"]}
+
+    # Sample semantics: clean is low and complete; phishing/forged are high or critical.
+    clean_report = report_by_email[email_ids[0]]
+    assert clean_report["risk_level"] == "low"
+    assert clean_report["risk_score"] < 30
+    assert clean_report["is_incomplete"] is False
+    for idx in (2, 3):
+        sample_report = report_by_email[email_ids[idx]]
+        assert sample_report["risk_level"] in {"high", "critical"}
+        assert sample_report["risk_score"] >= 60
+        assert sample_report["is_incomplete"] is False
+    assert report_by_email[email_ids[1]]["risk_level"] != "low"
+
+    # Report detail: score, summary, four canonical module results and plain email.
+    phishing_report_id = report_by_email[email_ids[2]]["report_id"]
+    detail_response = api_client.get(f"/api/v1/reports/{phishing_report_id}", headers=headers)
+    assert detail_response.status_code == 200
+    detail = detail_response.json()
+    assert detail["report_id"] == phishing_report_id
+    assert detail["email_id"] == email_ids[2]
+    assert detail["subject"] == "URGENT: Your account will be suspended within 24 hours"
+    assert detail["summary"] is not None
+    assert "INCOMPLETE" not in detail["summary"]
+    assert [module["module"] for module in detail["modules"]] == [
+        "text",
+        "link",
+        "image",
+        "document",
+    ]
+    modules = {module["module"]: module for module in detail["modules"]}
+    assert modules["text"]["status"] == "ok"
+    assert modules["text"]["label"] in {"suspicious", "malicious"}
+    assert modules["text"]["model_version"] == "rules-v0"
+    assert any(item["code"] == "text_credential_request" for item in modules["text"]["evidence"])
+    link_codes = {item["code"] for item in modules["link"]["evidence"]}
+    assert "link_domain_mismatch" in link_codes
+    assert "link_brand_lookalike" in link_codes
+    assert modules["image"]["status"] == "skipped"
+    assert modules["document"]["status"] == "skipped"
+    assert detail["email"]["body"].startswith("URGENT:")
+    assert "<a href" not in detail["email"]["body"]
+    links = detail["email"]["links"]
+    assert len(links) >= 1
+    assert any(link["is_domain_mismatch"] for link in links)
+    assert all("url" in link and "domain" in link for link in links)
+    assert detail["email"]["attachments"] == []
+    assert detail["email"]["report"]["report_id"] == phishing_report_id
+
+    # Email detail and raw HTML sanitisation for the HTML-only forged sample.
+    forged_email_id = email_ids[3]
+    email_detail_response = api_client.get(f"/api/v1/emails/{forged_email_id}", headers=headers)
+    assert email_detail_response.status_code == 200
+    email_detail = email_detail_response.json()
+    assert "Your mailbox password expires today." in email_detail["body"]
+    assert "<html" not in email_detail["body"]
+    assert "<a href" not in email_detail["body"]
+    assert "<p>" not in email_detail["body"]
+    assert email_detail["report"]["report_id"] == report_by_email[forged_email_id]["report_id"]
+
+    # Admin shares the analyst read access.
+    admin = _make_user(db_session, "admin@example.com", "admin")
+    admin_headers = _headers_for(admin)
+    for path in (
+        "/api/v1/emails",
+        f"/api/v1/emails/{forged_email_id}",
+        "/api/v1/reports",
+        f"/api/v1/reports/{phishing_report_id}",
+    ):
+        assert api_client.get(path, headers=admin_headers).status_code == 200, path
+
+
+def test_report_list_filters_levels_dates_and_pagination(
+    api_client: TestClient,
+    db_session: Session,
+    mail_store: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _inline_analysis(monkeypatch, db_session)
+    analyst = _make_user(db_session, "analyst@example.com", "analyst")
+    headers = _headers_for(analyst)
+    email_ids: list[int] = []
+    for name in SAMPLE_NAMES:
+        response = _upload(api_client, headers, (SAMPLES_DIR / name).read_bytes(), name=name)
+        assert response.status_code == 201
+        email_ids.append(response.json()["email_id"])
+
+    all_reports = api_client.get("/api/v1/reports", headers=headers).json()
+    levels = {item["email_id"]: item["risk_level"] for item in all_reports["items"]}
+
+    for level in ("low", "medium", "high", "critical"):
+        filtered = api_client.get(f"/api/v1/reports?level={level}", headers=headers)
+        assert filtered.status_code == 200
+        payload = filtered.json()
+        expected = [item for item in all_reports["items"] if item["risk_level"] == level]
+        assert payload["total"] == len(expected)
+        assert {item["risk_level"] for item in payload["items"]} <= {level}
+        assert {item["email_id"] for item in payload["items"]} == {
+            item["email_id"] for item in expected
+        }
+
+    low = api_client.get("/api/v1/reports?level=low", headers=headers).json()
+    assert [item["email_id"] for item in low["items"]] == [email_ids[0]]
+    # Phishing and forged samples trip the brand look-alike override (>= 85 -> critical).
+    assert list(levels.values()).count("critical") == 2
+    assert [
+        item["email_id"]
+        for item in api_client.get("/api/v1/reports?level=critical", headers=headers).json()[
+            "items"
+        ]
+    ] == [email_ids[3], email_ids[2]]
+
+    # Date filters use received_at (falling back to report created_at) and are inclusive.
+    window = api_client.get(
+        "/api/v1/reports?date_from=2026-12-20&date_to=2026-12-21", headers=headers
+    )
+    assert window.status_code == 200
+    assert window.json()["total"] == 2
+    assert {item["email_id"] for item in window.json()["items"]} == {
+        email_ids[2],
+        email_ids[3],
+    }
+    only_from = api_client.get("/api/v1/reports?date_from=2026-12-21", headers=headers)
+    assert only_from.json()["total"] == 1
+    assert only_from.json()["items"][0]["email_id"] == email_ids[3]
+    only_to = api_client.get("/api/v1/reports?date_to=2026-12-19", headers=headers)
+    assert only_to.json()["total"] == 2
+    empty = api_client.get("/api/v1/reports?date_from=2026-12-25", headers=headers)
+    assert empty.json()["total"] == 0
+    assert empty.json()["items"] == []
+
+    combined = api_client.get(
+        "/api/v1/reports?level=critical&date_from=2026-12-20&date_to=2026-12-21",
+        headers=headers,
+    )
+    assert combined.status_code == 200
+    assert combined.json()["total"] == 2
+    narrowed = api_client.get(
+        "/api/v1/reports?level=critical&date_from=2026-12-21", headers=headers
+    )
+    assert narrowed.json()["total"] == 1
+    assert narrowed.json()["items"][0]["email_id"] == email_ids[3]
+    mismatch = api_client.get("/api/v1/reports?level=low&date_from=2026-12-21", headers=headers)
+    assert mismatch.json()["total"] == 0
+
+    # Pagination keeps total while slicing items.
+    page1 = api_client.get("/api/v1/reports?limit=2&offset=0", headers=headers).json()
+    page2 = api_client.get("/api/v1/reports?limit=2&offset=2", headers=headers).json()
+    assert page1["total"] == 4 and page2["total"] == 4
+    assert len(page1["items"]) == 2 and len(page2["items"]) == 2
+    assert page1["limit"] == 2 and page2["offset"] == 2
+    combined_ids = [item["report_id"] for item in page1["items"] + page2["items"]]
+    assert combined_ids == [item["report_id"] for item in all_reports["items"]]
+    beyond = api_client.get("/api/v1/reports?limit=10&offset=50", headers=headers).json()
+    assert beyond["items"] == [] and beyond["total"] == 4
+
+    emails_page = api_client.get("/api/v1/emails?limit=1&offset=1", headers=headers).json()
+    assert emails_page["total"] == 4
+    assert [item["email_id"] for item in emails_page["items"]] == [email_ids[2]]
+
+    # Validation errors.
+    assert api_client.get("/api/v1/reports?level=extreme", headers=headers).status_code == 422
+    bad_range = api_client.get(
+        "/api/v1/reports?date_from=2026-12-21&date_to=2026-12-20", headers=headers
+    )
+    assert bad_range.status_code == 422
+    assert bad_range.json()["detail"] == "date_to must not be before date_from"
+    assert api_client.get("/api/v1/reports?limit=0", headers=headers).status_code == 422
+    assert api_client.get("/api/v1/reports?limit=101", headers=headers).status_code == 422
+    assert api_client.get("/api/v1/reports?offset=-1", headers=headers).status_code == 422
+    assert api_client.get("/api/v1/emails?limit=0", headers=headers).status_code == 422
+    assert (
+        api_client.get("/api/v1/reports?date_from=not-a-date", headers=headers).status_code == 422
+    )
+
+
+def test_unknown_email_and_report_return_404(api_client: TestClient, db_session: Session) -> None:
+    analyst = _make_user(db_session, "analyst@example.com", "analyst")
+    headers = _headers_for(analyst)
+
+    email_response = api_client.get("/api/v1/emails/999999", headers=headers)
+    assert email_response.status_code == 404
+    assert email_response.json()["detail"] == "Email not found"
+
+    report_response = api_client.get("/api/v1/reports/999999", headers=headers)
+    assert report_response.status_code == 404
+    assert report_response.json()["detail"] == "Report not found"
+
+    assert api_client.get("/api/v1/reports", headers=headers).json() == {
+        "items": [],
+        "total": 0,
+        "limit": 20,
+        "offset": 0,
+    }
+    assert api_client.get("/api/v1/emails", headers=headers).json() == {
+        "items": [],
+        "total": 0,
+        "limit": 20,
+        "offset": 0,
+    }
+
+
+def test_html_email_is_sanitized_to_plain_text_and_strips_active_content(
+    api_client: TestClient,
+    db_session: Session,
+    mail_store: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _inline_analysis(monkeypatch, db_session)
+    analyst = _make_user(db_session, "analyst@example.com", "analyst")
+    headers = _headers_for(analyst)
+
+    upload_response = _upload(api_client, headers, _xss_html_email(), name="xss.eml")
+    assert upload_response.status_code == 201
+    email_id = upload_response.json()["email_id"]
+
+    detail = api_client.get(f"/api/v1/emails/{email_id}", headers=headers)
+    assert detail.status_code == 200
+    raw_json = detail.text
+    body = detail.json()["body"]
+    assert "Hello analyst," in body
+    assert "Please review the portal." in body
+    assert "Regards & thanks" in body
+    assert "alert(" not in body
+    assert "xss" not in body
+    assert "color:red" not in body
+    assert "<script" not in raw_json.lower()
+    assert "<style" not in raw_json.lower()
+    assert "<a href" not in raw_json.lower()
+    assert "onerror" not in raw_json.lower()
+    # Links are extracted separately as data; clients render them as plain text.
+    links = detail.json()["links"]
+    assert [link["url"] for link in links] == ["https://evil.example/login"]
+    assert links[0]["anchor_text"] == "the portal"
+    assert detail.json()["report"] is not None
+
+
+def test_sanitizer_helpers() -> None:
+    html = (
+        "<html><head><style>.x{}</style><script>steal()</script></head>"
+        "<body><p>Hello&nbsp;<b>there</b></p><p>Line two<br>Line three</p>"
+        "<noscript>no js</noscript></body></html>"
+    )
+    text = html_to_plain_text(html)
+    assert "Hello there" in text
+    assert "Line two" in text and "Line three" in text
+    assert "steal" not in text and "no js" not in text and "<p>" not in text
+
+    assert plain_text_body(None) is None
+    assert plain_text_body("a < b and c > d") == "a < b and c > d"
+    assert plain_text_body("plain body") == "plain body"
+
+    long_body = "x" * (MAX_BODY_CHARS + 50)
+    truncated = plain_text_body(long_body)
+    assert truncated is not None
+    assert truncated.endswith("\n[truncated]")
+    assert len(truncated) == MAX_BODY_CHARS + len("\n[truncated]")
+
+
+def test_upload_queues_analysis_once_per_email_and_skips_duplicates_after_report(
+    api_client: TestClient,
+    db_session: Session,
+    mail_store: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    queued: list[int] = []
+    monkeypatch.setattr(emails_api, "enqueue_email_analysis", queued.append)
+    analyst = _make_user(db_session, "analyst@example.com", "analyst")
+    headers = _headers_for(analyst)
+    raw = (SAMPLES_DIR / "clean.eml").read_bytes()
+
+    first = _upload(api_client, headers, raw, name="clean.eml")
+    assert first.status_code == 201
+    email_id = first.json()["email_id"]
+    assert queued == [email_id]
+
+    # No report yet: a duplicate upload queues analysis again (idempotent pipeline).
+    second = _upload(api_client, headers, raw, name="clean.eml")
+    assert second.status_code == 200
+    assert second.json()["duplicate"] is True
+    assert second.json()["email_id"] == email_id
+    assert queued == [email_id, email_id]
+
+    # Once a report exists, duplicate uploads neither re-parse nor re-enqueue.
+    result = run_analysis_pipeline(db_session, email_id)
+    assert result["status"] == "done"
+    db_session.flush()
+    third = _upload(api_client, headers, raw, name="clean.eml")
+    assert third.status_code == 200
+    third_body = third.json()
+    assert third_body["duplicate"] is True
+    assert third_body["status"] == "done"
+    assert queued == [email_id, email_id]
+    db_session.refresh(db_session.get(Email, email_id))
+    assert db_session.get(Email, email_id).status == "done"
+    assert db_session.scalar(select(func.count()).select_from(ThreatReport)) == 1
+    assert db_session.scalar(select(func.count()).select_from(AnalysisResult)) == 4
+
+    detail = api_client.get(f"/api/v1/emails/{email_id}", headers=headers).json()
+    assert detail["status"] == "done"
+    assert detail["report"]["is_incomplete"] is False
+
+
+def test_parse_failed_upload_gets_incomplete_report_with_four_failed_modules(
+    api_client: TestClient,
+    db_session: Session,
+    mail_store: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    queued: list[int] = []
+    monkeypatch.setattr(emails_api, "enqueue_email_analysis", queued.append)
+    analyst = _make_user(db_session, "analyst@example.com", "analyst")
+    headers = _headers_for(analyst)
+
+    response = _upload(api_client, headers, _html_bomb_email(), name="bomb.eml")
+    assert response.status_code == 201
+    payload = response.json()
+    assert payload["status"] == "failed"
+    assert payload["parse_error"].startswith("zip_bomb:")
+    email_id = payload["email_id"]
+    assert queued == [email_id]
+
+    run_analysis_pipeline(db_session, email_id)
+    db_session.flush()
+    listing = api_client.get("/api/v1/reports", headers=headers).json()
+    assert listing["total"] == 1
+    report_item = listing["items"][0]
+    assert report_item["email_id"] == email_id
+    assert report_item["is_incomplete"] is True
+
+    detail = api_client.get(f"/api/v1/reports/{report_item['report_id']}", headers=headers)
+    assert detail.status_code == 200
+    detail_body = detail.json()
+    assert detail_body["is_incomplete"] is True
+    assert "INCOMPLETE" in detail_body["summary"]
+    assert [module["module"] for module in detail_body["modules"]] == [
+        "text",
+        "link",
+        "image",
+        "document",
+    ]
+    for module in detail_body["modules"]:
+        assert module["status"] == "failed"
+        assert module["label"] == "incomplete"
+        assert module["evidence"][0]["code"] == "email_parse_failed"
+    assert detail_body["email"]["status"] == "failed"
+    assert detail_body["email"]["parse_error"].startswith("zip_bomb:")
+    assert detail_body["email"]["body"] is None
+
+
+def test_upload_survives_analysis_queue_failure(
+    api_client: TestClient,
+    db_session: Session,
+    mail_store: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def _broken_queue(email_id: int) -> None:
+        raise ConnectionError("broker unreachable")
+
+    monkeypatch.setattr(emails_api, "enqueue_email_analysis", _broken_queue)
+    analyst = _make_user(db_session, "analyst@example.com", "analyst")
+    headers = _headers_for(analyst)
+
+    with caplog.at_level(logging.ERROR, logger="app.api.emails"):
+        response = _upload(
+            api_client,
+            headers,
+            (SAMPLES_DIR / "clean.eml").read_bytes(),
+            name="clean.eml",
+        )
+
+    assert response.status_code == 201
+    assert response.json()["status"] == "parsed"
+    assert any(record.getMessage() == "analysis_enqueue_failed" for record in caplog.records)
+    assert "Project sync notes" not in caplog.text
+    # The email is still stored and visible in the inbox list without a report yet.
+    listing = api_client.get("/api/v1/emails", headers=headers).json()
+    assert listing["total"] == 1
+    assert listing["items"][0]["status"] == "parsed"
+    assert listing["items"][0]["report"] is None

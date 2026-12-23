@@ -1,0 +1,243 @@
+"""Read-side queries that back the email and report APIs."""
+
+from __future__ import annotations
+
+from datetime import date, datetime, time, timedelta
+from typing import Any
+
+from sqlalchemy import Select, func, select
+from sqlalchemy.orm import Session, selectinload
+
+from app.core.sanitize import plain_text_body
+from app.db.models import Email, ThreatReport
+from app.schemas.report import (
+    AttachmentOut,
+    EmailDetailOut,
+    EmailListItem,
+    EvidenceOut,
+    LinkOut,
+    ModuleResultOut,
+    ReportBrief,
+    ReportDetailOut,
+    ReportListItem,
+)
+from app.schemas.verdict import VERDICT_MODULES
+
+READ_FILTER_LEVELS = ("low", "medium", "high", "critical")
+
+
+def _decimal_float(value: Any, default: float = 0.0) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _brief_from_report(report: ThreatReport | None) -> ReportBrief | None:
+    if report is None:
+        return None
+    return ReportBrief(
+        report_id=report.report_id,
+        risk_score=_decimal_float(report.risk_score),
+        risk_level=report.risk_level,
+        is_incomplete=bool(report.is_incomplete),
+    )
+
+
+def _email_base(email_row: Email, report: ThreatReport | None) -> EmailListItem:
+    return EmailListItem(
+        email_id=email_row.email_id,
+        account_id=email_row.account_id,
+        message_id=email_row.message_id,
+        subject=email_row.subject,
+        sender=email_row.sender,
+        received_at=email_row.received_at,
+        status=email_row.status,
+        parse_error=email_row.parse_error,
+        report=_brief_from_report(report),
+    )
+
+
+def list_emails(
+    session: Session,
+    *,
+    limit: int = 20,
+    offset: int = 0,
+) -> tuple[list[EmailListItem], int]:
+    """Newest first; each row carries its report summary when one exists."""
+    total = int(session.scalar(select(func.count()).select_from(Email)) or 0)
+    rows = session.execute(
+        select(Email, ThreatReport)
+        .outerjoin(ThreatReport, ThreatReport.email_id == Email.email_id)
+        .order_by(Email.email_id.desc())
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    return [_email_base(email_row, report) for email_row, report in rows], total
+
+
+def get_email_detail(session: Session, email_id: int) -> EmailDetailOut | None:
+    email_row = session.scalar(
+        select(Email)
+        .where(Email.email_id == email_id)
+        .options(
+            selectinload(Email.links),
+            selectinload(Email.attachments),
+            selectinload(Email.threat_report),
+        )
+    )
+    if email_row is None:
+        return None
+    links = sorted(email_row.links, key=lambda item: item.link_id or 0)
+    attachments = sorted(email_row.attachments, key=lambda item: item.attachment_id or 0)
+    return EmailDetailOut(
+        **_email_base(email_row, email_row.threat_report).model_dump(),
+        body=plain_text_body(email_row.body),
+        links=[
+            LinkOut(
+                link_id=link.link_id,
+                url=link.url,
+                domain=link.domain,
+                anchor_text=link.anchor_text,
+                is_domain_mismatch=bool(link.is_domain_mismatch),
+            )
+            for link in links
+        ],
+        attachments=[
+            AttachmentOut(
+                attachment_id=item.attachment_id,
+                file_name=item.file_name,
+                file_type=item.file_type,
+                sha256=item.sha256,
+                size=item.size,
+                is_inline_image=bool(item.is_inline_image),
+            )
+            for item in attachments
+        ],
+    )
+
+
+def _report_filters(
+    statement: Select[ThreatReport, Email],
+    *,
+    level: str | None,
+    date_from: date | None,
+    date_to: date | None,
+) -> Select[ThreatReport, Email]:
+    if level is not None:
+        statement = statement.where(ThreatReport.risk_level == level)
+    effective_date = func.coalesce(Email.received_at, ThreatReport.created_at)
+    if date_from is not None:
+        statement = statement.where(effective_date >= datetime.combine(date_from, time.min))
+    if date_to is not None:
+        next_day = datetime.combine(date_to + timedelta(days=1), time.min)
+        statement = statement.where(effective_date < next_day)
+    return statement
+
+
+def list_reports(
+    session: Session,
+    *,
+    level: str | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    limit: int = 20,
+    offset: int = 0,
+) -> tuple[list[ReportListItem], int]:
+    """Reports newest first with optional risk-level and received-date filters."""
+    base = select(ThreatReport, Email).join(Email, Email.email_id == ThreatReport.email_id)
+    filtered = _report_filters(base, level=level, date_from=date_from, date_to=date_to)
+    count_statement = select(func.count()).select_from(filtered.subquery())
+    total = int(session.scalar(count_statement) or 0)
+    rows = session.execute(
+        filtered.order_by(ThreatReport.created_at.desc(), ThreatReport.report_id.desc())
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    items: list[ReportListItem] = []
+    for report, email_row in rows:
+        items.append(
+            ReportListItem(
+                report_id=report.report_id,
+                email_id=email_row.email_id,
+                subject=email_row.subject,
+                sender=email_row.sender,
+                received_at=email_row.received_at,
+                risk_score=_decimal_float(report.risk_score),
+                risk_level=report.risk_level,
+                is_incomplete=bool(report.is_incomplete),
+                created_at=report.created_at,
+            )
+        )
+    return items, total
+
+
+def _evidence_out(raw: Any) -> list[EvidenceOut]:
+    if not isinstance(raw, list):
+        return []
+    items: list[EvidenceOut] = []
+    for entry in raw:
+        if not isinstance(entry, dict):
+            continue
+        items.append(
+            EvidenceOut(
+                code=str(entry.get("code", "unknown")),
+                severity=str(entry.get("severity", "info")),
+                detail=str(entry.get("detail", "")),
+            )
+        )
+    return items
+
+
+def _module_sort_key(module: str, fallback: int) -> tuple[int, int]:
+    try:
+        return (VERDICT_MODULES.index(module), fallback)
+    except ValueError:
+        return (len(VERDICT_MODULES), fallback)
+
+
+def get_report_detail(session: Session, report_id: int) -> ReportDetailOut | None:
+    report = session.scalar(
+        select(ThreatReport)
+        .where(ThreatReport.report_id == report_id)
+        .options(
+            selectinload(ThreatReport.analysis_results),
+            selectinload(ThreatReport.email).selectinload(Email.links),
+            selectinload(ThreatReport.email).selectinload(Email.attachments),
+            selectinload(ThreatReport.email).selectinload(Email.threat_report),
+        )
+    )
+    if report is None:
+        return None
+    email_detail = get_email_detail(session, report.email_id)
+    if email_detail is None:  # pragma: no cover - FK guarantees the email exists
+        return None
+    results = sorted(
+        report.analysis_results,
+        key=lambda row: _module_sort_key(row.module, row.result_id or 0),
+    )
+    modules = [
+        ModuleResultOut(
+            module=row.module,
+            status=row.status,
+            label=row.verdict,
+            score=float(row.score) if row.score is not None else None,
+            evidence=_evidence_out(row.evidence),
+            model_version=row.model_version,
+        )
+        for row in results
+    ]
+    return ReportDetailOut(
+        report_id=report.report_id,
+        email_id=report.email_id,
+        subject=report.email.subject,
+        sender=report.email.sender,
+        received_at=report.email.received_at,
+        risk_score=_decimal_float(report.risk_score),
+        risk_level=report.risk_level,
+        is_incomplete=bool(report.is_incomplete),
+        created_at=report.created_at,
+        summary=report.summary,
+        modules=modules,
+        email=email_detail,
+    )

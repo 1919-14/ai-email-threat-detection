@@ -4,22 +4,49 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_analyst
 from app.core.config import get_settings
 from app.db.base import get_db
-from app.db.models import Analyst
+from app.db.models import Analyst, ThreatReport
 from app.extraction.service import parse_and_extract_email
 from app.ingest.service import get_or_create_upload_account, ingest_raw_email
+from app.reports.read import get_email_detail, list_emails
 from app.schemas.email import EmailUploadOut
+from app.schemas.report import EmailDetailOut, EmailListOut
+from app.workers.tasks import enqueue_email_analysis
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/emails", tags=["emails"])
 
 _READ_CHUNK_SIZE = 64 * 1024
+
+
+@router.get("", response_model=EmailListOut)
+def list_emails_endpoint(
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    _analyst: Analyst = Depends(require_analyst),
+    db: Session = Depends(get_db),
+) -> EmailListOut:
+    items, total = list_emails(db, limit=limit, offset=offset)
+    return EmailListOut(items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get("/{email_id}", response_model=EmailDetailOut)
+def get_email_endpoint(
+    email_id: int,
+    _analyst: Analyst = Depends(require_analyst),
+    db: Session = Depends(get_db),
+) -> EmailDetailOut:
+    detail = get_email_detail(db, email_id)
+    if detail is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Email not found")
+    return detail
 
 
 @router.post("/upload", response_model=EmailUploadOut, status_code=status.HTTP_201_CREATED)
@@ -62,7 +89,7 @@ async def upload_email(
 
     account = get_or_create_upload_account(db)
     result = ingest_raw_email(db, account, bytes(buffer))
-    if result.email.status != "parsed":
+    if result.email.status == "fetched":
         parse_and_extract_email(db, result.email)
     db.commit()
     db.refresh(result.email)
@@ -78,7 +105,7 @@ async def upload_email(
             "uploaded_by": current_user.analyst_id,
         },
     )
-    return EmailUploadOut(
+    upload_response = EmailUploadOut(
         email_id=result.email.email_id,
         account_id=result.email.account_id,
         message_id=result.email.message_id,
@@ -87,3 +114,23 @@ async def upload_email(
         duplicate=not result.created,
         parse_error=result.email.parse_error,
     )
+
+    # Queue analysis once per email (parsed emails and parse failures, which must
+    # still receive an INCOMPLETE report). Duplicates that already have a report
+    # are not re-analysed; a queue failure never fails the upload itself.
+    existing_report = db.scalar(
+        select(ThreatReport.report_id).where(ThreatReport.email_id == result.email.email_id)
+    )
+    if existing_report is None and result.email.status in ("parsed", "failed"):
+        try:
+            enqueue_email_analysis(result.email.email_id)
+        except Exception as exc:
+            logger.error(
+                "analysis_enqueue_failed",
+                extra={
+                    "email_id": result.email.email_id,
+                    "error_type": type(exc).__name__,
+                },
+            )
+
+    return upload_response

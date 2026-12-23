@@ -1,0 +1,114 @@
+export type RiskLevel = 'low' | 'medium' | 'high' | 'critical';
+export type RiskFilter = 'all' | RiskLevel;
+
+export interface User {
+  analyst_id: number;
+  name: string;
+  email: string;
+  role: string;
+}
+
+export interface LoginResponse {
+  access_token: string;
+  token_type: string;
+  user: User;
+}
+
+export interface ReportBrief {
+  report_id: number;
+  risk_score: number;
+  risk_level: RiskLevel;
+  is_incomplete: boolean;
+}
+
+export interface EmailListItem {
+  email_id: number;
+  account_id: number;
+  message_id: string;
+  subject: string | null;
+  sender: string | null;
+  received_at: string | null;
+  status: string;
+  parse_error: string | null;
+  report: ReportBrief | null;
+}
+
+export interface EmailListOut {
+  items: EmailListItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface EmailLink {
+  link_id: number;
+  url: string;
+  domain: string | null;
+  anchor_text: string | null;
+  is_domain_mismatch: boolean;
+}
+
+export interface EmailAttachment {
+  attachment_id: number;
+  file_name: string | null;
+  file_type: string | null;
+  sha256: string;
+  size: number | null;
+  is_inline_image: boolean;
+}
+
+export interface EmailDetail extends EmailListItem {
+  body: string | null;
+  links: EmailLink[];
+  attachments: EmailAttachment[];
+}
+
+export interface EvidenceItem {
+  code: string;
+  severity: string;
+  detail: string;
+}
+
+export interface ModuleResult {
+  module: string;
+  status: string;
+  label: string | null;
+  score: number | null;
+  evidence: EvidenceItem[];
+  model_version: string | null;
+}
+
+export interface ReportListItem {
+  report_id: number;
+  email_id: number;
+  subject: string | null;
+  sender: string | null;
+  received_at: string | null;
+  risk_score: number;
+  risk_level: RiskLevel;
+  is_incomplete: boolean;
+  created_at: string;
+}
+
+export interface ReportListOut {
+  items: ReportListItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface ReportDetail extends ReportListItem {
+  summary: string | null;
+  modules: ModuleResult[];
+  email: EmailDetail;
+}
+
+export interface EmailUploadOut {
+  email_id: number;
+  account_id: number;
+  message_id: string;
+  message_hash: string;
+  status: string;
+  duplicate: boolean;
+  parse_error: string | null;
+}

@@ -1,209 +1,190 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, ArrowRight, Mail, RefreshCw, ShieldCheck } from 'lucide-react';
-import { StickyTag } from './components/StickyTag';
+import { LogOut, Mail, User as UserIcon } from 'lucide-react';
 import { WobblyButton } from './components/WobblyButton';
-import { WobblyCard } from './components/WobblyCard';
+import { LoginPage } from './pages/LoginPage';
+import type { Session } from './pages/LoginPage';
+import { ReportDetailPage } from './pages/ReportDetailPage';
+import { ReportListPage } from './pages/ReportListPage';
+import { wobblySm } from './theme/tokens';
 
-interface HealthResponse {
-  status: 'ok' | 'degraded';
-  service: string;
-  version: string;
-  dependencies: Record<string, 'ok' | 'unavailable' | 'not_configured'>;
-}
+const TOKEN_KEY = 'aetd.token';
+const USER_KEY = 'aetd.user';
 
-type HealthState =
-  | { kind: 'loading' }
-  | { kind: 'ready'; data: HealthResponse }
-  | { kind: 'error'; message: string };
-
-const modules = [
-  { name: 'Text', note: 'Laya picks apart wording, urgency and credential bait.' },
-  { name: 'Link', note: 'DNS, page source and a screenshot check against the real login.' },
-  { name: 'Image', note: 'Bytes, metadata and anything hidden after the picture ends.' },
-  { name: 'Document', note: 'PDF scripts, macros, hash lookups and a no-network sandbox.' },
-];
-
-async function loadHealth(): Promise<HealthState> {
+function loadSession(): Session | null {
   try {
-    const response = await fetch('/api/v1/health');
-    if (!response.ok) {
-      throw new Error(`API answered ${response.status}`);
+    const token = window.localStorage.getItem(TOKEN_KEY);
+    const rawUser = window.localStorage.getItem(USER_KEY);
+    if (!token || !rawUser) {
+      return null;
     }
-    const data = (await response.json()) as HealthResponse;
-    return { kind: 'ready', data };
-  } catch (error) {
-    return {
-      kind: 'error',
-      message: error instanceof Error ? error.message : 'Could not reach the API',
-    };
+    const parsed = JSON.parse(rawUser) as Session['user'];
+    if (!parsed || typeof parsed.email !== 'string' || typeof parsed.name !== 'string') {
+      return null;
+    }
+    return { token, user: parsed };
+  } catch {
+    return null;
   }
 }
 
+function saveSession(session: Session): void {
+  try {
+    window.localStorage.setItem(TOKEN_KEY, session.token);
+    window.localStorage.setItem(USER_KEY, JSON.stringify(session.user));
+  } catch {
+    // Storage can be unavailable (private mode); the in-memory session still works.
+  }
+}
+
+function clearStoredSession(): void {
+  try {
+    window.localStorage.removeItem(TOKEN_KEY);
+    window.localStorage.removeItem(USER_KEY);
+  } catch {
+    // ignore storage errors on logout
+  }
+}
+
+function currentRoute(): string {
+  const raw = window.location.hash.replace(/^#/, '');
+  return raw === '' ? '/reports' : raw;
+}
+
+function reportIdFromRoute(route: string): number | null {
+  const match = /^\/reports\/(\d+)$/.exec(route);
+  if (!match) {
+    return null;
+  }
+  const parsed = Number(match[1]);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
 export default function App() {
-  const [health, setHealth] = useState<HealthState>({ kind: 'loading' });
+  const [session, setSession] = useState<Session | null>(() => loadSession());
+  const [route, setRoute] = useState<string>(() => currentRoute());
 
   useEffect(() => {
-    let active = true;
-    void loadHealth().then((next) => {
-      if (active) {
-        setHealth(next);
-      }
-    });
-    return () => {
-      active = false;
-    };
+    const handleHashChange = () => setRoute(currentRoute());
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
 
-  const checkHealth = useCallback(() => {
-    setHealth({ kind: 'loading' });
-    void loadHealth().then(setHealth);
+  const navigate = useCallback((next: string) => {
+    if (window.location.hash !== `#${next}`) {
+      window.location.hash = next;
+    }
+    setRoute(next);
   }, []);
+
+  const handleLogin = useCallback(
+    (nextSession: Session) => {
+      saveSession(nextSession);
+      setSession(nextSession);
+      navigate('/reports');
+    },
+    [navigate],
+  );
+
+  const handleSignOut = useCallback(() => {
+    clearStoredSession();
+    setSession(null);
+    navigate('/login');
+  }, [navigate]);
+
+  const handleUnauthorized = useCallback(() => {
+    clearStoredSession();
+    setSession(null);
+    setRoute('/login');
+  }, []);
+
+  if (!session) {
+    return <LoginPage onLogin={handleLogin} />;
+  }
+
+  const reportId = reportIdFromRoute(route);
 
   return (
-    <div className="min-h-screen px-6 py-10 text-pencil">
-      <header className="mx-auto flex max-w-5xl items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <span
-            className="flex h-12 w-12 -rotate-3 items-center justify-center border-[3px] border-pencil bg-postit shadow-sketch"
-            style={{ borderRadius: '60% 40% 55% 45% / 45% 55% 40% 60%' }}
+    <div className="min-h-screen text-pencil">
+      <div className="mx-auto max-w-5xl px-6 py-8">
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <button
+            type="button"
+            onClick={() => navigate('/reports')}
+            className="flex items-center gap-3 text-left focus-visible:ring-2 focus-visible:ring-ballpoint/40"
+            aria-label="Email Threat Sketchbook home"
           >
-            <Mail strokeWidth={2.5} aria-hidden="true" />
-          </span>
-          <div>
-            <p className="font-heading text-2xl leading-none">Email Threat Sketchbook</p>
-            <p className="font-body text-sm text-pencil/70">minor project · IIST Indore</p>
-          </div>
-        </div>
-        <span className="hidden -rotate-2 border-2 border-dashed border-pencil px-3 py-1 font-body text-base md:inline-block">
-          Phase 0 · wiring up
-        </span>
-      </header>
-
-      <main className="mx-auto mt-16 grid max-w-5xl items-center gap-16 pb-10 md:mt-20 md:grid-cols-2">
-        <section>
-          <StickyTag>AI-powered email forensics</StickyTag>
-          <h1 className="mt-6 font-heading text-5xl leading-[1.05] md:text-6xl">
-            Every shady email
-            <br />
-            leaves a sketch
-            <span className="ml-2 inline-block -rotate-12 text-marker">!</span>
-          </h1>
-          <p className="mt-6 max-w-md font-body text-xl leading-relaxed text-pencil/85">
-            Connect a mailbox, pull every email apart, and let four dedicated analyzers check the
-            text, links, images and documents. You get one risk score, the evidence behind it, and
-            where it really came from.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center gap-6">
-            <WobblyButton onClick={checkHealth}>
-              <RefreshCw size={20} strokeWidth={3} aria-hidden="true" />
-              Check the wiring
-              <ArrowRight size={20} strokeWidth={3} aria-hidden="true" />
-            </WobblyButton>
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 120 60"
-              className="hidden h-14 w-28 -rotate-6 text-pencil md:block"
+            <span
+              className="flex h-12 w-12 -rotate-3 items-center justify-center border-[3px] border-pencil bg-postit shadow-sketch"
+              style={{ borderRadius: '60% 40% 55% 45% / 45% 55% 40% 60%' }}
             >
-              <path
-                d="M4 12 C 34 44, 66 48, 108 30"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="3"
-                strokeDasharray="8 7"
-                strokeLinecap="round"
-              />
-              <path
-                d="M96 20 L 110 30 L 94 40"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+              <Mail strokeWidth={2.5} aria-hidden="true" />
+            </span>
+            <span>
+              <span className="block font-heading text-2xl leading-none">
+                Email Threat Sketchbook
+              </span>
+              <span className="block font-body text-sm text-pencil/70">
+                AI-powered email forensics &middot; IIST Indore
+              </span>
+            </span>
+          </button>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate('/reports')}
+              aria-current={reportId === null ? 'page' : undefined}
+              className={`border-b-2 px-1 py-0.5 font-heading text-lg focus-visible:ring-2 focus-visible:ring-ballpoint/40 ${
+                reportId === null
+                  ? 'border-ballpoint text-ballpoint'
+                  : 'border-transparent hover:border-pencil'
+              }`}
+            >
+              Reports
+            </button>
+            <span
+              className="inline-flex items-center gap-2 border-2 border-pencil bg-white px-3 py-1 font-body text-base shadow-sketch-sm"
+              style={{ borderRadius: wobblySm }}
+            >
+              <UserIcon size={18} strokeWidth={2.5} aria-hidden="true" />
+              <span className="hidden sm:inline">{session.user.name}</span>
+              <span className="text-pencil/60">({session.user.role})</span>
+            </span>
+            <WobblyButton variant="secondary" className="h-11 px-4 text-base" onClick={handleSignOut}>
+              <LogOut size={18} strokeWidth={3} aria-hidden="true" />
+              Sign out
+            </WobblyButton>
           </div>
+        </header>
 
-          <div className="mt-12 grid grid-cols-2 gap-4">
-            {modules.map((module, index) => (
-              <div
-                key={module.name}
-                className={`border-2 border-dashed border-pencil/60 bg-white/70 px-4 py-3 ${
-                  index % 2 === 0 ? 'rotate-1' : '-rotate-1'
-                }`}
-                style={{ borderRadius: '15px 225px 15px 255px / 255px 15px 225px 15px' }}
-              >
-                <p className="font-heading text-xl">{module.name}</p>
-                <p className="font-body text-base leading-snug text-pencil/75">{module.note}</p>
-              </div>
-            ))}
-          </div>
-        </section>
+        <div className="mt-4 border-t-2 border-dashed border-pencil/40 pt-3">
+          <span className="inline-block -rotate-1 font-body text-base text-pencil/65">
+            Casebook open &middot; every failure shows INCOMPLETE, never safe
+          </span>
+        </div>
 
-        <section className="relative">
-          <span
-            aria-hidden="true"
-            className="absolute -right-4 -top-8 hidden h-14 w-14 animate-bounce-gentle border-[3px] border-pencil bg-marker/80 md:block"
-            style={{ borderRadius: '60% 40% 55% 45% / 45% 55% 40% 60%' }}
-          />
-          <WobblyCard decoration="tape" tone="postit" className="rotate-1 p-6 md:p-8">
-            <div className="flex items-center gap-3">
-              <ShieldCheck size={30} strokeWidth={2.5} aria-hidden="true" />
-              <h2 className="font-heading text-3xl">System check</h2>
-            </div>
-            <p className="mt-3 font-body text-lg text-pencil/80">
-              Live status straight from the FastAPI service.
-            </p>
+        <main className="mt-8 pb-12">
+          {reportId !== null ? (
+            <ReportDetailPage
+              token={session.token}
+              reportId={reportId}
+              onBack={() => navigate('/reports')}
+              onUnauthorized={handleUnauthorized}
+            />
+          ) : (
+            <ReportListPage
+              token={session.token}
+              onSelect={(id) => navigate(`/reports/${id}`)}
+              onUnauthorized={handleUnauthorized}
+            />
+          )}
+        </main>
 
-            <div className="mt-6 border-t-2 border-dashed border-pencil/50 pt-5" aria-live="polite">
-              {health.kind === 'loading' && (
-                <p className="font-body text-xl">Knocking on the API door…</p>
-              )}
-              {health.kind === 'error' && (
-                <div>
-                  <p className="font-heading text-2xl text-marker">API is not answering</p>
-                  <p className="mt-1 break-words font-body text-lg text-pencil/80">
-                    {health.message}
-                  </p>
-                </div>
-              )}
-              {health.kind === 'ready' && (
-                <div>
-                  <p className="flex items-center gap-2 font-heading text-2xl">
-                    <Activity size={24} strokeWidth={3} aria-hidden="true" />
-                    API is {health.data.status === 'ok' ? 'healthy' : 'degraded'}
-                  </p>
-                  <p className="mt-1 font-body text-base text-pencil/70">
-                    service {health.data.service} · v{health.data.version}
-                  </p>
-                  <ul className="mt-4 space-y-2">
-                    {Object.entries(health.data.dependencies).map(([name, state]) => (
-                      <li
-                        key={name}
-                        className="flex items-center justify-between border-b-2 border-dashed border-pencil/40 pb-1 font-body text-lg"
-                      >
-                        <span>{name}</span>
-                        <span
-                          className={
-                            state === 'ok' || state === 'not_configured'
-                              ? 'font-heading text-ballpoint'
-                              : 'font-heading text-marker'
-                          }
-                        >
-                          {state === 'not_configured' ? 'not set up yet' : state}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </WobblyCard>
-        </section>
-      </main>
-
-      <footer className="mx-auto mt-10 max-w-5xl border-t-2 border-dashed border-pencil/50 pt-6 font-body text-base text-pencil/70">
-        Built by V S S K Sai Narayana, Sujeet Sahni and Sujeet Jaiswal · Guide: Ms. Payal Sachdeva
-      </footer>
+        <footer className="border-t-2 border-dashed border-pencil/50 pt-6 font-body text-base text-pencil/70">
+          Built by V S S K Sai Narayana, Sujeet Sahni and Sujeet Jaiswal &middot; Guide: Ms. Payal
+          Sachdeva
+        </footer>
+      </div>
     </div>
   );
 }
