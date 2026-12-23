@@ -9,15 +9,19 @@ local checks that need no I/O.
 from __future__ import annotations
 
 import ipaddress
+from datetime import UTC, datetime
 from typing import ClassVar
 from urllib.parse import urlsplit
 
 from app.analyzers.base import Analyzer, FindingAccumulator, make_verdict
 from app.analyzers.context import EmailContext, EmailLink
+from app.analyzers.link_checks import LinkCheckReport, LinkFastChecks, registrable_domain
 from app.analyzers.registry import register_analyzer
+from app.core.config import get_settings
 from app.schemas.verdict import ModuleName, Verdict
 
 MODEL_VERSION = "rules-v0"
+FAST_MODEL_VERSION = "link-fast-v1"
 
 # Known registrable domains for major brands targeted by phishing. A host that
 # is the domain (or a subdomain of it) is legitimate; brand tokens appearing in
@@ -280,6 +284,21 @@ def _analyze_link(link: EmailLink, findings: FindingAccumulator) -> None:
         return
     if any(label.startswith("xn--") for label in host.split(".")):
         findings.add("link_punycode_host", "high", 0.45, display)
+    try:
+        ascii_host = host.encode("idna").decode("ascii").lower()
+    except UnicodeError:
+        ascii_host = host
+    if ascii_host != host:
+        findings.add("link_punycode_host", "high", 0.45, display)
+    host = ascii_host
+    labels = [label for label in host.split(".") if label]
+    if len(labels) >= 5:
+        findings.add(
+            "link_excessive_subdomains",
+            "medium",
+            0.3,
+            f"{display} ({len(labels)} labels)",
+        )
     if _is_shortener(host):
         findings.add("link_shortener", "medium", 0.35, display)
     brand = _brand_lookalike(host)
@@ -303,17 +322,172 @@ def _analyze_link(link: EmailLink, findings: FindingAccumulator) -> None:
         findings.add("link_suspicious_tld", "medium", 0.25, f"{display} (.{tld})")
 
 
+def _analyze_fast_checks(
+    report: LinkCheckReport, findings: FindingAccumulator, *, now: datetime
+) -> None:
+    host = report.host or "unknown-host"
+    display = _short_url(report.url)
+
+    dns = report.dns
+    if dns is not None:
+        if dns.error == "nxdomain":
+            findings.add("link_dns_nxdomain", "high", 0.65, f"{host} ({display})")
+        elif dns.error in {"timeout", "no_nameservers", "dns_error", "dnspython_unavailable"}:
+            findings.add("link_dns_unavailable", "low", 0.05, f"{host} ({dns.error})")
+        else:
+            if not dns.a:
+                findings.add("link_dns_no_a", "medium", 0.35, f"{host} has no A record")
+            if not dns.mx:
+                findings.add("link_dns_no_mx", "low", 0.1, f"{host} has no MX record")
+
+    domain = report.domain
+    if domain is not None:
+        if domain.error:
+            findings.add("link_rdap_unavailable", "info", 0.0, f"{host} ({domain.error})")
+        else:
+            age = domain.age_days(now)
+            if age is not None and age < 30:
+                findings.add(
+                    "link_domain_new",
+                    "high",
+                    0.65,
+                    f"{host} registered {max(age, 0)} day(s) ago",
+                )
+            elif age is not None and age < 180:
+                findings.add(
+                    "link_domain_young",
+                    "medium",
+                    0.35,
+                    f"{host} registered {age} day(s) ago",
+                )
+            expires_in = domain.expires_in_days(now)
+            if expires_in is not None and expires_in < 0:
+                findings.add(
+                    "link_domain_expired",
+                    "high",
+                    0.5,
+                    f"{host} registration expired {abs(expires_in)} day(s) ago",
+                )
+
+    tls = report.tls
+    if tls is not None:
+        if tls.error and tls.error.startswith("blocked_target"):
+            findings.add("link_blocked_target", "high", 0.5, f"{host} ({tls.error})")
+        elif tls.not_after is not None and now > tls.not_after:
+            findings.add(
+                "link_tls_expired",
+                "high",
+                0.5,
+                f"{host} certificate expired {tls.not_after.date().isoformat()}",
+            )
+        elif not tls.valid:
+            if tls.error in {"timeout", "connect_failed", "tls_error", "no_certificate"}:
+                findings.add("link_tls_unavailable", "low", 0.05, f"{host} ({tls.error})")
+            else:
+                findings.add(
+                    "link_tls_invalid",
+                    "high",
+                    0.45,
+                    f"{host} ({tls.error or 'invalid certificate'})",
+                )
+        else:
+            days_old = tls.days_old(now)
+            if days_old is not None and 0 <= days_old < 7:
+                findings.add(
+                    "link_tls_new_certificate",
+                    "medium",
+                    0.2,
+                    f"{host} certificate issued {days_old} day(s) ago",
+                )
+
+    fetch = report.fetch
+    if fetch is not None:
+        final_host = ""
+        try:
+            final_host = (urlsplit(fetch.url).hostname or "").lower().rstrip(".")
+        except ValueError:
+            final_host = ""
+        if len(fetch.history) >= 3:
+            findings.add(
+                "link_redirect_chain",
+                "medium",
+                0.25,
+                f"{display} ({len(fetch.history)} redirects)",
+            )
+        if final_host and final_host != report.host:
+            if _is_ip_host(final_host):
+                findings.add("link_redirect_to_ip", "high", 0.5, f"{host} -> {final_host}")
+            else:
+                initial_domain = report.registrable_domain
+                final_domain = registrable_domain(final_host)
+                if initial_domain and final_domain and initial_domain != final_domain:
+                    findings.add(
+                        "link_redirect_cross_domain",
+                        "medium",
+                        0.35,
+                        f"{host} -> {final_host}",
+                    )
+        if fetch.status_code >= 400:
+            findings.add("link_http_error", "low", 0.1, f"{display} (HTTP {fetch.status_code})")
+    else:
+        fetch_errors = [entry for entry in report.errors if entry.startswith("fetch:")]
+        if fetch_errors:
+            reason = fetch_errors[0].split(":", 1)[1]
+            if reason in {"blocked_ip", "unsupported_scheme"}:
+                findings.add("link_fetch_blocked", "high", 0.6, f"{display} ({reason})")
+            elif reason in {"dns_failed", "too_many_redirects"}:
+                findings.add("link_fetch_failed", "medium", 0.3, f"{display} ({reason})")
+            else:
+                findings.add("link_fetch_unavailable", "low", 0.05, f"{display} ({reason})")
+
+
 @register_analyzer
 class LinkAnalyzer(Analyzer):
-    """v0 lexical link checks: IP hosts, shorteners, punycode, look-alikes, mismatches."""
+    """Lexical link checks plus optional DNS/RDAP/TLS/redirect fast checks."""
 
     module: ClassVar[ModuleName] = "link"
     model_version: ClassVar[str] = MODEL_VERSION
+
+    def __init__(
+        self,
+        fast_checks: LinkFastChecks | None = None,
+        *,
+        use_live: bool | None = None,
+        now: datetime | None = None,
+    ) -> None:
+        self._fast_checks = fast_checks
+        self._use_live = use_live
+        self._now = now
+        self._cache: dict[str, LinkCheckReport] = {}
+
+    def _resolve_fast_checks(self) -> LinkFastChecks | None:
+        if self._fast_checks is not None:
+            return self._fast_checks
+        if self._use_live is False:
+            return None
+        try:
+            live = self._use_live or get_settings().link_fast_checks_live
+        except Exception:
+            live = bool(self._use_live)
+        if live:
+            self._fast_checks = LinkFastChecks()
+            return self._fast_checks
+        return None
 
     def analyze(self, email: EmailContext) -> Verdict:
         if not email.links:
             return make_verdict(self.module, [], model_version=MODEL_VERSION, skipped=True)
         findings = FindingAccumulator()
+        fast_checks = self._resolve_fast_checks()
+        now = self._now or datetime.now(UTC)
         for link in email.links:
             _analyze_link(link, findings)
-        return make_verdict(self.module, findings.findings(), model_version=MODEL_VERSION)
+            if fast_checks is None:
+                continue
+            report = self._cache.get(link.url)
+            if report is None:
+                report = fast_checks.inspect(link.url)
+                self._cache[link.url] = report
+            _analyze_fast_checks(report, findings, now=now)
+        version = FAST_MODEL_VERSION if fast_checks is not None else MODEL_VERSION
+        return make_verdict(self.module, findings.findings(), model_version=version)

@@ -69,6 +69,10 @@ class Settings(BaseSettings):
     imap_user: str = ""
     imap_password: str = ""
     live_link_rendering: bool = False
+    # Offline default: lexical rules only. Enable in .env to run DNS/RDAP/TLS/
+    # redirect fast checks in the link analyzer (bounded timeouts, failures
+    # recorded as low-risk evidence rather than failing the report).
+    link_fast_checks_live: bool = False
 
     # Storage
     mail_store_dir: str = "/data/mail"
