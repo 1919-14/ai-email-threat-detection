@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "model_version": "tfidf-logreg-v1",
+  "artifact_path": "backend/app/analyzers/artifacts/text_baseline.joblib",
+  "artifact_sha256": "85d149fd604ca1141bf0ff2df63b785157f579ddbb5874aa48590c1df3ac2e6d",
+  "artifact_bytes": 4266021,
+  "threshold": 0.36,
+  "evaluated_at": "2026-12-23T01:42:54+00:00",
+  "train_rows_checked_for_overlap": 6600,
+  "splits": {
+    "val": {
+      "threshold": 0.36,
+      "support": 1414,
+      "positives": 514,
+      "negatives": 900,
+      "accuracy": 0.988685,
+      "precision": 0.984436,
+      "recall": 0.984436,
+      "f1": 0.984436,
+      "false_positive_rate": 0.008889,
+      "true_positive_rate": 0.984436,
+      "true_negative_rate": 0.991111,
+      "roc_auc": 0.999369,
+      "confusion_matrix": {
+        "tn": 892,
+        "fp": 8,
+        "fn": 8,
+        "tp": 506
+      },
+      "at_0_5": {
+        "threshold": 0.5,
+        "support": 1414,
+        "positives": 514,
+        "negatives": 900,
+        "accuracy": 0.986563,
+        "precision": 0.988166,
+        "recall": 0.974708,
+        "f1": 0.981391,
+        "false_positive_rate": 0.006667,
+        "true_positive_rate": 0.974708,
+        "true_negative_rate": 0.993333,
+        "roc_auc": 0.999369,
+        "confusion_matrix": {
+          "tn": 894,
+          "fp": 6,
+          "fn": 13,
+          "tp": 501
+        }
+      }
+    },
+    "test": {
+      "threshold": 0.36,
+      "support": 1415,
+      "positives": 515,
+      "negatives": 900,
+      "accuracy": 0.988693,
+      "precision": 0.988258,
+      "recall": 0.980583,
+      "f1": 0.984405,
+      "false_positive_rate": 0.006667,
+      "true_positive_rate": 0.980583,
+      "true_negative_rate": 0.993333,
+      "roc_auc": 0.99921,
+      "confusion_matrix": {
+        "tn": 894,
+        "fp": 6,
+        "fn": 10,
+        "tp": 505
+      },
+      "at_0_5": {
+        "threshold": 0.5,
+        "support": 1415,
+        "positives": 515,
+        "negatives": 900,
+        "accuracy": 0.987279,
+        "precision": 0.992079,
+        "recall": 0.972816,
+        "f1": 0.982353,
+        "false_positive_rate": 0.004444,
+        "true_positive_rate": 0.972816,
+        "true_negative_rate": 0.995556,
+        "roc_auc": 0.99921,
+        "confusion_matrix": {
+          "tn": 896,
+          "fp": 4,
+          "fn": 14,
+          "tp": 501
+        }
+      }
+    }
+  },
+  "target_check_on_test": {
+    "target_f1": 0.95,
+    "target_max_fpr": 0.03,
+    "f1_met": true,
+    "fpr_met": true
+  },
+  "notes": [
+    "Rows are deduplicated across the whole dataset before splitting.",
+    "The training split is never evaluated; overlap with train raises DatasetLeakError.",
+    "The threshold was chosen on the validation split; the test split is reported untouched for an honest held-out estimate."
+  ]
+}

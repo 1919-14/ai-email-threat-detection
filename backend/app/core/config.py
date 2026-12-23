@@ -55,6 +55,7 @@ class Settings(BaseSettings):
     groq_model_agent: str = "openai/gpt-oss-20b"
     virustotal_api_key: str = ""
     geoip_db_path: str = "/models/GeoLite2-City.mmdb"
+    text_model_path: str = ""
     gmail_client_id: str = ""
     gmail_client_secret: str = ""
     imap_host: str = ""

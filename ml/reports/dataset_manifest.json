@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-23T01:29:26+00:00",
+  "seed": 42,
+  "split_ratios": {
+    "train": 0.7,
+    "val": 0.15,
+    "test": 0.15
+  },
+  "normalisation": {
+    "body_max_chars": 12000,
+    "min_text_chars": 20,
+    "dedupe": "sha256 of lowercased whitespace-normalised text"
+  },
+  "dedupe": {
+    "raw_rows": 12709,
+    "too_short": 11,
+    "exact_duplicates": 2192,
+    "label_conflicts": 0,
+    "kept": 10506
+  },
+  "synthetic_fallback": false,
+  "source_errors": [],
+  "max_per_class": 6000,
+  "enron_ham_limit": 3000,
+  "source_counts": {
+    "enron": {
+      "raw_rows": 3000,
+      "kept_rows": 2511
+    },
+    "nazario": {
+      "raw_rows": 2268,
+      "kept_rows": 1631
+    },
+    "spamassassin": {
+      "raw_rows": 7441,
+      "kept_rows": 5287
+    }
+  },
+  "license_manifest": [
+    {
+      "source": "spamassassin",
+      "name": "Apache SpamAssassin public mail corpus",
+      "url": "https://spamassassin.apache.org/old/publiccorpus/",
+      "license": "Apache License 2.0 (Apache Software Foundation); corpus described as available for public use",
+      "license_url": "https://www.apache.org/licenses/LICENSE-2.0",
+      "redistribution": "Raw emails are downloaded to a gitignored cache and not committed; attribution: Apache SpamAssassin public corpus."
+    },
+    {
+      "source": "enron",
+      "name": "Enron Spam Dataset (Metsis, Androutsopoulos & Paliouras, 2006)",
+      "url": "https://huggingface.co/datasets/SetFit/enron_spam",
+      "license": "Public research corpus derived from the CMU Enron Email Dataset; no single OSI licence is declared upstream - treated as research use only",
+      "license_url": "http://www2.aueb.gr/users/ion/data/enron-spam/readme.txt",
+      "redistribution": "Only the processed mirror's ham rows are streamed into a gitignored cache; raw emails are not committed. Contains real (historical) employee email text; handled as sensitive research data."
+    },
+    {
+      "source": "nazario",
+      "name": "Nazario phishing corpus (Jose Nazario)",
+      "url": "https://monkey.org/~jose/phishing/",
+      "license": "CC-BY-4.0 (Attribution 4.0 International) per LICENSE.txt/README.txt in the corpus",
+      "license_url": "https://monkey.org/~jose/phishing/LICENSE.txt",
+      "redistribution": "Raw mbox files are downloaded to a gitignored cache and not committed; attribution: Jose Nazario phishing corpus."
+    },
+    {
+      "source": "synthetic",
+      "name": "AETD synthetic fallback samples",
+      "url": "ml/data/synthetic/synthetic.jsonl",
+      "license": "Original content generated for this project (same licence as the repository); reserved example domains only",
+      "license_url": "",
+      "redistribution": "Committed in-repo as the offline fallback dataset."
+    }
+  ],
+  "class_counts": {
+    "train": {
+      "0": 4200,
+      "1": 2400
+    },
+    "val": {
+      "0": 900,
+      "1": 514
+    },
+    "test": {
+      "0": 900,
+      "1": 515
+    }
+  },
+  "totals": {
+    "train": 6600,
+    "val": 1414,
+    "test": 1415,
+    "all": 9429
+  },
+  "split_files": {
+    "train": {
+      "path": "train.jsonl",
+      "sha256": "5a0a5210fe5f63f3288050c78590373049b1381f27c3023557fd9758f3955d94",
+      "bytes": 11517454
+    },
+    "val": {
+      "path": "val.jsonl",
+      "sha256": "9ad73790ea5db081747ed33d8e423b9fdecadf836bea58ba4ae9a6dc92517c14",
+      "bytes": 2269068
+    },
+    "test": {
+      "path": "test.jsonl",
+      "sha256": "1e7cd2cd34365011697bf5f1603b4283e2cc64c22d2823efc9fa5edcf0b6fa4a",
+      "bytes": 2517765
+    }
+  }
+}
