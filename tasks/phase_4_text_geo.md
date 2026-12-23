@@ -2,8 +2,8 @@
 
 ## Tasks
 - [ ] verify Laya API
-- [ ] dataset scripts with licences, dedupe, splits
-- [ ] TF-IDF baseline
+- [x] dataset scripts with licences, dedupe, splits
+- [x] TF-IDF baseline
 - [ ] fine-tune and calibrate Laya
 - [ ] TextAnalyzer
 - [ ] Received parsing, SPF/DKIM/DMARC, GeoLite2

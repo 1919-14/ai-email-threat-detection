@@ -30,3 +30,12 @@ data/
 /*.jpeg
 /*.jpg
 /*.pptx
+
+# ML: keep scripts and synthetic fallback, never raw public corpora or processed data
+!ml/data/
+!ml/data/**
+ml/data/raw/
+ml/data/processed/
+ml/artifacts/
+ml/reports/*.joblib
+ml/**/__pycache__/
