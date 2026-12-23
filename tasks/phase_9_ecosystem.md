@@ -1,7 +1,7 @@
-﻿# Phase 9: Consumer email ecosystem
+# Phase 9: Consumer email ecosystem
 
 - [x] P9.1 policy update, roles, schema and tenant isolation
-- [ ] P9.2 Google OAuth sign-in + token vault
+- [x] P9.2 Google OAuth sign-in + token vault
 - [ ] P9.3 Gmail sync + Pub/Sub webhook + watch renewal
 - [ ] P9.4 Gmail labels/folders + routing
 - [ ] P9.5 Special Queue allowlist + pre-inference bypass

@@ -9,6 +9,7 @@ Use utf8mb4, UTC times, JSON for evidence. Raw mail and files live on volumes, p
 
 ## Phase 9 ecosystem additions (migration `0004_p9_ecosystem`, documented additions)
 
+- `analyst.google_sub VARCHAR(255) NULL UNIQUE` (migration `0005_p9_google_identity`) links a verified Google account to the app user.
 - Role enum `analyst.role` becomes `admin`/`user`; migration converts existing `analyst` rows to `user`
   (table/column names stay canonical; `analyst_id` in the schema/API is the user id).
 - `mail_account` additions (nullable so legacy/IMAP/EML accounts keep working):

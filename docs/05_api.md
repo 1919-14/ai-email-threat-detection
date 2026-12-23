@@ -5,7 +5,8 @@ the user id; the old `analyst` role is invalid and migrates to `user`.
 | Method | Path | Role |
 |---|---|---|
 | POST | /auth/login | all |
-| POST | /auth/google/start, GET /auth/google/callback (Phase 9) | public (state + PKCE) |
+| GET | /auth/google/start (302 consent with PKCE/state), GET /auth/google/callback, POST /auth/google/exchange | public (single-use state + PKCE, exchange code) |
+| GET | /gmail/status, POST /gmail/connect, POST /gmail/disconnect | admin, user (own accounts) |
 | GET/POST | /accounts, POST /accounts/{id}/sync | admin |
 | GET | /status (queue, services, last sync) | admin |
 | POST | /emails/upload (.eml; per-user upload account) | admin, user |
