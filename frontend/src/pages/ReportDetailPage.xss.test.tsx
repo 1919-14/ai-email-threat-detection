@@ -150,7 +150,10 @@ describe('XSS safety on report detail', () => {
 
     // No executable elements or event-handler attributes anywhere.
     expect(container.querySelectorAll('script')).toHaveLength(0);
-    expect(container.querySelectorAll('img')).toHaveLength(0);
+    const nonMapImages = Array.from(container.querySelectorAll('img')).filter(
+      (image) => image.closest('[data-testid="sender-map"]') === null,
+    );
+    expect(nonMapImages).toHaveLength(0);
     expect(container.querySelectorAll('iframe')).toHaveLength(0);
     expect(container.querySelectorAll('object, embed')).toHaveLength(0);
     expect(container.querySelectorAll('a[href]')).toHaveLength(0);

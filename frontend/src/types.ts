@@ -136,3 +136,66 @@ export interface EmailUploadOut {
   duplicate: boolean;
   parse_error: string | null;
 }
+
+export interface ExplanationOut {
+  report_id: number;
+  explanation_text: string;
+  llm_model: string;
+  cached: boolean;
+  created_at: string | null;
+}
+
+export type FeedbackLabel = 'correct' | 'false_positive' | 'false_negative';
+
+export interface FeedbackOut {
+  feedback_id: number;
+  report_id: number;
+  analyst_id: number;
+  label: FeedbackLabel;
+  comment: string | null;
+  created_at: string | null;
+}
+
+export interface AccountOut {
+  account_id: number;
+  provider: string;
+  address: string;
+  auth_type: string;
+  last_sync: string | null;
+  status: string;
+  has_secret: boolean;
+}
+
+export interface AccountCreatePayload {
+  provider: 'gmail' | 'imap' | 'eml';
+  address: string;
+  auth_type: 'password' | 'oauth' | 'none';
+  secret?: string | null;
+}
+
+export interface AccountSyncOut {
+  account_id: number;
+  status: string;
+}
+
+export interface ReferencePageOut {
+  page_id: number;
+  brand: string;
+  login_url: string;
+  allowed_domains: string[];
+  has_screenshot: boolean;
+}
+
+export interface ReferencePageCreatePayload {
+  brand: string;
+  login_url: string;
+  allowed_domains: string[];
+}
+
+export interface StatusOut {
+  status: 'ok' | 'degraded';
+  version: string;
+  dependencies: Record<string, 'ok' | 'unavailable' | 'not_configured'>;
+  account_count: number;
+  last_sync: string | null;
+}

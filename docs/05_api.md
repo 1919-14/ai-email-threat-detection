@@ -13,6 +13,7 @@
 | GET/POST | /reference-pages | admin |
 | GET | /health | public |
 
-Dashboard pages: login, inbox with risk badges, report detail (module cards, evidence, sender map),
-explain + feedback, admin (accounts, reference pages, status). Never render email HTML raw; show
-sanitised text, and make suspicious links non-clickable.
+Dashboard pages: login, inbox with risk badges, report detail (module cards, evidence, Leaflet sender
+map with offline fallback, post-it explanation, feedback form), admin workspace (`#/admin`: accounts,
+reference pages, system status; admin role only). Never render email HTML raw; show sanitised text,
+and make suspicious links non-clickable.
