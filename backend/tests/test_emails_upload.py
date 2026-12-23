@@ -86,11 +86,22 @@ def upload(client: TestClient, headers: dict[str, str], raw: bytes, name: str = 
     )
 
 
+@pytest.fixture(autouse=True)
+def queued_analysis(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Capture analysis enqueue calls so upload tests never touch the broker."""
+    from app.api import emails as emails_api
+
+    queued: list[int] = []
+    monkeypatch.setattr(emails_api, "enqueue_email_analysis", queued.append)
+    return queued
+
+
 def test_analyst_upload_stores_row_raw_file_and_is_idempotent(
     api_client: TestClient,
     db_session: Session,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
+    queued_analysis: list[int],
 ) -> None:
     store_dir = configure_storage(monkeypatch, tmp_path)
     analyst = make_user(db_session, "analyst@example.com", "analyst")
@@ -110,6 +121,8 @@ def test_analyst_upload_stores_row_raw_file_and_is_idempotent(
     assert first_body["status"] == "parsed"
     assert first_body["duplicate"] is False
     assert first_body["parse_error"] is None
+    # Analysis is queued only while no report exists yet (both uploads here have none).
+    assert queued_analysis.count(first_body["email_id"]) == 2
     assert set(first_body) == {
         "email_id",
         "account_id",

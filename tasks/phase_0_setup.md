@@ -1,13 +1,13 @@
 # Phase 0: Setup
 
 ## Tasks
-- [ ] git init, layout from docs/02
-- [ ] backend, browser, sandbox, frontend skeletons with Dockerfiles
-- [ ] make compose boot with healthchecks
-- [ ] config from env, structured logs without secrets
-- [ ] ruff, mypy, pytest, CI, Makefile (up, test, demo)
+- [x] git init, layout from docs/02
+- [x] backend, browser, sandbox, frontend skeletons with Dockerfiles
+- [x] make compose boot with healthchecks
+- [x] config from env, structured logs without secrets
+- [x] ruff, mypy, pytest, CI, Makefile (up, test, demo)
 
 ## Gate tests
-- [ ] compose config valid
-- [ ] all services healthy
-- [ ] GET /health 200
+- [x] compose config valid
+- [x] all services healthy
+- [x] GET /health 200

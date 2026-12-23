@@ -5,8 +5,8 @@
 | GET/POST | /accounts, POST /accounts/{id}/sync | admin |
 | GET | /status (queue, services, last sync) | admin |
 | POST | /emails/upload (.eml) | both |
-| GET | /emails, /emails/{id} | analyst |
-| GET | /reports, /reports/{id} (filters: level, date) | analyst |
+| GET | /emails, /emails/{id} (pagination `limit` 1..100, `offset`; detail gives plain-text body, links incl. mismatch flag, attachment metadata) | analyst |
+| GET | /reports, /reports/{id} (filters: `level=low\|medium\|high\|critical`, inclusive `date_from`/`date_to`; pagination `limit` 1..100, `offset`; detail gives summary, four module results, nested email) | analyst |
 | POST | /reports/{id}/explain | analyst |
 | POST | /reports/{id}/feedback | analyst |
 | GET/POST | /reference-pages | admin |
