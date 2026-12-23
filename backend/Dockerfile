@@ -20,9 +20,9 @@ COPY alembic ./alembic
 COPY app ./app
 COPY tests ./tests
 
-RUN mkdir -p /data/mail /data/jobs/inbox /data/jobs/results /models \
+RUN mkdir -p /data/mail /data/jobs /models \
     && chown -R app:app /app /data /models \
-    && chmod 0777 /data/jobs /data/jobs/inbox /data/jobs/results
+    && chmod 0777 /data/jobs
 
 USER app
 

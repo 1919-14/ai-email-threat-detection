@@ -58,6 +58,7 @@ def _email_base(email_row: Email, report: ThreatReport | None) -> EmailListItem:
         received_at=email_row.received_at,
         status=email_row.status,
         parse_error=email_row.parse_error,
+        folder=email_row.folder or "inbox",
         report=_brief_from_report(report),
     )
 
@@ -68,6 +69,7 @@ def list_emails(
     limit: int = 20,
     offset: int = 0,
     owner_user_id: int | None = None,
+    folder: str | None = None,
 ) -> tuple[list[EmailListItem], int]:
     """Newest first; each row carries its report summary when one exists."""
     base = select(Email, ThreatReport).outerjoin(
@@ -77,6 +79,8 @@ def list_emails(
         base = base.join(MailAccount, MailAccount.account_id == Email.account_id).where(
             MailAccount.owner_user_id == owner_user_id
         )
+    if folder:
+        base = base.where(Email.folder == folder)
     total = int(session.scalar(select(func.count()).select_from(base.subquery())) or 0)
     rows = session.execute(base.order_by(Email.email_id.desc()).limit(limit).offset(offset)).all()
     return [_email_base(email_row, report) for email_row, report in rows], total
@@ -188,6 +192,7 @@ def list_reports(
     limit: int = 20,
     offset: int = 0,
     owner_user_id: int | None = None,
+    folder: str | None = None,
 ) -> tuple[list[ReportListItem], int]:
     """Reports newest first with optional risk-level and received-date filters."""
     base = select(ThreatReport, Email).join(Email, Email.email_id == ThreatReport.email_id)
@@ -195,6 +200,8 @@ def list_reports(
         base = base.join(MailAccount, MailAccount.account_id == Email.account_id).where(
             MailAccount.owner_user_id == owner_user_id
         )
+    if folder:
+        base = base.where(Email.folder == folder)
     filtered = _report_filters(base, level=level, date_from=date_from, date_to=date_to)
     count_statement = select(func.count()).select_from(filtered.subquery())
     total = int(session.scalar(count_statement) or 0)
@@ -216,6 +223,7 @@ def list_reports(
                 risk_level=report.risk_level,
                 is_incomplete=bool(report.is_incomplete),
                 created_at=report.created_at,
+                folder=email_row.folder or "inbox",
             )
         )
     return items, total
@@ -297,6 +305,7 @@ def get_report_detail(
         risk_level=report.risk_level,
         is_incomplete=bool(report.is_incomplete),
         created_at=report.created_at,
+        folder=report.email.folder or "inbox",
         summary=report.summary,
         modules=modules,
         email=email_detail,
