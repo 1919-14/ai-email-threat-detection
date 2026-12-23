@@ -2,7 +2,7 @@
 
 - [x] P9.1 policy update, roles, schema and tenant isolation
 - [x] P9.2 Google OAuth sign-in + token vault
-- [ ] P9.3 Gmail sync + Pub/Sub webhook + watch renewal
+- [x] P9.3 Gmail sync + Pub/Sub webhook + watch renewal
 - [ ] P9.4 Gmail labels/folders + routing
 - [ ] P9.5 Special Queue allowlist + pre-inference bypass
 - [ ] P9.6 Explicit-action compose/reply/send

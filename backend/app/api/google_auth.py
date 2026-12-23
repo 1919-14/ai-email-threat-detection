@@ -2,16 +2,23 @@
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.db.base import get_db
+from app.db.models import MailAccount
 from app.gmail.deps import get_gmail_connection_service
 from app.gmail.service import GmailConnectionService
+from app.gmail.sync import GmailSyncService
 from app.google.oauth import GoogleOAuthError
 from app.schemas.auth import TokenResponse, UserOut
 from app.schemas.google import GoogleExchangeRequest
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth/google", tags=["auth"])
 
@@ -71,6 +78,25 @@ def google_callback(
 ) -> RedirectResponse:
     try:
         outcome = service.handle_callback(code=code, state=state, error=error)
+        if (
+            outcome.kind == "connect"
+            and outcome.account_id is not None
+            and get_settings().gmail_pubsub_topic.strip()
+        ):
+            account = db.get(MailAccount, outcome.account_id)
+            if account is not None:
+                try:
+                    GmailSyncService(db).ensure_watch(account)
+                except Exception as exc:
+                    account.last_error = f"watch_failed: {type(exc).__name__}"[:500]
+                    db.flush()
+                    logger.info(
+                        "gmail_initial_watch_failed",
+                        extra={
+                            "account_id": account.account_id,
+                            "error_type": type(exc).__name__,
+                        },
+                    )
         db.commit()
     except GoogleOAuthError as exc:
         db.rollback()

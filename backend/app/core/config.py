@@ -106,6 +106,12 @@ class Settings(BaseSettings):
     gmail_pubsub_audience: str = ""
     gmail_pubsub_shared_secret: str = ""
     gmail_pubsub_service_account_email: str = ""
+    gmail_api_timeout_seconds: float = 15.0
+    gmail_api_max_retries: int = 2
+    gmail_api_backoff_seconds: float = 0.5
+    gmail_sync_max_pages: int = 20
+    gmail_sync_max_messages: int = 1000
+    gmail_watch_renew_before_hours: int = 24
     imap_host: str = ""
     imap_port: int = 993
     imap_user: str = ""

@@ -90,6 +90,8 @@ class Email(Base):
     __tablename__ = "email"
     __table_args__ = (
         UniqueConstraint("account_id", "message_hash", name="uq_msg"),
+        UniqueConstraint("account_id", "gmail_message_id", name="uq_email_account_gmail_message"),
+        Index("ix_email_folder", "folder"),
         MYSQL_TABLE_OPTIONS,
     )
 
@@ -118,6 +120,13 @@ class Email(Base):
     )
     # Documented addition to the canonical ER (docs/03): rejection reason code/detail.
     parse_error: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Phase 9 Gmail ecosystem additions.
+    gmail_message_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    gmail_thread_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    gmail_label_ids: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    folder: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="inbox", server_default="inbox"
+    )
 
     account: Mapped[MailAccount] = relationship(back_populates="emails")
     sender_geo: Mapped[SenderGeo | None] = relationship(
@@ -374,6 +383,49 @@ class MailboxActionAudit(Base):
     )
     detail: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.current_timestamp()
+    )
+
+
+class GmailLabel(Base):
+    """Per-account cache of Gmail label names to Gmail label IDs."""
+
+    __tablename__ = "gmail_label"
+    __table_args__ = (
+        UniqueConstraint("account_id", "name", name="uq_gmail_label_account_name"),
+        Index("ix_gmail_label_account_id", "account_id"),
+        MYSQL_TABLE_OPTIONS,
+    )
+
+    label_cache_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    account_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("mail_account.account_id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    gmail_label_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    kind: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="system", server_default="system"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.current_timestamp()
+    )
+
+
+class GmailPushEvent(Base):
+    """Processed Pub/Sub push message IDs for replay/duplicate suppression."""
+
+    __tablename__ = "gmail_push_event"
+    __table_args__ = (
+        Index("ix_gmail_push_event_account_id", "account_id"),
+        MYSQL_TABLE_OPTIONS,
+    )
+
+    message_id: Mapped[str] = mapped_column(String(255), primary_key=True)
+    account_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("mail_account.account_id", ondelete="SET NULL"), nullable=True
+    )
+    history_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    received_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.current_timestamp()
     )
 
