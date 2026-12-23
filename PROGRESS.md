@@ -170,6 +170,11 @@ Run against MySQL 8.4 compose container (local, host-published through a tempora
 - Tests: `test_source_agent.py` (source findings/snippets/classifier fallback, tool URL/arg validation, redirect allowlist, untrusted delimiters, render/compare/source tools, disabled renderer, time budget, agent bounded steps/tool-per-turn/prompt-injection containment/deterministic findings, 429/timeout/connection/http fallback keeps report complete, max steps/time caps, HttpGroqClient errors/success, optional `-m live` gated on GROQ_API_KEY) + updated fixture/pipeline/analyzer tests; targeted suite 71 passed, 12 skipped locally (DB tests run in CI); `ruff`/`mypy` clean
 - Phase 5 gate: A7 fixture metrics (1.0/1.0), SSRF tests, injection and Groq-down fallback tests all pass; `tasks/phase_5_link_agent.md` and `TASKS.md` Phase 5 ticked
 
+### Phase 6.1 (incremental): image static analyzer v1
+- `backend/app/analyzers/image.py` upgraded to `image-static-v1`: magic/extension/signature mismatch, appended data after PNG/JPEG/GIF/BMP end markers, embedded ZIP/ELF/MZ/RAR/7z/gzip/PDF signatures, SVG active content, PNG/JPEG/WebP/BMP/GIF dimensions (JPEG SOF + WebP VP8/VP8L/VP8X parsing), pixel/dimension bomb guard (25M pixels / 12k edge; skips pixel decode on oversized images), PNG tEXt/iTXt/zTXt/eXIf and JPEG APPn/COM metadata scanning (active payload/embedded signatures/long base64 detection, oversized metadata weak signal `image_metadata_oversized` 0.2), bounded Pillow pixel analysis for small decodable images with LSB chi-square + entropy weak signal `image_lsb_anomaly` (0.15; only when entropy >=6.9 and chi2 >800; clean random/blank images not flagged), metadata payload `image_metadata_payload` high 0.55, `image_decompression_bomb` behavior via existing `image_dimensions_excessive`
+- Tests `test_image_checks.py` (clean real PNG/JPEG zero findings, metadata active payload/archive signature, oversized metadata weak, LSB stego weak vs random clean, JPEG dimension/bomb header without decode, embedded PDF signature) + existing analyzer suite; 7 new pass; `ruff`/`mypy` clean (79 files)
+- Gate progress: image checks done; next P6.2 PDF/Office/YARA static checks, P6.3 VT client + sandbox
+
 ## Blocked / needs user
 - API keys for live checks (not needed for mocked tests / offline demo):
   - `VIRUSTOTAL_API_KEY` (hash lookup; live phase 6)

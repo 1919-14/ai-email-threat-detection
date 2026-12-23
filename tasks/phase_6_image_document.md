@@ -1,7 +1,7 @@
 # Phase 6: Image and document
 
 ## Tasks
-- [ ] image checks
+- [x] image checks
 - [ ] PDF, Office, YARA static checks
 - [ ] VirusTotal client with cache and rate limit
 - [ ] sandbox job protocol and isolation
