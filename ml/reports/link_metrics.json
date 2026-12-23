@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "evaluated_at": "2026-12-23T12:55:47+00:00",
+  "evaluated_at": "2026-12-23T13:55:38+00:00",
   "threshold": 0.5,
   "fixture_count": 64,
   "label_counts": {
@@ -8,18 +8,18 @@
     "negative": 32
   },
   "metrics": {
-    "accuracy": 0.96875,
+    "accuracy": 1.0,
     "precision": 1.0,
-    "recall": 0.9375,
-    "f1": 0.967742,
+    "recall": 1.0,
+    "f1": 1.0,
     "specificity": 1.0,
     "false_positive_rate": 0.0
   },
   "confusion_matrix": {
     "tn": 32,
     "fp": 0,
-    "fn": 2,
-    "tp": 30
+    "fn": 0,
+    "tp": 32
   },
   "brand_clone": {
     "fixtures": 10,
@@ -43,10 +43,10 @@
     },
     "clone_page_only": {
       "support": 2,
-      "predicted_positive": 0,
-      "tp": 0,
+      "predicted_positive": 2,
+      "tp": 2,
       "fp": 0,
-      "fn": 2,
+      "fn": 0,
       "tn": 0
     },
     "fresh_domain": {
@@ -121,10 +121,12 @@
       "category": "legit",
       "label": 0,
       "predicted": false,
-      "score": 0.0,
+      "score": 0.2,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_source_password_form"
+      ]
     },
     {
       "id": "clean-paypal-2",
@@ -134,7 +136,7 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": []
     },
     {
@@ -145,8 +147,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-microsoft-2",
@@ -156,8 +160,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-google-1",
@@ -167,8 +173,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-google-2",
@@ -178,8 +186,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-github-1",
@@ -189,8 +199,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-amazon-1",
@@ -200,8 +212,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-apple-1",
@@ -211,8 +225,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-bankofamerica-1",
@@ -220,10 +236,13 @@
       "category": "legit",
       "label": 0,
       "predicted": false,
-      "score": 0.0,
+      "score": 0.2,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_source_password_form",
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-chase-1",
@@ -231,10 +250,13 @@
       "category": "legit",
       "label": 0,
       "predicted": false,
-      "score": 0.0,
+      "score": 0.2,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_source_password_form",
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-dhl-1",
@@ -244,8 +266,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-fedex-1",
@@ -255,8 +279,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-usps-1",
@@ -266,8 +292,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-netflix-1",
@@ -277,8 +305,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-dropbox-1",
@@ -288,8 +318,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-example-org",
@@ -299,8 +331,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-example-com",
@@ -310,8 +344,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-wikipedia",
@@ -321,8 +357,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-python",
@@ -332,8 +370,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-ietf",
@@ -343,8 +383,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-mozilla",
@@ -354,8 +396,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-stackoverflow",
@@ -365,8 +409,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-university",
@@ -376,8 +422,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-library",
@@ -387,8 +435,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-clinic",
@@ -398,8 +448,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-news",
@@ -409,8 +461,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-team",
@@ -420,8 +474,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-partner",
@@ -431,8 +487,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-newsletter",
@@ -442,8 +500,10 @@
       "predicted": false,
       "score": 0.0,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "mal-brand-paypa1",
@@ -451,13 +511,18 @@
       "category": "brand_lookalike",
       "label": 1,
       "predicted": true,
-      "score": 0.923,
+      "score": 0.993209,
       "verdict": "malicious",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_brand_lookalike",
         "link_domain_new",
-        "link_tls_invalid"
+        "link_tls_invalid",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -466,13 +531,16 @@
       "category": "brand_lookalike",
       "label": 1,
       "predicted": true,
-      "score": 0.923,
+      "score": 0.95688,
       "verdict": "malicious",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_brand_lookalike",
         "link_domain_new",
-        "link_tls_invalid"
+        "link_tls_invalid",
+        "link_source_password_form",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -481,13 +549,18 @@
       "category": "brand_lookalike",
       "label": 1,
       "predicted": true,
-      "score": 0.923,
+      "score": 0.993209,
       "verdict": "malicious",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_brand_lookalike",
         "link_domain_new",
-        "link_tls_invalid"
+        "link_tls_invalid",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -496,13 +569,15 @@
       "category": "brand_lookalike",
       "label": 1,
       "predicted": true,
-      "score": 0.923,
+      "score": 0.9384,
       "verdict": "malicious",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_brand_lookalike",
         "link_domain_new",
-        "link_tls_invalid"
+        "link_tls_invalid",
+        "link_source_password_form",
+        "link_agent_fallback"
       ]
     },
     {
@@ -511,13 +586,17 @@
       "category": "brand_lookalike",
       "label": 1,
       "predicted": true,
-      "score": 0.923,
+      "score": 0.990298,
       "verdict": "malicious",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_brand_lookalike",
         "link_domain_new",
-        "link_tls_invalid"
+        "link_tls_invalid",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_agent_fallback"
       ]
     },
     {
@@ -526,12 +605,17 @@
       "category": "brand_lookalike",
       "label": 1,
       "predicted": true,
-      "score": 0.8075,
+      "score": 0.983021,
       "verdict": "malicious",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_domain_new",
-        "link_tls_invalid"
+        "link_tls_invalid",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -540,13 +624,18 @@
       "category": "brand_lookalike",
       "label": 1,
       "predicted": true,
-      "score": 0.923,
+      "score": 0.993209,
       "verdict": "malicious",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_brand_lookalike",
         "link_domain_new",
-        "link_tls_invalid"
+        "link_tls_invalid",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -555,13 +644,18 @@
       "category": "brand_lookalike",
       "label": 1,
       "predicted": true,
-      "score": 0.923,
+      "score": 0.993209,
       "verdict": "malicious",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_brand_lookalike",
         "link_domain_new",
-        "link_tls_invalid"
+        "link_tls_invalid",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -570,13 +664,18 @@
       "category": "brand_lookalike",
       "label": 1,
       "predicted": true,
-      "score": 0.923,
+      "score": 0.993209,
       "verdict": "malicious",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_brand_lookalike",
         "link_domain_new",
-        "link_tls_invalid"
+        "link_tls_invalid",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -585,13 +684,18 @@
       "category": "brand_lookalike",
       "label": 1,
       "predicted": true,
-      "score": 0.923,
+      "score": 0.993209,
       "verdict": "malicious",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_brand_lookalike",
         "link_domain_new",
-        "link_tls_invalid"
+        "link_tls_invalid",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -600,14 +704,19 @@
       "category": "punycode_idn",
       "label": 1,
       "predicted": true,
-      "score": 0.95765,
+      "score": 0.996265,
       "verdict": "malicious",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_punycode_host",
         "link_brand_lookalike",
         "link_domain_new",
-        "link_tls_invalid"
+        "link_tls_invalid",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -616,14 +725,18 @@
       "category": "punycode_idn",
       "label": 1,
       "predicted": true,
-      "score": 0.95765,
+      "score": 0.994664,
       "verdict": "malicious",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_punycode_host",
         "link_brand_lookalike",
         "link_domain_new",
-        "link_tls_invalid"
+        "link_tls_invalid",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_agent_fallback"
       ]
     },
     {
@@ -632,14 +745,19 @@
       "category": "punycode_idn",
       "label": 1,
       "predicted": true,
-      "score": 0.95765,
+      "score": 0.996265,
       "verdict": "malicious",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_punycode_host",
         "link_brand_lookalike",
         "link_domain_new",
-        "link_tls_invalid"
+        "link_tls_invalid",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -648,13 +766,17 @@
       "category": "punycode_idn",
       "label": 1,
       "predicted": true,
-      "score": 0.894125,
+      "score": 0.98666,
       "verdict": "malicious",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_punycode_host",
         "link_domain_new",
-        "link_tls_invalid"
+        "link_tls_invalid",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_agent_fallback"
       ]
     },
     {
@@ -663,12 +785,17 @@
       "category": "ip_host",
       "label": 1,
       "predicted": true,
-      "score": 0.575,
-      "verdict": "suspicious",
-      "model_version": "link-fast-v1",
+      "score": 0.962515,
+      "verdict": "malicious",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_insecure_http",
-        "link_ip_host"
+        "link_ip_host",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -677,12 +804,16 @@
       "category": "ip_host",
       "label": 1,
       "predicted": true,
-      "score": 0.575,
-      "verdict": "suspicious",
-      "model_version": "link-fast-v1",
+      "score": 0.94645,
+      "verdict": "malicious",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_insecure_http",
-        "link_ip_host"
+        "link_ip_host",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_agent_fallback"
       ]
     },
     {
@@ -691,12 +822,17 @@
       "category": "ip_host",
       "label": 1,
       "predicted": true,
-      "score": 0.575,
-      "verdict": "suspicious",
-      "model_version": "link-fast-v1",
+      "score": 0.962515,
+      "verdict": "malicious",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_insecure_http",
-        "link_ip_host"
+        "link_ip_host",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -705,12 +841,17 @@
       "category": "ip_host",
       "label": 1,
       "predicted": true,
-      "score": 0.575,
-      "verdict": "suspicious",
-      "model_version": "link-fast-v1",
+      "score": 0.962515,
+      "verdict": "malicious",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_insecure_http",
-        "link_ip_host"
+        "link_ip_host",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -719,12 +860,17 @@
       "category": "ip_host",
       "label": 1,
       "predicted": true,
-      "score": 0.575,
-      "verdict": "suspicious",
-      "model_version": "link-fast-v1",
+      "score": 0.962515,
+      "verdict": "malicious",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_insecure_http",
-        "link_ip_host"
+        "link_ip_host",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -733,12 +879,15 @@
       "category": "shortener_redirect",
       "label": 1,
       "predicted": true,
-      "score": 0.5775,
-      "verdict": "suspicious",
-      "model_version": "link-fast-v1",
+      "score": 0.7634,
+      "verdict": "malicious",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_shortener",
-        "link_redirect_cross_domain"
+        "link_redirect_cross_domain",
+        "link_source_password_form",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -747,12 +896,16 @@
       "category": "shortener_redirect",
       "label": 1,
       "predicted": true,
-      "score": 0.5775,
-      "verdict": "suspicious",
-      "model_version": "link-fast-v1",
+      "score": 0.946765,
+      "verdict": "malicious",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_shortener",
-        "link_redirect_cross_domain"
+        "link_redirect_cross_domain",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_agent_fallback"
       ]
     },
     {
@@ -761,12 +914,17 @@
       "category": "shortener_redirect",
       "label": 1,
       "predicted": true,
-      "score": 0.5775,
-      "verdict": "suspicious",
-      "model_version": "link-fast-v1",
+      "score": 0.962735,
+      "verdict": "malicious",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_shortener",
-        "link_redirect_cross_domain"
+        "link_redirect_cross_domain",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -775,12 +933,17 @@
       "category": "shortener_redirect",
       "label": 1,
       "predicted": true,
-      "score": 0.5775,
-      "verdict": "suspicious",
-      "model_version": "link-fast-v1",
+      "score": 0.962735,
+      "verdict": "malicious",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_shortener",
-        "link_redirect_cross_domain"
+        "link_redirect_cross_domain",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -789,12 +952,17 @@
       "category": "fresh_domain",
       "label": 1,
       "predicted": true,
-      "score": 0.8075,
+      "score": 0.983021,
       "verdict": "malicious",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_domain_new",
-        "link_tls_invalid"
+        "link_tls_invalid",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -803,12 +971,17 @@
       "category": "fresh_domain",
       "label": 1,
       "predicted": true,
-      "score": 0.8075,
+      "score": 0.983021,
       "verdict": "malicious",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_domain_new",
-        "link_tls_invalid"
+        "link_tls_invalid",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -817,12 +990,17 @@
       "category": "fresh_domain",
       "label": 1,
       "predicted": true,
-      "score": 0.8075,
+      "score": 0.983021,
       "verdict": "malicious",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_domain_new",
-        "link_tls_invalid"
+        "link_tls_invalid",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -831,12 +1009,17 @@
       "category": "fresh_domain",
       "label": 1,
       "predicted": true,
-      "score": 0.8075,
+      "score": 0.983021,
       "verdict": "malicious",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_domain_new",
-        "link_tls_invalid"
+        "link_tls_invalid",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -845,14 +1028,19 @@
       "category": "suspicious_tld_subdomains",
       "label": 1,
       "predicted": true,
-      "score": 0.898938,
+      "score": 0.991086,
       "verdict": "malicious",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_excessive_subdomains",
         "link_suspicious_tld",
         "link_domain_new",
-        "link_tls_invalid"
+        "link_tls_invalid",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -861,15 +1049,20 @@
       "category": "suspicious_tld_subdomains",
       "label": 1,
       "predicted": true,
-      "score": 0.859431,
+      "score": 0.987602,
       "verdict": "malicious",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_insecure_http",
         "link_excessive_subdomains",
         "link_suspicious_tld",
         "link_dns_no_mx",
-        "link_domain_new"
+        "link_domain_new",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -878,14 +1071,19 @@
       "category": "suspicious_tld_subdomains",
       "label": 1,
       "predicted": true,
-      "score": 0.898938,
+      "score": 0.991086,
       "verdict": "malicious",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
         "link_excessive_subdomains",
         "link_suspicious_tld",
         "link_domain_new",
-        "link_tls_invalid"
+        "link_tls_invalid",
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
       ]
     },
     {
@@ -893,22 +1091,34 @@
       "url": "https://forms-4821.example/login",
       "category": "clone_page_only",
       "label": 1,
-      "predicted": false,
-      "score": 0.0,
-      "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "predicted": true,
+      "score": 0.9118,
+      "verdict": "malicious",
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "mal-clone-only-aged-2",
       "url": "https://portal-verify-7731.example/account",
       "category": "clone_page_only",
       "label": 1,
-      "predicted": false,
-      "score": 0.0,
-      "verdict": "clean",
-      "model_version": "link-fast-v1",
-      "evidence_codes": []
+      "predicted": true,
+      "score": 0.9118,
+      "verdict": "malicious",
+      "model_version": "link-agent-v1",
+      "evidence_codes": [
+        "link_source_password_form",
+        "link_source_external_form_action",
+        "link_source_credential_exfiltration",
+        "link_source_hidden_iframe",
+        "link_agent_fallback"
+      ]
     },
     {
       "id": "clean-shortener-bitly",
@@ -918,9 +1128,10 @@
       "predicted": false,
       "score": 0.35,
       "verdict": "suspicious",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
-        "link_shortener"
+        "link_shortener",
+        "link_agent_fallback"
       ]
     },
     {
@@ -931,9 +1142,10 @@
       "predicted": false,
       "score": 0.15,
       "verdict": "clean",
-      "model_version": "link-fast-v1",
+      "model_version": "link-agent-v1",
       "evidence_codes": [
-        "link_insecure_http"
+        "link_insecure_http",
+        "link_agent_fallback"
       ]
     }
   ],

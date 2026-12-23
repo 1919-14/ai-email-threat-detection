@@ -79,6 +79,11 @@ class Settings(BaseSettings):
     reference_store_dir: str = "/data/mail/references"
     visual_embeddings_enabled: bool = False
     visual_phash_max_distance: int = 10
+    # Bounded link agent (Groq gpt-oss); offline/no-key runs deterministic tools.
+    link_agent_enabled: bool = True
+    link_agent_max_steps: int = 6
+    link_agent_timeout_seconds: float = 30.0
+    link_code_classifier_enabled: bool = False
 
     # Storage
     mail_store_dir: str = "/data/mail"

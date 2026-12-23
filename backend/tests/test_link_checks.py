@@ -116,7 +116,7 @@ def test_lexical_analyzer_flags_unicode_idn_and_excessive_subdomains() -> None:
         EmailLink("https://p\u0430ypal.com/login", "p\u0430ypal.com", None),
         EmailLink("https://a.b.c.d.example.com/login", "a.b.c.d.example.com", None),
     )
-    verdict = LinkAnalyzer().analyze(_email(links))
+    verdict = LinkAnalyzer(use_agent=False).analyze(_email(links))
     assert verdict.status == "ok"
     assert verdict.model_version == "rules-v0"
     assert "link_punycode_host" in _codes(verdict)
@@ -219,6 +219,7 @@ def test_link_analyzer_with_fast_checks_emits_evidence_and_version() -> None:
     )
     analyzer = LinkAnalyzer(
         fast_checks=LinkFastChecks(dns=dns, rdap=rdap, tls=tls, fetcher=fetcher),
+        use_agent=False,
         now=NOW,
     )
     verdict = analyzer.analyze(
