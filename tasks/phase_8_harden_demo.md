@@ -1,8 +1,8 @@
 # Phase 8: Harden, evaluate, deliver
 
 ## Tasks
-- [ ] run security suite
-- [ ] performance check
+- [x] run security suite
+- [x] performance check
 - [ ] end-to-end evaluation on mixed set
 - [ ] demo seed and script
 - [ ] README, model card, limitations
