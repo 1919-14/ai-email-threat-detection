@@ -59,5 +59,20 @@ Evidence:
 
 - Regression test `backend/tests/test_performance.py` enforces the <=30 s limit offline.
 
+## A16 - Backend coverage >= 70%; e2e demo test passes; `make demo` seeds and runs demo
+
+Status: **PASS** (CI enforces `--cov-fail-under=70`; demo seed/script covered by DB tests and CI compose e2e job).
+
+Evidence:
+- `backend/app/demo.py`: deterministic offline seed (`python -m app.demo`) forces offline env (no Groq/VirusTotal/
+  live link rendering/sandbox), seeds admin + demo analyst, demo EML mailbox account, one Demo Bank reference
+  page with stored synthetic PNG screenshot, and ingests/analyses `samples/{clean,spam,phishing-text,forged-headers,xss}.eml`
+  via the real parse/extract/pipeline path; idempotent on rerun; prints `DEMO_OK` JSON summary.
+- `Makefile` `demo` target brings up the compose stack (`up -d --build --wait`) and runs `python -m app.demo`
+  in the api container.
+- CI backend job runs `pytest --cov=app --cov-report=term-missing --cov-fail-under=70`; e2e job runs
+  `python -m app.demo` inside the compose stack after Playwright and asserts `DEMO_OK` + complete reports.
+- DB test `backend/tests/test_demo.py` covers deterministic seeding, counts, idempotency and report completeness.
+
 ## Pending final audit entries
 - A1-A13, A16, A17 are completed in P8.2/P8.3 with exact commands and observed outputs.

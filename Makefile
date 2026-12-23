@@ -42,5 +42,5 @@ lint:
 	cd frontend && npm run lint && npm run typecheck
 
 demo:
-	@echo "The offline demo is implemented in Phase 8 (see TASKS.md)."
-	@exit 1
+	$(COMPOSE) up -d --build --wait
+	$(COMPOSE) exec -T api python -m app.demo

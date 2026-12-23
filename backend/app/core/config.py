@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     fernet_key: str = ""
     admin_email: str = ""
     admin_password: str = ""
+    # Offline demo seed credentials (only created when `python -m app.demo` runs).
+    demo_analyst_email: str = "analyst@aetd.local"
+    demo_analyst_password: str = "analyst-demo-password"
+    demo_samples_dir: str = "/samples"
 
     # External services (names only in logs!)
     llm_provider: str = "groq"

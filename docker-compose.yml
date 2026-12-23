@@ -5,6 +5,7 @@ x-backend: &backend
     - mail_store:/data/mail
     - jobs:/data/jobs
     - ./models:/models:ro
+    - ./samples:/samples:ro
 
 services:
   mysql:
