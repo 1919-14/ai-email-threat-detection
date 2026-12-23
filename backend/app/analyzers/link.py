@@ -1,27 +1,33 @@
-"""Rule-based v0 link analyzer: offline lexical signals only.
+"""Link analyzer: lexical checks, optional fast checks, source analysis and bounded agent.
 
-No network requests are made here. Live DNS/RDAP/TLS, rendering, visual brand
-matching and the Groq agent arrive in later phases behind this same Analyzer
-interface; the ``rules-v0`` baseline covers the signals docs/04 lists as fast
-local checks that need no I/O.
+The deterministic lexical rules always run offline. Optional DNS/RDAP/TLS/
+redirect fast checks are injected or enabled with ``LINK_FAST_CHECKS_LIVE``;
+page-source analysis, visual matching and the bounded Groq tool-calling agent
+run behind the same Analyzer interface, with a deterministic fixed tool
+sequence whenever Groq is absent, fails or hits limits.
 """
 
 from __future__ import annotations
 
 import ipaddress
 from datetime import UTC, datetime
-from typing import ClassVar
+from typing import Any, ClassVar
 from urllib.parse import urlsplit
 
 from app.analyzers.base import Analyzer, FindingAccumulator, make_verdict
+from app.analyzers.browser_client import LinkRenderService
 from app.analyzers.context import EmailContext, EmailLink
+from app.analyzers.link_agent import GroqLinkAgent, LinkToolBox
 from app.analyzers.link_checks import LinkCheckReport, LinkFastChecks, registrable_domain
 from app.analyzers.registry import register_analyzer
+from app.analyzers.source import CodeClassifier, LayaCodeClassifier
+from app.analyzers.visual import VisualMatcher, load_default_embedding_provider
 from app.core.config import get_settings
 from app.schemas.verdict import ModuleName, Verdict
 
 MODEL_VERSION = "rules-v0"
 FAST_MODEL_VERSION = "link-fast-v1"
+AGENT_MODEL_VERSION = "link-agent-v1"
 
 # Known registrable domains for major brands targeted by phishing. A host that
 # is the domain (or a subdomain of it) is legitimate; brand tokens appearing in
@@ -454,11 +460,24 @@ class LinkAnalyzer(Analyzer):
         *,
         use_live: bool | None = None,
         now: datetime | None = None,
+        renderer: Any | None = None,
+        visual_matcher: VisualMatcher | None = None,
+        agent: Any | None = None,
+        use_agent: bool | None = None,
+        code_classifier: CodeClassifier | None = None,
+        timeout_seconds: float | None = None,
     ) -> None:
         self._fast_checks = fast_checks
         self._use_live = use_live
         self._now = now
+        self._renderer = renderer
+        self._visual_matcher = visual_matcher
+        self._agent = agent
+        self._use_agent = use_agent
+        self._code_classifier = code_classifier
+        self._timeout_seconds = timeout_seconds
         self._cache: dict[str, LinkCheckReport] = {}
+        self._agent_cache: dict[str, Any] = {}
 
     def _resolve_fast_checks(self) -> LinkFastChecks | None:
         if self._fast_checks is not None:
@@ -474,20 +493,100 @@ class LinkAnalyzer(Analyzer):
             return self._fast_checks
         return None
 
+    def _resolve_agent(self) -> Any | None:
+        if self._agent is not None:
+            return self._agent
+        if self._use_agent is False:
+            return None
+        try:
+            enabled = bool(get_settings().link_agent_enabled)
+        except Exception:
+            enabled = False
+        if self._use_agent is not True and not enabled:
+            return None
+        self._agent = GroqLinkAgent(timeout_seconds=self._timeout_seconds)
+        return self._agent
+
+    def _resolve_renderer(self) -> Any | None:
+        if self._renderer is not None:
+            return self._renderer
+        try:
+            return LinkRenderService()
+        except Exception:
+            return None
+
+    def _resolve_visual_matcher(self) -> VisualMatcher:
+        if self._visual_matcher is not None:
+            return self._visual_matcher
+        try:
+            settings = get_settings()
+            max_distance = settings.visual_phash_max_distance
+            provider = load_default_embedding_provider(enabled=settings.visual_embeddings_enabled)
+        except Exception:
+            max_distance = 10
+            provider = None
+        self._visual_matcher = VisualMatcher(
+            phash_max_distance=max_distance, embedding_provider=provider
+        )
+        return self._visual_matcher
+
+    def _resolve_code_classifier(self) -> CodeClassifier | None:
+        if self._code_classifier is not None:
+            return self._code_classifier
+        try:
+            enabled = bool(get_settings().link_code_classifier_enabled)
+        except Exception:
+            enabled = False
+        if enabled:
+            self._code_classifier = LayaCodeClassifier()
+        return self._code_classifier
+
     def analyze(self, email: EmailContext) -> Verdict:
         if not email.links:
-            return make_verdict(self.module, [], model_version=MODEL_VERSION, skipped=True)
+            return make_verdict(self.module, [], model_version=AGENT_MODEL_VERSION, skipped=True)
         findings = FindingAccumulator()
         fast_checks = self._resolve_fast_checks()
+        agent = self._resolve_agent()
+        renderer = self._resolve_renderer() if agent is not None else None
+        visual_matcher = self._resolve_visual_matcher() if agent is not None else None
+        code_classifier = self._resolve_code_classifier() if agent is not None else None
         now = self._now or datetime.now(UTC)
         for link in email.links:
             _analyze_link(link, findings)
-            if fast_checks is None:
-                continue
-            report = self._cache.get(link.url)
-            if report is None:
-                report = fast_checks.inspect(link.url)
-                self._cache[link.url] = report
-            _analyze_fast_checks(report, findings, now=now)
-        version = FAST_MODEL_VERSION if fast_checks is not None else MODEL_VERSION
+            report: LinkCheckReport | None = None
+            if fast_checks is not None:
+                report = self._cache.get(link.url)
+                if report is None:
+                    report = fast_checks.inspect(link.url)
+                    self._cache[link.url] = report
+                _analyze_fast_checks(report, findings, now=now)
+            if agent is not None:
+                result = self._agent_cache.get(link.url)
+                if result is None:
+                    toolbox = LinkToolBox(
+                        link.url,
+                        fast_checks=fast_checks,
+                        initial_report=report,
+                        renderer=renderer,
+                        visual_matcher=visual_matcher,
+                        references=getattr(email, "reference_images", ()),
+                        code_classifier=code_classifier,
+                    )
+                    result = agent.run(link.url, toolbox)
+                    self._agent_cache[link.url] = result
+                for item in result.findings:
+                    findings.add(item.code, item.severity, item.weight, item.detail)
+                if result.used_fallback and result.fallback_reason:
+                    findings.add(
+                        "link_agent_fallback",
+                        "low",
+                        0.0,
+                        f"Groq agent fallback: {result.fallback_reason}",
+                    )
+        if agent is not None:
+            version = AGENT_MODEL_VERSION
+        elif fast_checks is not None:
+            version = FAST_MODEL_VERSION
+        else:
+            version = MODEL_VERSION
         return make_verdict(self.module, findings.findings(), model_version=version)

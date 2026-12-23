@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import Attachment, Email, Link
+from app.analyzers.visual import ReferenceImage
+from app.core.config import get_settings
+from app.core.domains import domains_from_json
+from app.db.models import Attachment, Email, Link, ReferencePage
+from app.reference.store import ReferenceImageStore
 
 
 @dataclass(frozen=True)
@@ -38,6 +42,7 @@ class EmailContext:
     raw_headers: str = ""
     links: tuple[EmailLink, ...] = ()
     attachments: tuple[EmailAttachment, ...] = ()
+    reference_images: tuple[ReferenceImage, ...] = field(default_factory=tuple)
 
 
 def _read_attachment_file(path: str | None) -> bytes | None:
@@ -59,6 +64,18 @@ def load_email_context(session: Session, email_row: Email) -> EmailContext:
         .where(Attachment.email_id == email_row.email_id)
         .order_by(Attachment.attachment_id)
     ).all()
+    reference_rows = session.scalars(select(ReferencePage).order_by(ReferencePage.page_id)).all()
+    reference_store = ReferenceImageStore(get_settings().reference_store_dir)
+    reference_images = tuple(
+        ReferenceImage(
+            page_id=row.page_id,
+            brand=row.brand,
+            allowed_domains=tuple(domains_from_json(row.allowed_domains)),
+            screenshot=reference_store.read(row.screenshot_path),
+            screenshot_path=row.screenshot_path,
+        )
+        for row in reference_rows
+    )
     return EmailContext(
         email_id=email_row.email_id,
         subject=email_row.subject or "",
@@ -85,4 +102,5 @@ def load_email_context(session: Session, email_row: Email) -> EmailContext:
             )
             for row in attachment_rows
         ),
+        reference_images=reference_images,
     )

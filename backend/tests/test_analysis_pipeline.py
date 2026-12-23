@@ -178,7 +178,14 @@ def test_run_analysis_pipeline_persists_report_and_is_idempotent(
     assert all(row.status in {"ok", "partial", "skipped"} for row in rows)
     assert all(row.score is not None and Decimal("0") <= row.score <= Decimal("1") for row in rows)
     assert all(
-        row.model_version == ("tfidf-logreg-v1" if row.module == "text" else "rules-v0")
+        row.model_version
+        == (
+            "tfidf-logreg-v1"
+            if row.module == "text"
+            else "link-agent-v1"
+            if row.module == "link"
+            else "rules-v0"
+        )
         for row in rows
     )
     by_module = {row.module: row for row in rows}

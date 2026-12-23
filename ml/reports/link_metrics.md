@@ -1,18 +1,18 @@
 # Link analyzer fixture metrics (A7 baseline)
 
-Evaluated: 2026-12-23T12:55:47+00:00
+Evaluated: 2026-12-23T13:55:38+00:00
 Fixtures: 64 labelled local URLs (32 malicious / 32 clean); threshold `0.50`.
 
 ## Held-out local fixture metrics
 
 | Accuracy | Precision | Recall | F1 | Specificity | FPR | TN | FP | FN | TP |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 0.9688 | 1.0000 | 0.9375 | 0.9677 | 1.0000 | 0.0000 | 32 | 0 | 2 | 30 |
+| 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 0.0000 | 32 | 0 | 0 | 32 |
 
 ## A7 target check
 
 - Target: recall >= 0.85 and precision >= 0.85 on >= 50 labelled local fixtures.
-- Result: **MET** (recall 0.9375, precision 1.0000).
+- Result: **MET** (recall 1.0000, precision 1.0000).
 - Brand-clone fixtures detected: 10/10.
 
 ## By category
@@ -20,7 +20,7 @@ Fixtures: 64 labelled local URLs (32 malicious / 32 clean); threshold `0.50`.
 | Category | Support | Predicted positive | TP | FP | FN | TN |
 |---|---:|---:|---:|---:|---:|---:|
 | brand_lookalike | 10 | 10 | 10 | 0 | 0 | 0 |
-| clone_page_only | 2 | 0 | 0 | 0 | 2 | 0 |
+| clone_page_only | 2 | 2 | 2 | 0 | 0 | 0 |
 | fresh_domain | 4 | 4 | 4 | 0 | 0 | 0 |
 | ip_host | 5 | 5 | 5 | 0 | 0 | 0 |
 | legit | 30 | 0 | 0 | 0 | 0 | 30 |

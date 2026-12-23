@@ -77,10 +77,11 @@ def test_fixture_metrics_meet_a7_target_and_brand_clone_detected() -> None:
     clean = [item for item in report["fixtures"] if item["label"] == 0]
     assert all(not item["predicted"] for item in clean)
     assert any(item["verdict"] == "malicious" for item in malicious)
-    assert all(item["model_version"] == "link-fast-v1" for item in report["fixtures"])
-    # At least one clone-only aged domain is missed by fast checks alone (source/visual later).
+    assert all(item["model_version"] == "link-agent-v1" for item in report["fixtures"])
+    # Source analysis catches the aged clone-only domains that fast checks alone missed.
     clone_only = [item for item in malicious if item["category"] == "clone_page_only"]
-    assert clone_only and all(not item["predicted"] for item in clone_only)
+    assert clone_only and all(item["predicted"] for item in clone_only)
+    assert all("link_source_external_form_action" in item["evidence_codes"] for item in clone_only)
 
 
 def test_link_metrics_markdown_and_writer(tmp_path: Path) -> None:
