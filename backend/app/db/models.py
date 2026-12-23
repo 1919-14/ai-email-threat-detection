@@ -81,6 +81,7 @@ class Analyst(Base):
     email: Mapped[str] = mapped_column(String(320), nullable=False, unique=True)
     role: Mapped[str] = mapped_column(Enum("admin", "user", name="analyst_role"), nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    google_sub: Mapped[str | None] = mapped_column(String(255), nullable=True, unique=True)
 
     feedbacks: Mapped[list[Feedback]] = relationship(back_populates="analyst", passive_deletes=True)
 

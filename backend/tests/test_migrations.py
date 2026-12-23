@@ -41,7 +41,7 @@ EXPECTED_COLUMNS = {
         "sync_status",
         "last_error",
     ],
-    "analyst": ["analyst_id", "name", "email", "role", "password_hash"],
+    "analyst": ["analyst_id", "name", "email", "role", "password_hash", "google_sub"],
     "email": [
         "email_id",
         "account_id",
@@ -191,6 +191,7 @@ def test_columns_match_canonical_schema(migrated_db: Config, db_url: str) -> Non
         "history_cursor": {"mail_account"},
         "sync_status": {"mail_account"},
         "last_error": {"mail_account"},
+        "google_sub": {"analyst"},
     }
     engine = create_engine(db_url)
     try:

@@ -83,6 +83,29 @@ class Settings(BaseSettings):
     laya_chunk_chars: int = 1000
     gmail_client_id: str = ""
     gmail_client_secret: str = ""
+    # Phase 9 Google OAuth / Gmail ecosystem (placeholders; see .env.example).
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = "http://127.0.0.1:3000/api/v1/auth/google/callback"
+    google_oauth_scopes: str = (
+        "openid email profile "
+        "https://www.googleapis.com/auth/gmail.modify "
+        "https://www.googleapis.com/auth/gmail.labels "
+        "https://www.googleapis.com/auth/gmail.send"
+    )
+    google_auth_uri: str = "https://accounts.google.com/o/oauth2/v2/auth"
+    google_token_uri: str = "https://oauth2.googleapis.com/token"
+    google_userinfo_uri: str = "https://openidconnect.googleapis.com/v1/userinfo"
+    google_revoke_uri: str = "https://oauth2.googleapis.com/revoke"
+    google_jwks_uri: str = "https://www.googleapis.com/oauth2/v3/certs"
+    google_oauth_timeout_seconds: float = 10.0
+    frontend_base_url: str = "http://127.0.0.1:3000"
+    oauth_state_ttl_seconds: int = 600
+    gmail_api_base_url: str = "https://gmail.googleapis.com/gmail/v1"
+    gmail_pubsub_topic: str = ""
+    gmail_pubsub_audience: str = ""
+    gmail_pubsub_shared_secret: str = ""
+    gmail_pubsub_service_account_email: str = ""
     imap_host: str = ""
     imap_port: int = 993
     imap_user: str = ""
