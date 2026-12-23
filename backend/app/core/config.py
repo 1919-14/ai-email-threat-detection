@@ -73,6 +73,12 @@ class Settings(BaseSettings):
     # redirect fast checks in the link analyzer (bounded timeouts, failures
     # recorded as low-risk evidence rather than failing the report).
     link_fast_checks_live: bool = False
+    # Isolated Playwright renderer (worker -> browser on the render network).
+    browser_service_url: str = "http://browser:8100"
+    browser_render_timeout_seconds: float = 10.0
+    reference_store_dir: str = "/data/mail/references"
+    visual_embeddings_enabled: bool = False
+    visual_phash_max_distance: int = 10
 
     # Storage
     mail_store_dir: str = "/data/mail"

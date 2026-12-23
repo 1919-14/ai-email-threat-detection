@@ -23,7 +23,7 @@ RUN pip install --no-cache-dir -r requirements.txt \
     && python -m playwright install --with-deps chromium \
     && chmod -R a+rX /ms-playwright
 
-COPY server.py ./
+COPY server.py policy.py ./
 
 USER browser
 

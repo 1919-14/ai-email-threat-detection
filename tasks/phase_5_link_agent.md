@@ -3,8 +3,8 @@
 ## Tasks
 - [x] SSRF-safe fetcher
 - [x] DNS, RDAP, TLS, lexical checks
-- [ ] browser service
-- [ ] reference pages and visual matching
+- [x] browser service
+- [x] reference pages and visual matching
 - [ ] source features and Laya code classifier
 - [ ] Groq agent with bounded tools and fallback
 
