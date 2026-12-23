@@ -138,6 +138,12 @@ Run against MySQL 8.4 compose container (local, host-published through a tempora
 - Live MaxMind GeoLite2-City lookup still needs the user-provided MMDB/licence (`GEOIP_DB_PATH` absent locally -> unavailable path verified); no paid service or email content sent to any third party
 - Phase 4 gate: A5 metrics report (`ml/reports/laya_metrics.{json,md}` + model card) and header fixtures including forged pass; `tasks/phase_4_text_geo.md` and `TASKS.md` Phase 4 ticked
 
+### Phase 5.1 (incremental): SSRF-safe fetcher
+- `backend/app/analyzers/ssrf.py`: `SafeFetcher` + `validate_target` + `SSRFError`/`FetchError`; only http/https, rejects userinfo/control chars/backslashes/overlong URLs and non-HTTP schemes; DNS resolves every host and rejects if **any** resolved address is non-public; blocks private, loopback, link-local, CGNAT, multicast, reserved, documentation, metadata (`169.254.169.254`), IPv4-mapped IPv6 and 6to4/Teredo ranges; parses decimal/octal/hex/short IPv4 forms (`2130706433`, `0x7f000001`, `0177.0.0.1`, `127.1`, ...) and rejects malformed numeric hosts; pins the validated IP per hop (`ValidatedTarget`) while keeping the hostname for Host/SNI; re-validates each redirect via `urljoin`; limits redirects (5), response bytes (2 MB, truncates + flags), header bytes (64 KiB) and timeouts (5 s)
+- `PinnedHttpTransport`: stdlib `socket`/`ssl` HTTP/1.1 client connecting only to the pinned IP, `Host` header + TLS `server_hostname` from validated host, chunked/gzip/deflate decoding capped by `max_bytes`
+- Tests in `test_ssrf.py` (53 passing): schemes, direct private/loopback/metadata/mapped ranges, legacy numeric IPs, malformed hosts, public IPv4/IPv6 literals, resolver all-address checking, localhost/DNS failures, redirect to private IP, multi-hop redirect chain and limit, DNS rebinding between hops, size cap/truncation, transport timeout/connect/error mapping, obfuscated URLs, chunked/compressed cap; no real network needed
+- Gate task ticked in `tasks/phase_5_link_agent.md` (SSRF-safe fetcher); remaining Phase 5 items: fast checks + fixtures, browser/reference pages/visual matching, source analysis + bounded agent
+
 ## Blocked / needs user
 - API keys for live checks (not needed for mocked tests / offline demo):
   - `VIRUSTOTAL_API_KEY` (hash lookup; live phase 6)
