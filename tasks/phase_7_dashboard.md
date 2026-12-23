@@ -3,9 +3,9 @@
 ## Tasks
 - [x] ExplanationService with redaction and caching
 - [x] feedback API and export
-- [ ] report detail with evidence and map
-- [ ] admin pages
-- [ ] sanitised email view
+- [x] report detail with evidence and map
+- [x] admin pages
+- [x] sanitised email view
 
 ## Gate tests
 - [ ] explain cached

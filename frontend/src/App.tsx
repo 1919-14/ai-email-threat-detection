@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { LogOut, Mail, User as UserIcon } from 'lucide-react';
 import { WobblyButton } from './components/WobblyButton';
+import { AdminPage } from './pages/AdminPage';
 import { LoginPage } from './pages/LoginPage';
 import type { Session } from './pages/LoginPage';
 import { ReportDetailPage } from './pages/ReportDetailPage';
 import { ReportListPage } from './pages/ReportListPage';
-import { wobblySm } from './theme/tokens';
+import { wobblyMd, wobblySm } from './theme/tokens';
 
 const TOKEN_KEY = 'aetd.token';
 const USER_KEY = 'aetd.user';
@@ -102,6 +103,7 @@ export default function App() {
   }
 
   const reportId = reportIdFromRoute(route);
+  const isAdminRoute = route === '/admin' || route.startsWith('/admin/');
 
   return (
     <div className="min-h-screen text-pencil">
@@ -133,15 +135,29 @@ export default function App() {
             <button
               type="button"
               onClick={() => navigate('/reports')}
-              aria-current={reportId === null ? 'page' : undefined}
+              aria-current={!isAdminRoute && reportId === null ? 'page' : undefined}
               className={`border-b-2 px-1 py-0.5 font-heading text-lg focus-visible:ring-2 focus-visible:ring-ballpoint/40 ${
-                reportId === null
+                !isAdminRoute && reportId === null
                   ? 'border-ballpoint text-ballpoint'
                   : 'border-transparent hover:border-pencil'
               }`}
             >
               Reports
             </button>
+            {session.user.role === 'admin' && (
+              <button
+                type="button"
+                onClick={() => navigate('/admin')}
+                aria-current={isAdminRoute ? 'page' : undefined}
+                className={`border-b-2 px-1 py-0.5 font-heading text-lg focus-visible:ring-2 focus-visible:ring-ballpoint/40 ${
+                  isAdminRoute
+                    ? 'border-ballpoint text-ballpoint'
+                    : 'border-transparent hover:border-pencil'
+                }`}
+              >
+                Admin
+              </button>
+            )}
             <span
               className="inline-flex items-center gap-2 border-2 border-pencil bg-white px-3 py-1 font-body text-base shadow-sketch-sm"
               style={{ borderRadius: wobblySm }}
@@ -164,7 +180,22 @@ export default function App() {
         </div>
 
         <main className="mt-8 pb-12">
-          {reportId !== null ? (
+          {isAdminRoute ? (
+            session.user.role === 'admin' ? (
+              <AdminPage token={session.token} onUnauthorized={handleUnauthorized} />
+            ) : (
+              <div
+                role="alert"
+                className="border-2 border-dashed border-marker bg-white p-5 font-body text-lg text-marker shadow-sketch-card"
+                style={{ borderRadius: wobblyMd }}
+              >
+                <p className="font-heading text-2xl">Admin access required</p>
+                <p className="mt-1">
+                  Your role ({session.user.role}) cannot open the admin desk.
+                </p>
+              </div>
+            )
+          ) : reportId !== null ? (
             <ReportDetailPage
               token={session.token}
               reportId={reportId}

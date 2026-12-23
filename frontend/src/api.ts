@@ -1,9 +1,18 @@
 import type {
+  AccountCreatePayload,
+  AccountOut,
+  AccountSyncOut,
   EmailUploadOut,
+  ExplanationOut,
+  FeedbackLabel,
+  FeedbackOut,
   LoginResponse,
+  ReferencePageCreatePayload,
+  ReferencePageOut,
   ReportDetail,
   ReportListOut,
   RiskLevel,
+  StatusOut,
 } from './types';
 
 export const API_BASE = '/api/v1';
@@ -94,6 +103,62 @@ export function fetchReports(token: string, query: ReportQuery = {}): Promise<Re
 
 export function fetchReport(token: string, reportId: number): Promise<ReportDetail> {
   return request<ReportDetail>(`/reports/${reportId}`, { token });
+}
+
+export function explainReport(token: string, reportId: number): Promise<ExplanationOut> {
+  return request<ExplanationOut>(`/reports/${reportId}/explain`, {
+    method: 'POST',
+    token,
+  });
+}
+
+export function submitFeedback(
+  token: string,
+  reportId: number,
+  payload: { label: FeedbackLabel; comment?: string | null },
+): Promise<FeedbackOut> {
+  return request<FeedbackOut>(`/reports/${reportId}/feedback`, {
+    method: 'POST',
+    token,
+    body: payload,
+  });
+}
+
+export function fetchAccounts(token: string): Promise<AccountOut[]> {
+  return request<AccountOut[]>('/accounts', { token });
+}
+
+export function createAccount(
+  token: string,
+  payload: AccountCreatePayload,
+): Promise<AccountOut> {
+  return request<AccountOut>('/accounts', { method: 'POST', token, body: payload });
+}
+
+export function syncAccount(token: string, accountId: number): Promise<AccountSyncOut> {
+  return request<AccountSyncOut>(`/accounts/${accountId}/sync`, {
+    method: 'POST',
+    token,
+  });
+}
+
+export function fetchReferencePages(token: string): Promise<ReferencePageOut[]> {
+  return request<ReferencePageOut[]>('/reference-pages', { token });
+}
+
+export function createReferencePage(
+  token: string,
+  payload: ReferencePageCreatePayload,
+): Promise<ReferencePageOut> {
+  return request<ReferencePageOut>('/reference-pages', {
+    method: 'POST',
+    token,
+    body: payload,
+  });
+}
+
+export function fetchStatus(token: string): Promise<StatusOut> {
+  return request<StatusOut>('/status', { token });
 }
 
 export async function uploadEmail(token: string, file: File): Promise<EmailUploadOut> {

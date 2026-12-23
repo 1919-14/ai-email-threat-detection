@@ -1,14 +1,41 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, MapPin, Paperclip, RefreshCw } from 'lucide-react';
-import { ApiError, fetchReport } from '../api';
+import type { FormEvent } from 'react';
+import {
+  ArrowLeft,
+  MapPin,
+  MessageSquare,
+  Paperclip,
+  RefreshCw,
+  Sparkles,
+} from 'lucide-react';
+import { ApiError, explainReport, fetchReport, submitFeedback } from '../api';
 import { IncompleteBanner } from '../components/IncompleteBanner';
 import { ModuleCard } from '../components/ModuleCard';
 import { RiskBadge } from '../components/RiskBadge';
+import { SenderMap } from '../components/SenderMap';
 import { WobblyButton } from '../components/WobblyButton';
 import { WobblyCard } from '../components/WobblyCard';
 import { formatDate, formatFileSize } from '../format';
 import { wobblyMd, wobblySm } from '../theme/tokens';
-import type { ReportDetail } from '../types';
+import type {
+  ExplanationOut,
+  FeedbackLabel,
+  ReportDetail,
+} from '../types';
+
+const FEEDBACK_OPTIONS: Array<{ value: FeedbackLabel; label: string; hint: string }> = [
+  { value: 'correct', label: 'Correct verdict', hint: 'The score and label were right.' },
+  {
+    value: 'false_positive',
+    label: 'False positive',
+    hint: 'The email was flagged but is safe.',
+  },
+  {
+    value: 'false_negative',
+    label: 'False negative',
+    hint: 'The email is malicious but was missed.',
+  },
+];
 
 interface ReportDetailPageProps {
   token: string;
@@ -33,6 +60,14 @@ export function ReportDetailPage({
   const [result, setResult] = useState<DetailResult | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const requestKey = `${token}|${reportId}|${reloadKey}`;
+  const [explanation, setExplanation] = useState<ExplanationOut | null>(null);
+  const [explainBusy, setExplainBusy] = useState(false);
+  const [explainError, setExplainError] = useState<string | null>(null);
+  const [feedbackLabel, setFeedbackLabel] = useState<FeedbackLabel>('correct');
+  const [feedbackComment, setFeedbackComment] = useState('');
+  const [feedbackBusy, setFeedbackBusy] = useState(false);
+  const [feedbackNotice, setFeedbackNotice] = useState<string | null>(null);
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -67,6 +102,54 @@ export function ReportDetailPage({
   const error = current?.error ?? null;
 
   const retry = useCallback(() => setReloadKey((value) => value + 1), []);
+
+  const handleExplain = useCallback(async () => {
+    setExplainBusy(true);
+    setExplainError(null);
+    try {
+      const payload = await explainReport(token, reportId);
+      setExplanation(payload);
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      setExplainError(
+        caught instanceof Error ? caught.message : 'Could not explain this report right now.',
+      );
+    } finally {
+      setExplainBusy(false);
+    }
+  }, [token, reportId, onUnauthorized]);
+
+  const handleFeedback = useCallback(
+    async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      setFeedbackBusy(true);
+      setFeedbackError(null);
+      setFeedbackNotice(null);
+      const chosen = FEEDBACK_OPTIONS.find((item) => item.value === feedbackLabel);
+      try {
+        const saved = await submitFeedback(token, reportId, {
+          label: feedbackLabel,
+          comment: feedbackComment.trim() === '' ? null : feedbackComment.trim(),
+        });
+        setFeedbackNotice(
+          `Feedback saved (#${saved.feedback_id}): ${chosen?.label ?? saved.label}. Thank you - it helps retrain the detectors.`,
+        );
+        setFeedbackComment('');
+      } catch (caught) {
+        if (caught instanceof ApiError && caught.status === 401) {
+          onUnauthorized();
+          return;
+        }
+        setFeedbackError(caught instanceof Error ? caught.message : 'Could not save feedback.');
+      } finally {
+        setFeedbackBusy(false);
+      }
+    },
+    [token, reportId, feedbackLabel, feedbackComment, onUnauthorized],
+  );
 
   return (
     <div>
@@ -151,6 +234,79 @@ export function ReportDetailPage({
               </WobblyCard>
             )}
 
+            <WobblyCard
+              decoration="tack"
+              tone="postit"
+              className="mt-8 p-5 md:-rotate-[0.4deg]"
+              data-testid="explanation-card"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-heading flex items-center gap-2 text-2xl">
+                    <Sparkles size={22} strokeWidth={2.5} aria-hidden="true" />
+                    Plain-language explanation
+                  </h2>
+                  <p className="mt-1 font-body text-base text-pencil/70">
+                    Only calls the AI when you click. The first answer is saved; later clicks reuse
+                    that saved copy without another AI call.
+                  </p>
+                </div>
+                <WobblyButton
+                  type="button"
+                  variant="secondary"
+                  onClick={handleExplain}
+                  disabled={explainBusy || loading}
+                  aria-label="Explain this threat report"
+                >
+                  <Sparkles size={20} strokeWidth={2.5} aria-hidden="true" />
+                  {explainBusy
+                    ? 'Putting it in plain words...'
+                    : explanation
+                      ? 'Explain again (saved copy)'
+                      : 'Explain this report'}
+                </WobblyButton>
+              </div>
+              <div className="mt-3" aria-live="polite">
+                {explainError && (
+                  <p
+                    role="alert"
+                    className="border-2 border-dashed border-marker bg-white px-3 py-2 font-body text-base text-marker"
+                    style={{ borderRadius: wobblySm }}
+                  >
+                    {explainError}
+                  </p>
+                )}
+                {explanation ? (
+                  <>
+                    <div
+                      data-testid="explanation-text"
+                      className="whitespace-pre-wrap break-words border-2 border-dashed border-pencil/50 bg-white/85 p-4 font-body text-lg leading-relaxed"
+                      style={{ borderRadius: wobblySm }}
+                    >
+                      {explanation.explanation_text}
+                    </div>
+                    <p
+                      data-testid="explanation-meta"
+                      className="mt-2 font-body text-sm text-pencil/65"
+                    >
+                      {explanation.cached
+                        ? 'Saved explanation reused (no new AI call)'
+                        : 'Freshly generated and saved'}{' '}
+                      &middot; model {explanation.llm_model}
+                    </p>
+                  </>
+                ) : (
+                  !explainBusy &&
+                  !explainError && (
+                    <p className="font-body text-base text-pencil/70">
+                      No explanation yet. Click &ldquo;Explain this report&rdquo; for a short
+                      write-up of the evidence.
+                    </p>
+                  )
+                )}
+              </div>
+            </WobblyCard>
+
             <section className="mt-10" aria-labelledby="module-cards-heading">
               <h2 id="module-cards-heading" className="font-heading text-3xl">
                 Analyzer cards
@@ -213,10 +369,21 @@ export function ReportDetailPage({
                       </p>
                       {detail.email.sender_geo.latitude !== null &&
                         detail.email.sender_geo.longitude !== null && (
-                          <p className="mt-1 text-pencil/65">
-                            {detail.email.sender_geo.latitude.toFixed(4)},{' '}
-                            {detail.email.sender_geo.longitude.toFixed(4)}
-                          </p>
+                          <>
+                            <p className="mt-1 text-pencil/65">
+                              {detail.email.sender_geo.latitude.toFixed(4)},{' '}
+                              {detail.email.sender_geo.longitude.toFixed(4)}
+                            </p>
+                            <SenderMap
+                              latitude={detail.email.sender_geo.latitude}
+                              longitude={detail.email.sender_geo.longitude}
+                              placeLabel={
+                                [detail.email.sender_geo.city, detail.email.sender_geo.country]
+                                  .filter(Boolean)
+                                  .join(', ') || detail.email.sender_geo.sender_ip
+                              }
+                            />
+                          </>
                         )}
                     </div>
                   ) : (
@@ -352,6 +519,99 @@ export function ReportDetailPage({
                 </WobblyCard>
               </div>
             </section>
+
+            <WobblyCard
+              decoration="tape"
+              className="mt-10 p-5"
+              data-testid="feedback-card"
+            >
+              <h2 className="font-heading flex items-center gap-2 text-2xl">
+                <MessageSquare size={22} strokeWidth={2.5} aria-hidden="true" />
+                Was this verdict right?
+              </h2>
+              <p className="mt-1 font-body text-base text-pencil/70">
+                Your feedback is saved for retraining and can be exported as CSV or JSON.
+              </p>
+              <form
+                className="mt-4 grid gap-4"
+                onSubmit={handleFeedback}
+                aria-label="Report feedback"
+              >
+                <fieldset>
+                  <legend className="font-heading text-lg">Verdict feedback</legend>
+                  <div className="mt-2 grid gap-3 sm:grid-cols-3">
+                    {FEEDBACK_OPTIONS.map((option) => (
+                      <label
+                        key={option.value}
+                        className={`flex cursor-pointer items-start gap-2 border-2 border-pencil p-3 font-body text-base shadow-sketch-card transition-transform duration-100 hover:-rotate-1 ${
+                          feedbackLabel === option.value ? 'bg-postit' : 'bg-white'
+                        }`}
+                        style={{ borderRadius: wobblySm }}
+                      >
+                        <input
+                          type="radio"
+                          name="feedback-label"
+                          value={option.value}
+                          checked={feedbackLabel === option.value}
+                          onChange={() => setFeedbackLabel(option.value)}
+                          className="mt-1 h-4 w-4 accent-ballpoint"
+                        />
+                        <span>
+                          <span className="block font-heading text-lg">{option.label}</span>
+                          <span className="block text-sm text-pencil/70">{option.hint}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="feedback-comment" className="font-heading text-lg">
+                    Comment (optional)
+                  </label>
+                  <textarea
+                    id="feedback-comment"
+                    name="comment"
+                    rows={3}
+                    maxLength={2000}
+                    value={feedbackComment}
+                    onChange={(event) => setFeedbackComment(event.target.value)}
+                    placeholder="What did the analyzers get right or miss?"
+                    className="w-full border-2 border-pencil bg-white px-4 py-3 font-body text-lg text-pencil placeholder:text-pencil/40 focus:border-ballpoint focus:outline-none focus:ring-2 focus:ring-ballpoint/20"
+                    style={{ borderRadius: wobblySm }}
+                  />
+                  <span className="font-body text-sm text-pencil/60">
+                    {feedbackComment.length}/2000 characters
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <WobblyButton type="submit" disabled={feedbackBusy}>
+                    <MessageSquare size={20} strokeWidth={2.5} aria-hidden="true" />
+                    {feedbackBusy ? 'Saving feedback...' : 'Save feedback'}
+                  </WobblyButton>
+                  <div className="min-w-0 flex-1" aria-live="polite">
+                    {feedbackNotice && (
+                      <p
+                        role="status"
+                        data-testid="feedback-notice"
+                        className="border-2 border-dashed border-ballpoint bg-paper px-3 py-2 font-body text-base text-ballpoint"
+                        style={{ borderRadius: wobblySm }}
+                      >
+                        {feedbackNotice}
+                      </p>
+                    )}
+                    {feedbackError && (
+                      <p
+                        role="alert"
+                        className="border-2 border-dashed border-marker bg-white px-3 py-2 font-body text-base text-marker"
+                        style={{ borderRadius: wobblySm }}
+                      >
+                        {feedbackError}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </form>
+            </WobblyCard>
           </article>
         )}
       </div>
