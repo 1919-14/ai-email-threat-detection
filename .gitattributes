@@ -8,3 +8,4 @@
 *.jpeg binary
 *.jpg binary
 *.pptx binary
+*.mmdb filter=lfs diff=lfs merge=lfs -text

@@ -97,13 +97,15 @@ link-local addresses and mailbox/ESP provider hops, and supports IPv4/IPv6 and f
 chains (with anomaly notes). SPF/DKIM/DMARC results from `Authentication-Results` are parsed into
 evidence.
 
-For geolocation, download the free MaxMind **GeoLite2-City** database (MaxMind account + licence) and
-place it inside the container, e.g. `models/GeoLite2-City.mmdb` mounted at `/models` and pointed to by
-`GEOIP_DB_PATH` (default `/models/GeoLite2-City.mmdb`). The backend uses `geoip2==5.4.0` lazily. Without
-the database the sender IP is still shown, but country/city/coordinates are reported as unavailable
-instead of failing the report. When a provider hides the origin IP (for example Gmail webmail), the
-report shows "Unavailable" for the sending server location. The location is always labelled as the
-sending server location, not the person's location, and headers can be forged.
+For geolocation, the free MaxMind **GeoLite2-City** database (release 2026-12-22) is bundled at
+`models/GeoLite2-City.mmdb` through **Git LFS** (run `git lfs install && git lfs pull` after cloning;
+attribution and licence texts are in [`models/README.md`](models/README.md)). Docker Compose bind-mounts
+`./models` read-only at `/models`, and `GEOIP_DB_PATH` defaults to `/models/GeoLite2-City.mmdb`. For a
+local non-container run, set `GEOIP_DB_PATH` to that file. The backend uses `geoip2==5.4.0` lazily. Without
+the database (or in a clone that skipped LFS) the sender IP is still shown, but country/city/coordinates
+are reported as unavailable instead of failing the report. When a provider hides the origin IP (for
+example Gmail webmail), the report shows "Unavailable" for the sending server location. The location is
+always labelled as the sending server location, not the person's location, and headers can be forged.
 
 ## Roadmap
 

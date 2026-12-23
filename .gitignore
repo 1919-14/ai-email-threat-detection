@@ -20,7 +20,11 @@ dist/
 .vite/
 
 # Runtime data and models
-models/
+models/*
+!models/README.md
+!models/GeoLite2-City.mmdb
+!models/geolite2/
+!models/geolite2/**
 data/
 *.db
 *.sqlite3

@@ -4,7 +4,7 @@ x-backend: &backend
   volumes:
     - mail_store:/data/mail
     - jobs:/data/jobs
-    - models:/models
+    - ./models:/models:ro
 
 services:
   mysql:
@@ -169,4 +169,3 @@ volumes:
   mysql_data: {}
   mail_store: {}
   jobs: {}
-  models: {}
