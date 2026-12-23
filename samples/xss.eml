@@ -1,0 +1,16 @@
+From: "Mallory <script>alert('sender-xss')</script>" <mallory@evil.example>
+To: analyst@example.org
+Subject: =?utf-8?q?<script>alert(1)</script>_Click_here_<img_src=x_onerror=alert(2)>?=
+Message-ID: <xss-fixture@evil.example>
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<html><head><title>XSS fixture</title><style>body{color:red}</style>
+<script>alert('head-xss')</script></head>
+<body onload="alert('body-onload')">
+<p>Hello analyst,</p>
+<p><img src="x" onerror="alert('img-xss')">Please review your account.</p>
+<p><a href="javascript:alert('js-link')">Click me (javascript link)</a></p>
+<p><a href="https://evil.example/login?next=%22%3E%3Cscript%3Ealert(3)%3C/script%3E">Verify your account</a></p>
+<p><iframe src="https://evil.example/frame" hidden></iframe></p>
+</body></html>

@@ -8,8 +8,8 @@
 | GET | /emails, /emails/{id} (pagination `limit` 1..100, `offset`; detail gives plain-text body, links incl. mismatch flag, attachment metadata) | analyst |
 | GET | /reports, /reports/{id} (filters: `level=low\|medium\|high\|critical`, inclusive `date_from`/`date_to`; pagination `limit` 1..100, `offset`; detail gives summary, four module results, nested email) | analyst |
 | POST | /reports/{id}/explain (first click calls Groq with redacted structured evidence and saves; later clicks return saved copy) | analyst |
-| POST | /reports/{id}/feedback | analyst |
-| GET | /feedback/export?format=csv\|json | analyst |
+| POST | /reports/{id}/feedback (label `correct\|false_positive\|false_negative`, optional comment) | analyst |
+| GET | /feedback/export?format=csv\|json (CSV attachment default; JSON `{items,total}`) | analyst |
 | GET/POST | /reference-pages | admin |
 | GET | /health | public |
 

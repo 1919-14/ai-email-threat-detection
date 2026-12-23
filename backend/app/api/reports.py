@@ -12,7 +12,9 @@ from app.api.deps import require_analyst
 from app.db.base import get_db
 from app.db.models import Analyst
 from app.explanations.service import ExplanationService, get_explanation_service
+from app.feedback.service import create_feedback
 from app.reports.read import get_report_detail, list_reports
+from app.schemas.feedback import FeedbackCreate, FeedbackOut
 from app.schemas.report import ExplanationOut, ReportDetailOut, ReportListOut
 
 router = APIRouter(prefix="/reports", tags=["reports"])
@@ -73,4 +75,35 @@ def explain_report_endpoint(
         llm_model=result.llm_model,
         cached=result.cached,
         created_at=result.created_at,
+    )
+
+
+@router.post(
+    "/{report_id}/feedback",
+    response_model=FeedbackOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_feedback_endpoint(
+    report_id: int,
+    payload: FeedbackCreate,
+    current_user: Analyst = Depends(require_analyst),
+    db: Session = Depends(get_db),
+) -> FeedbackOut:
+    row = create_feedback(
+        db,
+        report_id=report_id,
+        analyst_id=current_user.analyst_id,
+        label=payload.label,
+        comment=payload.comment,
+    )
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found")
+    db.flush()
+    return FeedbackOut(
+        feedback_id=row.feedback_id,
+        report_id=row.report_id,
+        analyst_id=row.analyst_id,
+        label=row.label,
+        comment=row.comment,
+        created_at=row.created_at,
     )

@@ -2,7 +2,7 @@
 
 ## Tasks
 - [x] ExplanationService with redaction and caching
-- [ ] feedback API and export
+- [x] feedback API and export
 - [ ] report detail with evidence and map
 - [ ] admin pages
 - [ ] sanitised email view
