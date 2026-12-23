@@ -54,6 +54,17 @@ class Settings(BaseSettings):
     groq_model_explain: str = "openai/gpt-oss-120b"
     groq_model_agent: str = "openai/gpt-oss-20b"
     virustotal_api_key: str = ""
+    virustotal_enabled: bool = True
+    virustotal_rate_per_minute: int = 4
+    virustotal_rate_per_day: int = 500
+    virustotal_cache_ttl_seconds: int = 6 * 60 * 60
+    virustotal_unknown_cache_ttl_seconds: int = 30 * 60
+    virustotal_timeout_seconds: float = 10.0
+    # No-network sandbox job protocol (shared /data/jobs volume). Disabled by
+    # default for local unit runs; docker-compose enables it for api/worker.
+    sandbox_enabled: bool = False
+    sandbox_jobs_dir: str = "/data/jobs"
+    sandbox_timeout_seconds: float = 8.0
     geoip_db_path: str = "/models/GeoLite2-City.mmdb"
     # Text model: bundled TF-IDF baseline by default; "laya" needs the optional
     # requirements-laya.txt runtime and an HF id or local checkpoint in TEXT_MODEL_PATH.

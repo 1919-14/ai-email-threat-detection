@@ -108,3 +108,5 @@ jobs:
           docker compose config -q
       - name: Build all service images
         run: docker compose build
+      - name: Verify sandbox isolation and job protocol
+        run: python scripts/verify_sandbox_isolation.py

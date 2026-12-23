@@ -11,6 +11,11 @@ def test_defaults_match_handoff_pack() -> None:
     assert settings.live_link_rendering is False
     assert settings.max_email_bytes == 25 * 1024 * 1024
     assert settings.geoip_db_path == "/models/GeoLite2-City.mmdb"
+    assert settings.virustotal_enabled is True
+    assert settings.virustotal_rate_per_minute == 4
+    assert settings.virustotal_rate_per_day == 500
+    assert settings.sandbox_enabled is False
+    assert settings.sandbox_jobs_dir == "/data/jobs"
 
 
 def test_database_url_is_built_and_quoted_when_missing() -> None:
