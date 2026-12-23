@@ -113,9 +113,9 @@ def _ensure_analyst(session: Session, settings: Settings) -> tuple[Analyst, bool
     if existing is not None:
         return existing, False
     user = Analyst(
-        name="Demo Analyst",
+        name="Demo User",
         email=email,
-        role="analyst",
+        role="user",
         password_hash=hash_password(settings.demo_analyst_password),
     )
     session.add(user)
@@ -123,16 +123,20 @@ def _ensure_analyst(session: Session, settings: Settings) -> tuple[Analyst, bool
     return user, True
 
 
-def _ensure_account(session: Session) -> MailAccount:
+def _ensure_account(session: Session, owner_user_id: int) -> MailAccount:
     existing = session.scalar(
         select(MailAccount).where(MailAccount.address == DEMO_ACCOUNT_ADDRESS)
     )
     if existing is not None:
+        if existing.owner_user_id is None:
+            existing.owner_user_id = owner_user_id
+            session.flush()
         return existing
     account = MailAccount(
         provider="eml",
         address=DEMO_ACCOUNT_ADDRESS,
         auth_type="none",
+        owner_user_id=owner_user_id,
     )
     session.add(account)
     session.flush()
@@ -174,7 +178,7 @@ def seed_demo(
     config = settings or get_settings()
     seed_admin(session)
     analyst, analyst_created = _ensure_analyst(session, config)
-    account = _ensure_account(session)
+    account = _ensure_account(session, analyst.analyst_id)
     page, page_created = _ensure_reference_page(session, config)
 
     base = Path(samples_dir) if samples_dir is not None else _samples_dir(config)

@@ -28,9 +28,14 @@ def _headers_for(user: Analyst) -> dict[str, str]:
     return {"Authorization": f"Bearer {create_access_token(user.analyst_id, user.role)}"}
 
 
-def _seed_report(session: Session, *, hash_char: str = "b") -> ThreatReport:
+def _seed_report(
+    session: Session, *, hash_char: str = "b", owner_user_id: int | None = None
+) -> ThreatReport:
     account = MailAccount(
-        provider="eml", address=f"feedback-{hash_char}@example.test", auth_type="none"
+        provider="eml",
+        address=f"feedback-{hash_char}@example.test",
+        auth_type="none",
+        owner_user_id=owner_user_id,
     )
     session.add(account)
     session.flush()
@@ -98,9 +103,9 @@ def test_feedback_csv_export_escapes_formula_injection() -> None:
 def test_feedback_post_get_export_and_validation(
     api_client: TestClient, db_session: Session
 ) -> None:
-    analyst = _make_user(db_session, "feedback-analyst@example.com", "analyst")
+    analyst = _make_user(db_session, "feedback-analyst@example.com", "user")
     other = _make_user(db_session, "feedback-other@example.com", "admin")
-    report = _seed_report(db_session)
+    report = _seed_report(db_session, owner_user_id=analyst.analyst_id)
     headers = _headers_for(analyst)
 
     created = api_client.post(
@@ -131,7 +136,9 @@ def test_feedback_post_get_export_and_validation(
     assert second.json()["comment"] is None
 
     # CSV export contains both rows with headers and attachment headers.
-    csv_response = api_client.get("/api/v1/feedback/export?format=csv", headers=headers)
+    assert api_client.get("/api/v1/feedback/export", headers=headers).status_code == 403
+    admin_headers = _headers_for(other)
+    csv_response = api_client.get("/api/v1/feedback/export?format=csv", headers=admin_headers)
     assert csv_response.status_code == 200
     assert csv_response.headers["content-type"].startswith("text/csv")
     assert "attachment" in csv_response.headers["content-disposition"]
@@ -148,7 +155,7 @@ def test_feedback_post_get_export_and_validation(
     assert rows[1]["comment"] == ""
 
     # JSON export.
-    json_response = api_client.get("/api/v1/feedback/export?format=json", headers=headers)
+    json_response = api_client.get("/api/v1/feedback/export?format=json", headers=admin_headers)
     assert json_response.status_code == 200
     assert json_response.headers["content-disposition"].endswith('"feedback.json"')
     exported = json_response.json()
@@ -218,31 +225,38 @@ def test_feedback_and_export_require_authentication(api_client: TestClient) -> N
 def test_feedback_export_json_is_valid_and_csv_formula_safe_via_api(
     api_client: TestClient, db_session: Session
 ) -> None:
-    analyst = _make_user(db_session, "feedback-formula@example.com", "analyst")
-    report = _seed_report(db_session, hash_char="c")
+    analyst = _make_user(db_session, "feedback-formula@example.com", "user")
+    admin = _make_user(db_session, "feedback-formula-admin@example.com", "admin")
+    report = _seed_report(db_session, hash_char="c", owner_user_id=analyst.analyst_id)
     headers = _headers_for(analyst)
+    admin_headers = _headers_for(admin)
     response = api_client.post(
         f"/api/v1/reports/{report.report_id}/feedback",
         headers=headers,
         json={"label": "false_negative", "comment": "+SUM(A1:A2)"},
     )
     assert response.status_code == 201
-    exported = api_client.get("/api/v1/feedback/export?format=csv", headers=headers)
+    exported = api_client.get("/api/v1/feedback/export?format=csv", headers=admin_headers)
     rows = list(csv.DictReader(io.StringIO(exported.text)))
     assert rows[0]["comment"] == "'+SUM(A1:A2)"
-    json_export = api_client.get("/api/v1/feedback/export?format=json", headers=headers)
+    json_export = api_client.get("/api/v1/feedback/export?format=json", headers=admin_headers)
     assert json.loads(json_export.text)["items"][0]["comment"] == "+SUM(A1:A2)"
 
     # Invalid format rejected by query validation.
-    assert api_client.get("/api/v1/feedback/export?format=xml", headers=headers).status_code == 422
+    assert (
+        api_client.get("/api/v1/feedback/export?format=xml", headers=admin_headers).status_code
+        == 422
+    )
 
 
 @pytest.mark.parametrize("label", ["correct", "false_positive", "false_negative"])
 def test_all_feedback_labels_accepted(
     api_client: TestClient, db_session: Session, label: str
 ) -> None:
-    analyst = _make_user(db_session, f"label-{label}@example.com", "analyst")
-    report = _seed_report(db_session, hash_char=str(len(label))[-1])
+    analyst = _make_user(db_session, f"label-{label}@example.com", "user")
+    report = _seed_report(
+        db_session, hash_char=str(len(label))[-1], owner_user_id=analyst.analyst_id
+    )
     response = api_client.post(
         f"/api/v1/reports/{report.report_id}/feedback",
         headers=_headers_for(analyst),

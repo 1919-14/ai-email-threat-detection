@@ -67,4 +67,13 @@ def require_roles(*roles: str) -> Callable[..., Analyst]:
 
 
 require_admin = require_roles("admin")
-require_analyst = require_roles("admin", "analyst")
+require_user = require_roles("admin", "user")
+
+
+def is_admin(user: Analyst) -> bool:
+    return user.role == "admin"
+
+
+def owned_scope_user_id(user: Analyst) -> int | None:
+    """None for admins (global/SOC scope), otherwise the user's own id."""
+    return None if is_admin(user) else user.analyst_id

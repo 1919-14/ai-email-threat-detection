@@ -16,6 +16,9 @@ EXPECTED_TABLES = {
     "analysis_result",
     "explanation",
     "feedback",
+    "allowed_sender",
+    "mailbox_action_audit",
+    "oauth_state",
 }
 
 EXPECTED_COLUMNS = {
@@ -27,6 +30,16 @@ EXPECTED_COLUMNS = {
         "secret_encrypted",
         "last_sync",
         "status",
+        "owner_user_id",
+        "gmail_account_id",
+        "access_token_encrypted",
+        "refresh_token_encrypted",
+        "granted_scopes",
+        "token_expires_at",
+        "watch_expires_at",
+        "history_cursor",
+        "sync_status",
+        "last_error",
     ],
     "analyst": ["analyst_id", "name", "email", "role", "password_hash"],
     "email": [
@@ -111,6 +124,29 @@ EXPECTED_COLUMNS = {
         "comment",
         "created_at",
     ],
+    "allowed_sender": ["allowed_id", "user_id", "kind", "value", "note", "created_at"],
+    "mailbox_action_audit": [
+        "audit_id",
+        "user_id",
+        "account_id",
+        "action",
+        "message_id",
+        "labels_before",
+        "labels_after",
+        "result",
+        "detail",
+        "created_at",
+    ],
+    "oauth_state": [
+        "state_hash",
+        "provider",
+        "purpose",
+        "user_id",
+        "code_verifier_encrypted",
+        "next_path",
+        "created_at",
+        "expires_at",
+    ],
 }
 
 
@@ -142,7 +178,20 @@ def test_columns_match_canonical_schema(migrated_db: Config, db_url: str) -> Non
     Additions are listed in docs/03_database.md as "Additions to the ER
     (proposed)"; `email.parse_error` is the only one added beyond db/schema.sql.
     """
-    documented_additions = {"parse_error": {"email"}, "is_domain_mismatch": {"link"}}
+    documented_additions = {
+        "parse_error": {"email"},
+        "is_domain_mismatch": {"link"},
+        "owner_user_id": {"mail_account"},
+        "gmail_account_id": {"mail_account"},
+        "access_token_encrypted": {"mail_account"},
+        "refresh_token_encrypted": {"mail_account"},
+        "granted_scopes": {"mail_account"},
+        "token_expires_at": {"mail_account"},
+        "watch_expires_at": {"mail_account"},
+        "history_cursor": {"mail_account"},
+        "sync_status": {"mail_account"},
+        "last_error": {"mail_account"},
+    }
     engine = create_engine(db_url)
     try:
         with engine.connect() as connection:
@@ -194,5 +243,47 @@ def test_constraints_and_cascades_match_canonical_schema(migrated_db: Config, db
             assert set(feedback_fks) == {"threat_report", "analyst"}
             assert feedback_fks["threat_report"]["options"].get("ondelete") == "CASCADE"
             assert feedback_fks["analyst"]["options"].get("ondelete") is None
+
+            account_fks = {
+                fk["referred_table"]: fk for fk in inspector.get_foreign_keys("mail_account")
+            }
+            assert "analyst" in account_fks
+            allowed_fks = {
+                fk["referred_table"]: fk for fk in inspector.get_foreign_keys("allowed_sender")
+            }
+            assert allowed_fks["analyst"]["options"].get("ondelete") == "CASCADE"
     finally:
+        engine.dispose()
+
+
+def test_role_migration_converts_legacy_analyst_rows_to_user(
+    alembic_config: Config, db_url: str
+) -> None:
+    from sqlalchemy import text
+
+    engine = create_engine(db_url)
+    legacy_email = "legacy-role-migration@example.com"
+    try:
+        command.downgrade(alembic_config, "0003_link_domain_mismatch")
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO analyst (name, email, role, password_hash) "
+                    "VALUES (:name, :email, 'analyst', :hash)"
+                ),
+                {"name": "Legacy Analyst", "email": legacy_email, "hash": "not-a-real-hash"},
+            )
+        command.upgrade(alembic_config, "head")
+        with engine.connect() as connection:
+            role = connection.execute(
+                text("SELECT role FROM analyst WHERE email = :email"),
+                {"email": legacy_email},
+            ).scalar_one()
+        assert role == "user"
+        with engine.begin() as connection:
+            connection.execute(
+                text("DELETE FROM analyst WHERE email = :email"), {"email": legacy_email}
+            )
+    finally:
+        command.upgrade(alembic_config, "head")
         engine.dispose()

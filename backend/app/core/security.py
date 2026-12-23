@@ -16,7 +16,7 @@ from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatc
 from app.core.config import get_settings
 
 JWT_ALGORITHM = "HS256"
-VALID_ROLES = frozenset({"admin", "analyst"})
+VALID_ROLES = frozenset({"admin", "user"})
 
 # Argon2id with explicit parameters (documented for the report).
 _password_hasher = PasswordHasher(

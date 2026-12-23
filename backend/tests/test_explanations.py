@@ -216,8 +216,13 @@ def _headers_for(user: Analyst) -> dict[str, str]:
     return {"Authorization": f"Bearer {create_access_token(user.analyst_id, user.role)}"}
 
 
-def _seed_report(session: Session) -> ThreatReport:
-    account = MailAccount(provider="eml", address="explain-account@example.test", auth_type="none")
+def _seed_report(session: Session, *, owner_user_id: int | None = None) -> ThreatReport:
+    account = MailAccount(
+        provider="eml",
+        address="explain-account@example.test",
+        auth_type="none",
+        owner_user_id=owner_user_id,
+    )
     session.add(account)
     session.flush()
     email_row = Email(
@@ -298,8 +303,8 @@ class _FakeGroq:
 def test_explain_api_calls_groq_once_redacts_and_caches(
     api_client: TestClient, db_session: Session
 ) -> None:
-    analyst = _make_user(db_session, "explain-analyst@example.com", "analyst")
-    report = _seed_report(db_session)
+    analyst = _make_user(db_session, "explain-analyst@example.com", "user")
+    report = _seed_report(db_session, owner_user_id=analyst.analyst_id)
     fake = _FakeGroq(result="This email is high risk because the wording pressures you.")
     sleeps: list[float] = []
     service = ExplanationService(
@@ -354,7 +359,7 @@ def test_explain_api_retries_429_then_falls_back_to_template(
     api_client: TestClient, db_session: Session
 ) -> None:
     admin = _make_user(db_session, "explain-admin@example.com", "admin")
-    report = _seed_report(db_session)
+    report = _seed_report(db_session, owner_user_id=admin.analyst_id)
     fake = _FakeGroq(error=ExplanationGroqError("rate_limited"))
     sleeps: list[float] = []
     service = ExplanationService(
@@ -396,8 +401,8 @@ def test_explain_api_retries_429_then_falls_back_to_template(
 def test_explain_api_does_not_retry_non_retryable_errors_and_requires_auth(
     api_client: TestClient, db_session: Session
 ) -> None:
-    analyst = _make_user(db_session, "explain-auth@example.com", "analyst")
-    report = _seed_report(db_session)
+    analyst = _make_user(db_session, "explain-auth@example.com", "user")
+    report = _seed_report(db_session, owner_user_id=analyst.analyst_id)
     fake = _FakeGroq(error=ExplanationGroqError("http_401"))
     sleeps: list[float] = []
     service = ExplanationService(
@@ -432,8 +437,8 @@ def test_explain_api_does_not_retry_non_retryable_errors_and_requires_auth(
 def test_explain_without_groq_key_uses_template_without_network(
     api_client: TestClient, db_session: Session
 ) -> None:
-    analyst = _make_user(db_session, "explain-nokey@example.com", "analyst")
-    report = _seed_report(db_session)
+    analyst = _make_user(db_session, "explain-nokey@example.com", "user")
+    report = _seed_report(db_session, owner_user_id=analyst.analyst_id)
 
     def fail_network(_request: httpx.Request) -> httpx.Response:
         raise AssertionError("no network call expected without API key")

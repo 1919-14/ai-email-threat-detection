@@ -160,7 +160,7 @@ def test_upload_traversal_filename_and_xss_sample_stay_sanitised(
 
     queued: list[int] = []
     monkeypatch.setattr(emails_api, "enqueue_email_analysis", queued.append)
-    analyst = _make_user(db_session, "sec-analyst@example.com", "analyst")
+    analyst = _make_user(db_session, "sec-analyst@example.com", "user")
     headers = _headers_for(analyst)
     try:
         uploaded = api_client.post(

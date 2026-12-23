@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, Up
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_analyst
+from app.api.deps import owned_scope_user_id, require_user
 from app.core.config import get_settings
 from app.db.base import get_db
 from app.db.models import Analyst, ThreatReport
@@ -30,20 +30,25 @@ _READ_CHUNK_SIZE = 64 * 1024
 def list_emails_endpoint(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
-    _analyst: Analyst = Depends(require_analyst),
+    current_user: Analyst = Depends(require_user),
     db: Session = Depends(get_db),
 ) -> EmailListOut:
-    items, total = list_emails(db, limit=limit, offset=offset)
+    items, total = list_emails(
+        db,
+        limit=limit,
+        offset=offset,
+        owner_user_id=owned_scope_user_id(current_user),
+    )
     return EmailListOut(items=items, total=total, limit=limit, offset=offset)
 
 
 @router.get("/{email_id}", response_model=EmailDetailOut)
 def get_email_endpoint(
     email_id: int,
-    _analyst: Analyst = Depends(require_analyst),
+    current_user: Analyst = Depends(require_user),
     db: Session = Depends(get_db),
 ) -> EmailDetailOut:
-    detail = get_email_detail(db, email_id)
+    detail = get_email_detail(db, email_id, owner_user_id=owned_scope_user_id(current_user))
     if detail is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Email not found")
     return detail
@@ -53,7 +58,7 @@ def get_email_endpoint(
 async def upload_email(
     response: Response,
     file: UploadFile = File(...),
-    current_user: Analyst = Depends(require_analyst),
+    current_user: Analyst = Depends(require_user),
     db: Session = Depends(get_db),
 ) -> EmailUploadOut:
     """Accept a single ``.eml`` upload, enforcing the size limit while reading."""
@@ -87,7 +92,7 @@ async def upload_email(
             detail="Uploaded .eml file is empty",
         )
 
-    account = get_or_create_upload_account(db)
+    account = get_or_create_upload_account(db, owner_user_id=current_user.analyst_id)
     result = ingest_raw_email(db, account, bytes(buffer))
     if result.email.status == "fetched":
         parse_and_extract_email(db, result.email)

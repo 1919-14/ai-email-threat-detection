@@ -31,12 +31,12 @@ def test_verify_password_rejects_malformed_hash() -> None:
 
 
 def test_access_token_roundtrip() -> None:
-    token = create_access_token(42, "analyst")
+    token = create_access_token(42, "user")
 
     payload = decode_access_token(token)
 
     assert payload.analyst_id == 42
-    assert payload.role == "analyst"
+    assert payload.role == "user"
     assert payload.expires_at > payload.issued_at
     assert isinstance(token, str)
     assert token.count(".") == 2
@@ -98,6 +98,15 @@ def test_token_with_missing_or_bad_claims_rejected() -> None:
 def test_unknown_role_cannot_be_encoded() -> None:
     with pytest.raises(ValueError, match="Unknown role"):
         create_access_token(1, "superuser")
+    with pytest.raises(ValueError, match="Unknown role"):
+        create_access_token(1, "analyst")
+
+
+def test_legacy_analyst_role_token_is_rejected() -> None:
+    now = int(datetime.now(UTC).timestamp())
+    token = _encode({"sub": "1", "role": "analyst", "iat": now, "exp": now + 600})
+    with pytest.raises(InvalidTokenError):
+        decode_access_token(token)
 
 
 def test_missing_jwt_secret_raises_auth_config_error(monkeypatch: pytest.MonkeyPatch) -> None:

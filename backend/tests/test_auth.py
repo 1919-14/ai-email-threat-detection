@@ -5,7 +5,7 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
-from app.api.deps import require_admin, require_analyst
+from app.api.deps import require_admin, require_user
 from app.core.config import get_settings
 from app.core.security import create_access_token, hash_password
 from app.db.base import get_db
@@ -33,7 +33,7 @@ def auth_header(token: str) -> dict[str, str]:
 
 
 def test_login_success_returns_token_and_user(api_client: TestClient, db_session: Session) -> None:
-    user = make_user(db_session, "analyst@example.com", "s3cret-pass", "analyst", name="Asha")
+    user = make_user(db_session, "analyst@example.com", "s3cret-pass", "user", name="Asha")
 
     response = api_client.post(
         "/api/v1/auth/login",
@@ -47,7 +47,7 @@ def test_login_success_returns_token_and_user(api_client: TestClient, db_session
         "analyst_id": user.analyst_id,
         "name": "Asha",
         "email": "analyst@example.com",
-        "role": "analyst",
+        "role": "user",
     }
     assert "s3cret-pass" not in response.text
     assert user.password_hash not in response.text
@@ -58,7 +58,7 @@ def test_login_success_returns_token_and_user(api_client: TestClient, db_session
 
 
 def test_login_is_case_insensitive_for_email(api_client: TestClient, db_session: Session) -> None:
-    make_user(db_session, "analyst@example.com", "right-password", "analyst")
+    make_user(db_session, "analyst@example.com", "right-password", "user")
 
     response = api_client.post(
         "/api/v1/auth/login",
@@ -72,7 +72,7 @@ def test_login_is_case_insensitive_for_email(api_client: TestClient, db_session:
 def test_login_rejects_wrong_password_and_unknown_user(
     api_client: TestClient, db_session: Session
 ) -> None:
-    make_user(db_session, "analyst@example.com", "right-password", "analyst")
+    make_user(db_session, "analyst@example.com", "right-password", "user")
 
     wrong_password = api_client.post(
         "/api/v1/auth/login",
@@ -105,7 +105,7 @@ def test_login_validates_request_body(api_client: TestClient) -> None:
 
 
 def test_me_requires_valid_token(api_client: TestClient, db_session: Session) -> None:
-    user = make_user(db_session, "analyst@example.com", "password", "analyst")
+    user = make_user(db_session, "analyst@example.com", "password", "user")
 
     missing = api_client.get("/api/v1/auth/me")
     assert missing.status_code == 401
@@ -131,7 +131,7 @@ def test_me_requires_valid_token(api_client: TestClient, db_session: Session) ->
 def test_login_returns_503_when_jwt_secret_missing(
     api_client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    make_user(db_session, "analyst@example.com", "password", "analyst")
+    make_user(db_session, "analyst@example.com", "password", "user")
     monkeypatch.setenv("JWT_SECRET", "")
     get_settings.cache_clear()
 
@@ -153,7 +153,7 @@ def rbac_client(db_session: Session) -> Iterator[TestClient]:
         return {"email": user.email, "role": user.role}
 
     @test_app.get("/any")
-    def any_route(user: Analyst = Depends(require_analyst)) -> dict[str, Any]:
+    def any_route(user: Analyst = Depends(require_user)) -> dict[str, Any]:
         return {"email": user.email, "role": user.role}
 
     def _override_get_db() -> Iterator[Session]:
@@ -166,16 +166,16 @@ def rbac_client(db_session: Session) -> Iterator[TestClient]:
 
 def test_role_dependencies_enforce_rbac(rbac_client: TestClient, db_session: Session) -> None:
     admin = make_user(db_session, "admin@example.com", "password", "admin")
-    analyst = make_user(db_session, "analyst@example.com", "password", "analyst")
+    analyst = make_user(db_session, "analyst@example.com", "password", "user")
 
     assert rbac_client.get("/admin").status_code == 401
     assert rbac_client.get("/any").status_code == 401
 
-    analyst_token = create_access_token(analyst.analyst_id, "analyst")
+    analyst_token = create_access_token(analyst.analyst_id, "user")
     assert rbac_client.get("/admin", headers=auth_header(analyst_token)).status_code == 403
     any_response = rbac_client.get("/any", headers=auth_header(analyst_token))
     assert any_response.status_code == 200
-    assert any_response.json() == {"email": "analyst@example.com", "role": "analyst"}
+    assert any_response.json() == {"email": "analyst@example.com", "role": "user"}
 
     admin_token = create_access_token(admin.analyst_id, "admin")
     admin_response = rbac_client.get("/admin", headers=auth_header(admin_token))
@@ -187,7 +187,7 @@ def test_role_dependencies_enforce_rbac(rbac_client: TestClient, db_session: Ses
 def test_role_claim_is_not_trusted_over_database_role(
     rbac_client: TestClient, db_session: Session
 ) -> None:
-    analyst = make_user(db_session, "analyst@example.com", "password", "analyst")
+    analyst = make_user(db_session, "analyst@example.com", "password", "user")
     forged_admin_claim = create_access_token(analyst.analyst_id, "admin")
 
     response = rbac_client.get("/admin", headers=auth_header(forged_admin_claim))

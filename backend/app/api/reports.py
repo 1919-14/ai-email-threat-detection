@@ -6,11 +6,12 @@ from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_analyst
+from app.api.deps import owned_scope_user_id, require_user
 from app.db.base import get_db
-from app.db.models import Analyst
+from app.db.models import Analyst, Email, MailAccount, ThreatReport
 from app.explanations.service import ExplanationService, get_explanation_service
 from app.feedback.service import create_feedback
 from app.reports.read import get_report_detail, list_reports
@@ -22,6 +23,18 @@ router = APIRouter(prefix="/reports", tags=["reports"])
 RiskLevel = Literal["low", "medium", "high", "critical"]
 
 
+def _require_visible_report(db: Session, report_id: int, user: Analyst) -> None:
+    statement = select(ThreatReport.report_id).where(ThreatReport.report_id == report_id)
+    if user.role != "admin":
+        statement = (
+            statement.join(Email, Email.email_id == ThreatReport.email_id)
+            .join(MailAccount, MailAccount.account_id == Email.account_id)
+            .where(MailAccount.owner_user_id == user.analyst_id)
+        )
+    if db.scalar(statement) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found")
+
+
 @router.get("", response_model=ReportListOut)
 def list_reports_endpoint(
     level: RiskLevel | None = Query(default=None, description="Filter by risk level"),
@@ -29,7 +42,7 @@ def list_reports_endpoint(
     date_to: date | None = Query(default=None, description="Inclusive latest date"),
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
-    _analyst: Analyst = Depends(require_analyst),
+    current_user: Analyst = Depends(require_user),
     db: Session = Depends(get_db),
 ) -> ReportListOut:
     if date_from is not None and date_to is not None and date_to < date_from:
@@ -44,6 +57,7 @@ def list_reports_endpoint(
         date_to=date_to,
         limit=limit,
         offset=offset,
+        owner_user_id=owned_scope_user_id(current_user),
     )
     return ReportListOut(items=items, total=total, limit=limit, offset=offset)
 
@@ -51,10 +65,10 @@ def list_reports_endpoint(
 @router.get("/{report_id}", response_model=ReportDetailOut)
 def get_report_endpoint(
     report_id: int,
-    _analyst: Analyst = Depends(require_analyst),
+    current_user: Analyst = Depends(require_user),
     db: Session = Depends(get_db),
 ) -> ReportDetailOut:
-    detail = get_report_detail(db, report_id)
+    detail = get_report_detail(db, report_id, owner_user_id=owned_scope_user_id(current_user))
     if detail is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found")
     return detail
@@ -63,9 +77,11 @@ def get_report_endpoint(
 @router.post("/{report_id}/explain", response_model=ExplanationOut)
 def explain_report_endpoint(
     report_id: int,
-    _analyst: Analyst = Depends(require_analyst),
+    current_user: Analyst = Depends(require_user),
+    db: Session = Depends(get_db),
     service: ExplanationService = Depends(get_explanation_service),
 ) -> ExplanationOut:
+    _require_visible_report(db, report_id, current_user)
     result = service.explain(report_id)
     if result is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found")
@@ -86,9 +102,10 @@ def explain_report_endpoint(
 def create_feedback_endpoint(
     report_id: int,
     payload: FeedbackCreate,
-    current_user: Analyst = Depends(require_analyst),
+    current_user: Analyst = Depends(require_user),
     db: Session = Depends(get_db),
 ) -> FeedbackOut:
+    _require_visible_report(db, report_id, current_user)
     row = create_feedback(
         db,
         report_id=report_id,
