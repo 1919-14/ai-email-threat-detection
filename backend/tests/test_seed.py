@@ -105,7 +105,7 @@ def test_seed_admin_promotes_existing_analyst(
     existing = Analyst(
         name="Existing Person",
         email="promote@example.com",
-        role="analyst",
+        role="user",
         password_hash=hash_password("existing-password"),
     )
     db_session.add(existing)

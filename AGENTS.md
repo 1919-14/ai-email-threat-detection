@@ -18,10 +18,20 @@ docs/01 → 02 → 03 → 04 → 07 → 09 → TASKS.md → PROGRESS.md. Diagram
 - Weakening any rule in docs/07, or lowering an acceptance threshold.
 - Destructive actions on data, or on anything outside this repository.
 
+## Approved Phase 9 policy (2026-12-23, owner-approved; see DECISIONS.md and docs/07_security.md)
+- Roles are `admin` (SOC role: global dashboard/admin APIs) and `user` (own mailbox, emails, reports and
+  Special Queue allowlist only). The old `analyst` role was removed and existing rows migrate to `user`.
+- Mailbox access: users may explicitly permit Gmail scopes `gmail.modify`, `gmail.labels`, `gmail.send`
+  strictly for user-permitted mailbox actions (AI-* labels, quarantine/priority moves, mark spam, explicit
+  compose/reply send). Permanent delete/trash (`messages.delete`, trash purge) and background/auto-sending
+  without explicit user action remain forbidden. Legacy IMAP/Gmail-read connectors stay read-only.
+- Email content remains private; list/select endpoints are scoped to the owning user, and admin/SOC access
+  is explicit. OAuth tokens and secrets stay encrypted at rest and never appear in API/UI/logs.
+
 ## Never
 - Commit secrets. Use real malware (use EICAR and synthetic fixtures).
 - Execute an attachment outside the sandbox. Mount the Docker socket into any service.
-- Modify, delete or send mail in the mailbox (read-only access).
+- Permanently delete/trash mail, or send/auto-send mail without an explicit user action (see approved policy).
 - Fake results, hardcode to pass a test, skip a failing test, or report a stub as done.
 
 ## Working loop

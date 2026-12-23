@@ -127,7 +127,7 @@ def test_reference_pages_endpoints_are_admin_only(
     db_session: Session,
     tmp_path: Path,
 ) -> None:
-    analyst = _make_user(db_session, "analyst-ref@example.com", "analyst")
+    analyst = _make_user(db_session, "analyst-ref@example.com", "user")
     admin = _make_user(db_session, "admin-ref2@example.com", "admin")
     renderer = FakeRenderer()
     _override_renderer_and_store(renderer, tmp_path)

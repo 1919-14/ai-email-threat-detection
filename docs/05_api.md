@@ -1,15 +1,19 @@
-# API (proposed, /api/v1, JWT, roles admin|analyst)
+# API (proposed, /api/v1, JWT, roles admin|user)
+Roles: `admin` = SOC role with global read/admin APIs; `user` = own mailbox/emails/reports/allowlist only
+(cross-user reads/actions return 404/403). The legacy table/column `analyst`/`analyst_id` is retained as
+the user id; the old `analyst` role is invalid and migrates to `user`.
 | Method | Path | Role |
 |---|---|---|
 | POST | /auth/login | all |
+| POST | /auth/google/start, GET /auth/google/callback (Phase 9) | public (state + PKCE) |
 | GET/POST | /accounts, POST /accounts/{id}/sync | admin |
 | GET | /status (queue, services, last sync) | admin |
-| POST | /emails/upload (.eml) | both |
-| GET | /emails, /emails/{id} (pagination `limit` 1..100, `offset`; detail gives plain-text body, links incl. mismatch flag, attachment metadata) | analyst |
-| GET | /reports, /reports/{id} (filters: `level=low\|medium\|high\|critical`, inclusive `date_from`/`date_to`; pagination `limit` 1..100, `offset`; detail gives summary, four module results, nested email) | analyst |
-| POST | /reports/{id}/explain (first click calls Groq with redacted structured evidence and saves; later clicks return saved copy) | analyst |
-| POST | /reports/{id}/feedback (label `correct\|false_positive\|false_negative`, optional comment) | analyst |
-| GET | /feedback/export?format=csv\|json (CSV attachment default; JSON `{items,total}`) | analyst |
+| POST | /emails/upload (.eml; per-user upload account) | admin, user |
+| GET | /emails, /emails/{id} (pagination `limit` 1..100, `offset`; own rows for users, all for admin) | admin, user |
+| GET | /reports, /reports/{id} (filters level/date; own rows for users, all for admin) | admin, user |
+| POST | /reports/{id}/explain (first click calls Groq with redacted structured evidence and saves; later clicks return saved copy; owner/admin only) | admin, user |
+| POST | /reports/{id}/feedback (label `correct\|false_positive\|false_negative`, optional comment; owner/admin only) | admin, user |
+| GET | /feedback/export?format=csv\|json (CSV attachment default; JSON `{items,total}`) | admin (SOC) |
 | GET/POST | /reference-pages | admin |
 | GET | /health | public |
 

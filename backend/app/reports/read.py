@@ -9,7 +9,7 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.sanitize import plain_text_body
-from app.db.models import Email, ThreatReport
+from app.db.models import Email, MailAccount, ThreatReport
 from app.intel.headers import analyze_headers
 from app.schemas.report import (
     AttachmentOut,
@@ -67,24 +67,34 @@ def list_emails(
     *,
     limit: int = 20,
     offset: int = 0,
+    owner_user_id: int | None = None,
 ) -> tuple[list[EmailListItem], int]:
     """Newest first; each row carries its report summary when one exists."""
-    total = int(session.scalar(select(func.count()).select_from(Email)) or 0)
-    rows = session.execute(
-        select(Email, ThreatReport)
-        .outerjoin(ThreatReport, ThreatReport.email_id == Email.email_id)
-        .order_by(Email.email_id.desc())
-        .limit(limit)
-        .offset(offset)
-    ).all()
+    base = select(Email, ThreatReport).outerjoin(
+        ThreatReport, ThreatReport.email_id == Email.email_id
+    )
+    if owner_user_id is not None:
+        base = base.join(MailAccount, MailAccount.account_id == Email.account_id).where(
+            MailAccount.owner_user_id == owner_user_id
+        )
+    total = int(session.scalar(select(func.count()).select_from(base.subquery())) or 0)
+    rows = session.execute(base.order_by(Email.email_id.desc()).limit(limit).offset(offset)).all()
     return [_email_base(email_row, report) for email_row, report in rows], total
 
 
-def get_email_detail(session: Session, email_id: int) -> EmailDetailOut | None:
+def get_email_detail(
+    session: Session,
+    email_id: int,
+    *,
+    owner_user_id: int | None = None,
+) -> EmailDetailOut | None:
+    statement = select(Email).where(Email.email_id == email_id)
+    if owner_user_id is not None:
+        statement = statement.join(MailAccount, MailAccount.account_id == Email.account_id).where(
+            MailAccount.owner_user_id == owner_user_id
+        )
     email_row = session.scalar(
-        select(Email)
-        .where(Email.email_id == email_id)
-        .options(
+        statement.options(
             selectinload(Email.links),
             selectinload(Email.attachments),
             selectinload(Email.sender_geo),
@@ -177,9 +187,14 @@ def list_reports(
     date_to: date | None = None,
     limit: int = 20,
     offset: int = 0,
+    owner_user_id: int | None = None,
 ) -> tuple[list[ReportListItem], int]:
     """Reports newest first with optional risk-level and received-date filters."""
     base = select(ThreatReport, Email).join(Email, Email.email_id == ThreatReport.email_id)
+    if owner_user_id is not None:
+        base = base.join(MailAccount, MailAccount.account_id == Email.account_id).where(
+            MailAccount.owner_user_id == owner_user_id
+        )
     filtered = _report_filters(base, level=level, date_from=date_from, date_to=date_to)
     count_statement = select(func.count()).select_from(filtered.subquery())
     total = int(session.scalar(count_statement) or 0)
@@ -230,11 +245,21 @@ def _module_sort_key(module: str, fallback: int) -> tuple[int, int]:
         return (len(VERDICT_MODULES), fallback)
 
 
-def get_report_detail(session: Session, report_id: int) -> ReportDetailOut | None:
+def get_report_detail(
+    session: Session,
+    report_id: int,
+    *,
+    owner_user_id: int | None = None,
+) -> ReportDetailOut | None:
+    statement = select(ThreatReport).where(ThreatReport.report_id == report_id)
+    if owner_user_id is not None:
+        statement = (
+            statement.join(Email, Email.email_id == ThreatReport.email_id)
+            .join(MailAccount, MailAccount.account_id == Email.account_id)
+            .where(MailAccount.owner_user_id == owner_user_id)
+        )
     report = session.scalar(
-        select(ThreatReport)
-        .where(ThreatReport.report_id == report_id)
-        .options(
+        statement.options(
             selectinload(ThreatReport.analysis_results),
             selectinload(ThreatReport.email).selectinload(Email.links),
             selectinload(ThreatReport.email).selectinload(Email.attachments),
@@ -244,7 +269,7 @@ def get_report_detail(session: Session, report_id: int) -> ReportDetailOut | Non
     )
     if report is None:
         return None
-    email_detail = get_email_detail(session, report.email_id)
+    email_detail = get_email_detail(session, report.email_id, owner_user_id=owner_user_id)
     if email_detail is None:  # pragma: no cover - FK guarantees the email exists
         return None
     results = sorted(

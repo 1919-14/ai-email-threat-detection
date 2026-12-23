@@ -132,7 +132,7 @@ def test_upload_samples_produce_reports_visible_via_api(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     queued = _inline_analysis(monkeypatch, db_session)
-    analyst = _make_user(db_session, "analyst@example.com", "analyst")
+    analyst = _make_user(db_session, "analyst@example.com", "user")
     headers = _headers_for(analyst)
 
     email_ids: list[int] = []
@@ -245,7 +245,7 @@ def test_report_list_filters_levels_dates_and_pagination(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _inline_analysis(monkeypatch, db_session)
-    analyst = _make_user(db_session, "analyst@example.com", "analyst")
+    analyst = _make_user(db_session, "analyst@example.com", "user")
     headers = _headers_for(analyst)
     email_ids: list[int] = []
     for name in SAMPLE_NAMES:
@@ -343,7 +343,7 @@ def test_report_list_filters_levels_dates_and_pagination(
 
 
 def test_unknown_email_and_report_return_404(api_client: TestClient, db_session: Session) -> None:
-    analyst = _make_user(db_session, "analyst@example.com", "analyst")
+    analyst = _make_user(db_session, "analyst@example.com", "user")
     headers = _headers_for(analyst)
 
     email_response = api_client.get("/api/v1/emails/999999", headers=headers)
@@ -375,7 +375,7 @@ def test_html_email_is_sanitized_to_plain_text_and_strips_active_content(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _inline_analysis(monkeypatch, db_session)
-    analyst = _make_user(db_session, "analyst@example.com", "analyst")
+    analyst = _make_user(db_session, "analyst@example.com", "user")
     headers = _headers_for(analyst)
 
     upload_response = _upload(api_client, headers, _xss_html_email(), name="xss.eml")
@@ -433,7 +433,7 @@ def test_upload_queues_analysis_once_per_email_and_skips_duplicates_after_report
 ) -> None:
     queued: list[int] = []
     monkeypatch.setattr(emails_api, "enqueue_email_analysis", queued.append)
-    analyst = _make_user(db_session, "analyst@example.com", "analyst")
+    analyst = _make_user(db_session, "analyst@example.com", "user")
     headers = _headers_for(analyst)
     raw = (SAMPLES_DIR / "clean.eml").read_bytes()
 
@@ -477,7 +477,7 @@ def test_parse_failed_upload_gets_incomplete_report_with_four_failed_modules(
 ) -> None:
     queued: list[int] = []
     monkeypatch.setattr(emails_api, "enqueue_email_analysis", queued.append)
-    analyst = _make_user(db_session, "analyst@example.com", "analyst")
+    analyst = _make_user(db_session, "analyst@example.com", "user")
     headers = _headers_for(analyst)
 
     response = _upload(api_client, headers, _html_bomb_email(), name="bomb.eml")
@@ -527,7 +527,7 @@ def test_upload_survives_analysis_queue_failure(
         raise ConnectionError("broker unreachable")
 
     monkeypatch.setattr(emails_api, "enqueue_email_analysis", _broken_queue)
-    analyst = _make_user(db_session, "analyst@example.com", "analyst")
+    analyst = _make_user(db_session, "analyst@example.com", "user")
     headers = _headers_for(analyst)
 
     with caplog.at_level(logging.ERROR, logger="app.api.emails"):

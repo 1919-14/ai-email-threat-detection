@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_analyst
+from app.api.deps import require_admin
 from app.db.base import get_db
 from app.db.models import Analyst
 from app.feedback.service import feedback_to_csv, list_feedback_rows
@@ -21,7 +21,7 @@ router = APIRouter(prefix="/feedback", tags=["feedback"])
 @router.get("/export")
 def export_feedback_endpoint(
     format: Literal["csv", "json"] = Query(default="csv"),
-    _analyst: Analyst = Depends(require_analyst),
+    _admin: Analyst = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> Response:
     rows = list_feedback_rows(db)

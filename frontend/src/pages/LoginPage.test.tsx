@@ -17,7 +17,7 @@ const loginPayload = {
     analyst_id: 4,
     name: 'Asha Analyst',
     email: 'analyst@example.org',
-    role: 'analyst',
+    role: 'user',
   },
 };
 

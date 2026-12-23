@@ -10,6 +10,15 @@ This system handles hostile input by design.
   CPU, pid and time limits. Files arrive via a job volume. No Docker socket.
 - A container shares the host kernel: this is containment for a student prototype, not a safe malware
   lab. Do not execute real malicious files. Say this honestly in the report.
+- Mailbox access (owner-approved 2026-12-23): users may connect Gmail with explicit consent for
+  `gmail.modify`, `gmail.labels` and `gmail.send` only for user-permitted mailbox actions (AI-* labels,
+  quarantine/priority routing, marking spam, and composing/replying only on explicit user action).
+  Permanent deletion/trash purge (`messages.delete`, trash) and background/auto-sending without explicit
+  user action are forbidden. Legacy IMAP and Gmail-read connectors remain read-only.
+- Roles: `admin` is the SOC role (global SOC dashboard/admin APIs); `user` only accesses their own
+  mailbox, emails, reports, Special Queue allowlist and actions. Every list/detail/action query is scoped
+  to the owning user; cross-user reads return 404/403. OAuth state is single-use, bound to the session,
+  and redirects are validated against an allowlist (`next` path only).
 - Secrets only in env; OAuth tokens and IMAP passwords encrypted at rest; never logged.
 - Email data is private: use test mailboxes, minimise what goes to Groq and VirusTotal.
 - Treat email/page text as untrusted in every LLM prompt (prompt injection).

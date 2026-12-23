@@ -6,3 +6,24 @@ Additions to the ER (proposed): secrets and password hash columns, message_hash 
 flag, incomplete flag, model_version. Migrations also add `email.parse_error` (parser rejection
 reason) and `link.is_domain_mismatch` (anchor-text domain differs from the target domain).
 Use utf8mb4, UTC times, JSON for evidence. Raw mail and files live on volumes, paths in DB.
+
+## Phase 9 ecosystem additions (migration `0004_p9_ecosystem`, documented additions)
+
+- Role enum `analyst.role` becomes `admin`/`user`; migration converts existing `analyst` rows to `user`
+  (table/column names stay canonical; `analyst_id` in the schema/API is the user id).
+- `mail_account` additions (nullable so legacy/IMAP/EML accounts keep working):
+  `owner_user_id` (FK `analyst.analyst_id` ON DELETE SET NULL, indexed), `gmail_account_id` (unique,
+  Google account id), `access_token_encrypted`, `refresh_token_encrypted`, `granted_scopes` (space-separated
+  OAuth scopes), `token_expires_at`, `watch_expires_at`, `history_cursor` (Gmail historyId),
+  `sync_status` (default `idle`), `last_error`. Email ownership is derived through
+  `email.account_id -> mail_account.owner_user_id`; admins/SOC have global read access.
+- `allowed_sender`: per-user Special Queue allowlist (`allowed_id`, `user_id` FK CASCADE, `kind`
+  enum `email|domain`, normalized `value`, `note`, `created_at`; unique `(user_id, kind, value)`,
+  index on `user_id`). Removing an entry deletes the row and writes an audit record.
+- `mailbox_action_audit`: `audit_id`, nullable `user_id`/`account_id` (FK ON DELETE SET NULL), `action`,
+  `message_id`, `labels_before`/`labels_after` JSON, `result` (default `ok`), `detail`, `created_at`;
+  indexes on user/account/action/created_at. Every mailbox, allowlist, OAuth connect/disconnect and send
+  action is recorded here.
+- `oauth_state`: single-use server-side OAuth state (`state_hash` CHAR(64) PK, `provider`, `purpose`,
+  optional `user_id` FK CASCADE, encrypted PKCE `code_verifier_encrypted`, validated `next_path`,
+  `created_at`, `expires_at` indexed). Expired/consumed rows are rejected/deleted.

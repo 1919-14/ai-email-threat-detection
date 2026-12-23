@@ -278,7 +278,7 @@ def test_admin_status_returns_health_counts_and_last_sync(
 def test_analyst_and_anonymous_cannot_use_admin_routes(
     api_client: TestClient, db_session: Session
 ) -> None:
-    analyst = make_user(db_session, "analyst@example.com", "analyst")
+    analyst = make_user(db_session, "analyst@example.com", "user")
     analyst_headers = headers_for(analyst)
     routes = [
         ("get", "/api/v1/accounts", None),

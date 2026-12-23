@@ -53,28 +53,34 @@ class IngestSummary:
     skipped: int
 
 
-def get_or_create_upload_account(session: Session) -> MailAccount:
-    """Return the built-in account used for local uploads, creating it if needed."""
-    account = session.scalar(
-        select(MailAccount).where(MailAccount.address == UPLOAD_ACCOUNT_ADDRESS)
-    )
+def upload_account_address(owner_user_id: int | None) -> str:
+    if owner_user_id is None:
+        return UPLOAD_ACCOUNT_ADDRESS
+    return f"local-uploads+{int(owner_user_id)}@localhost"
+
+
+def get_or_create_upload_account(
+    session: Session, *, owner_user_id: int | None = None
+) -> MailAccount:
+    """Return the per-user built-in account used for local uploads."""
+    address = upload_account_address(owner_user_id)
+    account = session.scalar(select(MailAccount).where(MailAccount.address == address))
     if account is not None:
         return account
 
     candidate = MailAccount(
         provider=UPLOAD_ACCOUNT_PROVIDER,
-        address=UPLOAD_ACCOUNT_ADDRESS,
+        address=address,
         auth_type="none",
         status="active",
+        owner_user_id=owner_user_id,
     )
     try:
         with session.begin_nested():
             session.add(candidate)
             session.flush()
     except IntegrityError:
-        existing = session.scalar(
-            select(MailAccount).where(MailAccount.address == UPLOAD_ACCOUNT_ADDRESS)
-        )
+        existing = session.scalar(select(MailAccount).where(MailAccount.address == address))
         if existing is None:
             raise
         return existing

@@ -53,7 +53,7 @@ def test_demo_seed_is_deterministic_complete_and_idempotent(
         assert first.total_reports == 5
 
         analyst = db_session.scalar(select(Analyst).where(Analyst.email == "analyst@aetd.local"))
-        assert analyst is not None and analyst.role == "analyst"
+        assert analyst is not None and analyst.role == "user"
         account = db_session.scalar(
             select(MailAccount).where(MailAccount.address == DEMO_ACCOUNT_ADDRESS)
         )

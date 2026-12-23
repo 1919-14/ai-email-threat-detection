@@ -13,7 +13,6 @@ import pytest
 from app.core.config import get_settings
 from app.core.security import create_access_token
 from app.db.models import Analyst, Attachment, Email, Link, MailAccount
-from app.ingest.service import UPLOAD_ACCOUNT_ADDRESS
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -104,7 +103,7 @@ def test_analyst_upload_stores_row_raw_file_and_is_idempotent(
     queued_analysis: list[int],
 ) -> None:
     store_dir = configure_storage(monkeypatch, tmp_path)
-    analyst = make_user(db_session, "analyst@example.com", "analyst")
+    analyst = make_user(db_session, "analyst@example.com", "user")
     headers = headers_for(analyst)
 
     with capture_logs("app.api.emails") as records:
@@ -158,7 +157,8 @@ def test_analyst_upload_stores_row_raw_file_and_is_idempotent(
 
     account = db_session.get(MailAccount, first_body["account_id"])
     assert account is not None
-    assert account.address == UPLOAD_ACCOUNT_ADDRESS
+    assert account.address == f"local-uploads+{analyst.analyst_id}@localhost"
+    assert account.owner_user_id == analyst.analyst_id
     assert account.provider == "eml"
     assert account.secret_encrypted is None
 
@@ -169,7 +169,7 @@ def test_analyst_upload_stores_row_raw_file_and_is_idempotent(
     assert "UNIQUE-BODY-TOKEN-123" not in second.text
 
 
-def test_admin_upload_uses_same_upload_account(
+def test_admin_and_user_uploads_use_owned_upload_accounts(
     api_client: TestClient,
     db_session: Session,
     monkeypatch: pytest.MonkeyPatch,
@@ -177,16 +177,25 @@ def test_admin_upload_uses_same_upload_account(
 ) -> None:
     configure_storage(monkeypatch, tmp_path)
     admin = make_user(db_session, "admin@example.com", "admin")
-    analyst = make_user(db_session, "analyst@example.com", "analyst")
+    analyst = make_user(db_session, "analyst@example.com", "user")
 
     admin_response = upload(api_client, headers_for(admin), RAW_UPLOAD, name="UPPER.EML")
     analyst_response = upload(api_client, headers_for(analyst), b"Subject: two\r\n\r\nother")
 
     assert admin_response.status_code == 201
     assert analyst_response.status_code == 201
-    assert admin_response.json()["account_id"] == analyst_response.json()["account_id"]
-    assert db_session.scalar(select(func.count()).select_from(MailAccount)) == 1
+    assert admin_response.json()["account_id"] != analyst_response.json()["account_id"]
+    assert db_session.scalar(select(func.count()).select_from(MailAccount)) == 2
     assert db_session.scalar(select(func.count()).select_from(Email)) == 2
+    accounts = db_session.scalars(select(MailAccount)).all()
+    assert {account.owner_user_id for account in accounts} == {
+        admin.analyst_id,
+        analyst.analyst_id,
+    }
+    assert {account.address for account in accounts} == {
+        f"local-uploads+{admin.analyst_id}@localhost",
+        f"local-uploads+{analyst.analyst_id}@localhost",
+    }
 
 
 def test_upload_enforces_size_limit_while_reading(
@@ -196,7 +205,7 @@ def test_upload_enforces_size_limit_while_reading(
     tmp_path: Path,
 ) -> None:
     store_dir = configure_storage(monkeypatch, tmp_path, max_bytes=64)
-    analyst = make_user(db_session, "analyst@example.com", "analyst")
+    analyst = make_user(db_session, "analyst@example.com", "user")
 
     response = upload(api_client, headers_for(analyst), b"a" * 200)
 
@@ -215,7 +224,7 @@ def test_upload_accepts_file_exactly_at_limit(
 ) -> None:
     exact = b"Message-ID: <exact@example.com>\r\n\r\nbody"
     configure_storage(monkeypatch, tmp_path, max_bytes=len(exact))
-    analyst = make_user(db_session, "analyst@example.com", "analyst")
+    analyst = make_user(db_session, "analyst@example.com", "user")
 
     response = upload(api_client, headers_for(analyst), exact)
 
@@ -230,7 +239,7 @@ def test_upload_rejects_bad_extension_empty_file_and_missing_file(
     tmp_path: Path,
 ) -> None:
     configure_storage(monkeypatch, tmp_path)
-    analyst = make_user(db_session, "analyst@example.com", "analyst")
+    analyst = make_user(db_session, "analyst@example.com", "user")
     headers = headers_for(analyst)
 
     bad_extension = upload(api_client, headers, b"Subject: x\r\n\r\nbody", name="notes.txt")
@@ -286,7 +295,7 @@ def test_upload_zip_bomb_is_recorded_as_failed_not_reported_safe(
     tmp_path: Path,
 ) -> None:
     configure_storage(monkeypatch, tmp_path)
-    analyst = make_user(db_session, "analyst@example.com", "analyst")
+    analyst = make_user(db_session, "analyst@example.com", "user")
     headers = headers_for(analyst)
     raw = _zip_bomb_eml()
 
@@ -321,7 +330,7 @@ def test_upload_parses_and_extracts_links_and_attachments(
     tmp_path: Path,
 ) -> None:
     store_dir = configure_storage(monkeypatch, tmp_path)
-    analyst = make_user(db_session, "analyst@example.com", "analyst")
+    analyst = make_user(db_session, "analyst@example.com", "user")
     headers = headers_for(analyst)
     pdf = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n"
     encoded_pdf = base64.encodebytes(pdf).decode("ascii").replace("\n", "\r\n").strip()

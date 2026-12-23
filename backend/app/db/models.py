@@ -50,8 +50,26 @@ class MailAccount(Base):
     status: Mapped[str] = mapped_column(
         String(20), nullable=False, default="active", server_default="active"
     )
+    # Phase 9 additions (documented in docs/03_database.md): per-user ownership and Gmail vault.
+    owner_user_id: Mapped[int | None] = mapped_column(
+        BigInteger,
+        ForeignKey("analyst.analyst_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    gmail_account_id: Mapped[str | None] = mapped_column(String(128), nullable=True, unique=True)
+    access_token_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
+    refresh_token_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
+    granted_scopes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    token_expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    watch_expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    history_cursor: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    sync_status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="idle", server_default="idle"
+    )
+    last_error: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
     emails: Mapped[list[Email]] = relationship(back_populates="account", passive_deletes=True)
+    owner: Mapped[Analyst | None] = relationship(foreign_keys=[owner_user_id])
 
 
 class Analyst(Base):
@@ -61,7 +79,7 @@ class Analyst(Base):
     analyst_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     email: Mapped[str] = mapped_column(String(320), nullable=False, unique=True)
-    role: Mapped[str] = mapped_column(Enum("admin", "analyst", name="analyst_role"), nullable=False)
+    role: Mapped[str] = mapped_column(Enum("admin", "user", name="analyst_role"), nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
 
     feedbacks: Mapped[list[Feedback]] = relationship(back_populates="analyst", passive_deletes=True)
@@ -299,3 +317,88 @@ class Feedback(Base):
 
     report: Mapped[ThreatReport] = relationship(back_populates="feedbacks")
     analyst: Mapped[Analyst] = relationship(back_populates="feedbacks")
+
+
+class AllowedSender(Base):
+    """Per-user Special Queue trust allowlist entry (emailaddress or domain)."""
+
+    __tablename__ = "allowed_sender"
+    __table_args__ = (
+        UniqueConstraint("user_id", "kind", "value", name="uq_allowed_sender_user_kind_value"),
+        Index("ix_allowed_sender_user_id", "user_id"),
+        MYSQL_TABLE_OPTIONS,
+    )
+
+    allowed_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("analyst.analyst_id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(
+        Enum("email", "domain", name="allowed_sender_kind"), nullable=False
+    )
+    value: Mapped[str] = mapped_column(String(320), nullable=False)
+    note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.current_timestamp()
+    )
+
+    user: Mapped[Analyst] = relationship()
+
+
+class MailboxActionAudit(Base):
+    """Audit trail for every mailbox/allowlist/send action performed on behalf of a user."""
+
+    __tablename__ = "mailbox_action_audit"
+    __table_args__ = (
+        Index("ix_mailbox_action_audit_user_id", "user_id"),
+        Index("ix_mailbox_action_audit_account_id", "account_id"),
+        Index("ix_mailbox_action_audit_action", "action"),
+        Index("ix_mailbox_action_audit_created_at", "created_at"),
+        MYSQL_TABLE_OPTIONS,
+    )
+
+    audit_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("analyst.analyst_id", ondelete="SET NULL"), nullable=True
+    )
+    account_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("mail_account.account_id", ondelete="SET NULL"), nullable=True
+    )
+    action: Mapped[str] = mapped_column(String(64), nullable=False)
+    message_id: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    labels_before: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    labels_after: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    result: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="ok", server_default="ok"
+    )
+    detail: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.current_timestamp()
+    )
+
+
+class OAuthState(Base):
+    """Short-lived server-side OAuth state + encrypted PKCE verifier (single use)."""
+
+    __tablename__ = "oauth_state"
+    __table_args__ = (
+        Index("ix_oauth_state_expires_at", "expires_at"),
+        MYSQL_TABLE_OPTIONS,
+    )
+
+    state_hash: Mapped[str] = mapped_column(CHAR(64), primary_key=True)
+    provider: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="google", server_default="google"
+    )
+    purpose: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="login", server_default="login"
+    )
+    user_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("analyst.analyst_id", ondelete="CASCADE"), nullable=True
+    )
+    code_verifier_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
+    next_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.current_timestamp()
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)

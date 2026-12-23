@@ -56,7 +56,7 @@ def add_email(
 
 
 def add_analyst(
-    session: Session, email: str = "analyst@example.com", role: str = "analyst"
+    session: Session, email: str = "analyst@example.com", role: str = "user"
 ) -> Analyst:
     analyst = Analyst(name="Test Analyst", email=email, role=role, password_hash="argon2-hash")
     session.add(analyst)

@@ -156,7 +156,7 @@ describe('AdminPage', () => {
     window.localStorage.setItem('aetd.token', 'analyst-token');
     window.localStorage.setItem(
       'aetd.user',
-      JSON.stringify({ analyst_id: 4, name: 'Asha Analyst', email: 'analyst@example.org', role: 'analyst' }),
+      JSON.stringify({ analyst_id: 4, name: 'Asha Analyst', email: 'analyst@example.org', role: 'user' }),
     );
     window.location.hash = '#/admin';
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
