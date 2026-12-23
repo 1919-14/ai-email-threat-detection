@@ -1,0 +1,9 @@
+From: No Headers <sender@bare.example>
+To: Team <team@example.org>
+Subject: No Received headers
+Date: Mon, 21 Dec 2026 14:00:00 +0000
+Message-ID: <header-none-001@bare.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+No Received header at all.

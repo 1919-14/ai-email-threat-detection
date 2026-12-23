@@ -35,6 +35,7 @@ class EmailContext:
     subject: str
     sender: str | None
     body: str
+    raw_headers: str = ""
     links: tuple[EmailLink, ...] = ()
     attachments: tuple[EmailAttachment, ...] = ()
 
@@ -63,6 +64,7 @@ def load_email_context(session: Session, email_row: Email) -> EmailContext:
         subject=email_row.subject or "",
         sender=email_row.sender,
         body=email_row.body or "",
+        raw_headers=email_row.raw_headers or "",
         links=tuple(
             EmailLink(
                 url=row.url,

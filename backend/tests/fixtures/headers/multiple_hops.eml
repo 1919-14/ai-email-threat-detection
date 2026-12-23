@@ -1,0 +1,13 @@
+From: Billing <billing@merchant.example>
+To: Accounts <accounts@example.org>
+Subject: Invoice copy
+Date: Mon, 21 Dec 2026 08:20:00 +0000
+Message-ID: <header-hops-001@merchant.example>
+Received: from mx.sendgrid.net (mx.sendgrid.net [198.51.100.20]) by mx.example.org with ESMTPS id M1; Mon, 21 Dec 2026 08:20:14 +0000
+Received: from sender.merchant.example (sender.merchant.example [203.0.113.5]) by mx.sendgrid.net with SMTP id M2; Mon, 21 Dec 2026 08:20:06 +0000
+Received: from internal.merchant.example (internal.merchant.example [10.1.2.3]) by sender.merchant.example with SMTP id M3; Mon, 21 Dec 2026 08:20:01 +0000
+Authentication-Results: mx.example.org; spf=pass smtp.mailfrom=merchant.example; dkim=pass header.d=merchant.example; dmarc=pass header.from=merchant.example
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+Please find the invoice for last month in the portal.

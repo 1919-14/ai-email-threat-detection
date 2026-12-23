@@ -57,8 +57,32 @@ export interface EmailAttachment {
   is_inline_image: boolean;
 }
 
+export interface SenderGeo {
+  sender_ip: string;
+  country: string | null;
+  city: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  label: string;
+}
+
+export interface AuthResults {
+  spf: string | null;
+  dkim: string | null;
+  dmarc: string | null;
+}
+
+export interface HeaderAnomaly {
+  code: string;
+  detail: string;
+}
+
 export interface EmailDetail extends EmailListItem {
   body: string | null;
+  sender_ip: string | null;
+  sender_geo: SenderGeo | null;
+  auth_results: AuthResults | null;
+  header_anomalies: HeaderAnomaly[];
   links: EmailLink[];
   attachments: EmailAttachment[];
 }

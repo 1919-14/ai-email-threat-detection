@@ -1,0 +1,12 @@
+From: Priya Sharma <priya.sharma@example.org>
+To: Team <team@example.org>
+Subject: Project sync notes
+Date: Mon, 21 Dec 2026 09:00:00 +0000
+Message-ID: <header-normal-001@example.org>
+Received: from mail.sender.example (mail.sender.example [203.0.113.10]) by mx.example.org with ESMTPS id N1; Mon, 21 Dec 2026 09:00:12 +0000
+Received: from workstation.sender.example (workstation.sender.example [10.0.0.12]) by mail.sender.example with ESMTPSA id N2; Mon, 21 Dec 2026 09:00:01 +0000
+Authentication-Results: mx.example.org; spf=pass smtp.mailfrom=example.org; dkim=pass header.d=example.org; dmarc=pass header.from=example.org
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+The weekly project sync notes are attached to the shared drive.

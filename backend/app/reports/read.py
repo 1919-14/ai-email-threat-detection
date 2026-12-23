@@ -10,16 +10,20 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.sanitize import plain_text_body
 from app.db.models import Email, ThreatReport
+from app.intel.headers import analyze_headers
 from app.schemas.report import (
     AttachmentOut,
+    AuthResultsOut,
     EmailDetailOut,
     EmailListItem,
     EvidenceOut,
+    HeaderAnomalyOut,
     LinkOut,
     ModuleResultOut,
     ReportBrief,
     ReportDetailOut,
     ReportListItem,
+    SenderGeoOut,
 )
 from app.schemas.verdict import VERDICT_MODULES
 
@@ -83,6 +87,7 @@ def get_email_detail(session: Session, email_id: int) -> EmailDetailOut | None:
         .options(
             selectinload(Email.links),
             selectinload(Email.attachments),
+            selectinload(Email.sender_geo),
             selectinload(Email.threat_report),
         )
     )
@@ -90,9 +95,38 @@ def get_email_detail(session: Session, email_id: int) -> EmailDetailOut | None:
         return None
     links = sorted(email_row.links, key=lambda item: item.link_id or 0)
     attachments = sorted(email_row.attachments, key=lambda item: item.attachment_id or 0)
+    header_analysis = analyze_headers(email_row.raw_headers or "")
+    geo_row = email_row.sender_geo
+    sender_ip = (
+        (geo_row.sender_ip if geo_row is not None else None)
+        or email_row.sender_ip
+        or header_analysis.sender_ip
+    )
+    sender_geo: SenderGeoOut | None = None
+    if sender_ip:
+        sender_geo = SenderGeoOut(
+            sender_ip=sender_ip,
+            country=geo_row.country if geo_row is not None else None,
+            city=geo_row.city if geo_row is not None else None,
+            latitude=float(geo_row.latitude) if geo_row and geo_row.latitude is not None else None,
+            longitude=(
+                float(geo_row.longitude) if geo_row and geo_row.longitude is not None else None
+            ),
+        )
     return EmailDetailOut(
         **_email_base(email_row, email_row.threat_report).model_dump(),
         body=plain_text_body(email_row.body),
+        sender_ip=sender_ip,
+        sender_geo=sender_geo,
+        auth_results=AuthResultsOut(
+            spf=header_analysis.auth.spf,
+            dkim=header_analysis.auth.dkim,
+            dmarc=header_analysis.auth.dmarc,
+        ),
+        header_anomalies=[
+            HeaderAnomalyOut(code=item.code, detail=item.detail)
+            for item in header_analysis.anomalies
+        ],
         links=[
             LinkOut(
                 link_id=link.link_id,
@@ -204,6 +238,7 @@ def get_report_detail(session: Session, report_id: int) -> ReportDetailOut | Non
             selectinload(ThreatReport.analysis_results),
             selectinload(ThreatReport.email).selectinload(Email.links),
             selectinload(ThreatReport.email).selectinload(Email.attachments),
+            selectinload(ThreatReport.email).selectinload(Email.sender_geo),
             selectinload(ThreatReport.email).selectinload(Email.threat_report),
         )
     )
