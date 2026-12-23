@@ -1,0 +1,457 @@
+{
+  "schema_version": 1,
+  "evaluated_at": "2026-12-23T04:57:56+00:00",
+  "runtime": {
+    "python": "3.13.16",
+    "laya": "0.6.0",
+    "torch": "2.11.0+cu130",
+    "cuda_available": true,
+    "device_name": "Tesla T4",
+    "transformers": "5.20.2"
+  },
+  "chunk_chars": 1000,
+  "threshold_selection": {
+    "split": "val",
+    "max_fpr": 0.01,
+    "grid": "0.05..0.95 step 0.01"
+  },
+  "target": {
+    "f1": 0.95,
+    "max_fpr": 0.03
+  },
+  "variants": {
+    "stock": {
+      "label": "stock",
+      "checkpoint": "convaiinnovations/laya",
+      "model_version": "laya-0.6.0",
+      "threshold": 0.72,
+      "selection_on_val": {
+        "f1": 0.918919,
+        "false_positive_rate": 0.053333
+      },
+      "splits": {
+        "val": {
+          "threshold": 0.72,
+          "support": 1412,
+          "positives": 512,
+          "negatives": 900,
+          "accuracy": 0.94051,
+          "precision": 0.908397,
+          "recall": 0.929688,
+          "f1": 0.918919,
+          "false_positive_rate": 0.053333,
+          "true_positive_rate": 0.929688,
+          "true_negative_rate": 0.946667,
+          "roc_auc": 0.984514,
+          "confusion_matrix": {
+            "tn": 852,
+            "fp": 48,
+            "fn": 36,
+            "tp": 476
+          },
+          "at_0_5": {
+            "threshold": 0.5,
+            "support": 1412,
+            "positives": 512,
+            "negatives": 900,
+            "accuracy": 0.924221,
+            "precision": 0.832512,
+            "recall": 0.990234,
+            "f1": 0.90455,
+            "false_positive_rate": 0.113333,
+            "true_positive_rate": 0.990234,
+            "true_negative_rate": 0.886667,
+            "roc_auc": 0.984514,
+            "confusion_matrix": {
+              "tn": 798,
+              "fp": 102,
+              "fn": 5,
+              "tp": 507
+            }
+          }
+        },
+        "test": {
+          "threshold": 0.72,
+          "support": 1414,
+          "positives": 514,
+          "negatives": 900,
+          "accuracy": 0.930693,
+          "precision": 0.892453,
+          "recall": 0.920233,
+          "f1": 0.90613,
+          "false_positive_rate": 0.063333,
+          "true_positive_rate": 0.920233,
+          "true_negative_rate": 0.936667,
+          "roc_auc": 0.976942,
+          "confusion_matrix": {
+            "tn": 843,
+            "fp": 57,
+            "fn": 41,
+            "tp": 473
+          },
+          "at_0_5": {
+            "threshold": 0.5,
+            "support": 1414,
+            "positives": 514,
+            "negatives": 900,
+            "accuracy": 0.903819,
+            "precision": 0.803859,
+            "recall": 0.972763,
+            "f1": 0.880282,
+            "false_positive_rate": 0.135556,
+            "true_positive_rate": 0.972763,
+            "true_negative_rate": 0.864444,
+            "roc_auc": 0.976942,
+            "confusion_matrix": {
+              "tn": 778,
+              "fp": 122,
+              "fn": 14,
+              "tp": 500
+            }
+          }
+        }
+      },
+      "target_check_on_test": {
+        "target_f1": 0.95,
+        "target_max_fpr": 0.03,
+        "f1_met": false,
+        "fpr_met": false
+      },
+      "checkpoint_info": {
+        "local_dir": false
+      },
+      "training_report": null
+    },
+    "finetuned": {
+      "label": "finetuned",
+      "checkpoint": "/kaggle/working/laya-email-finetuned",
+      "model_version": "laya-email-ft-v1",
+      "threshold": 0.88,
+      "selection_on_val": {
+        "f1": 0.980315,
+        "false_positive_rate": 0.006667
+      },
+      "splits": {
+        "val": {
+          "threshold": 0.88,
+          "support": 1412,
+          "positives": 512,
+          "negatives": 900,
+          "accuracy": 0.985836,
+          "precision": 0.988095,
+          "recall": 0.972656,
+          "f1": 0.980315,
+          "false_positive_rate": 0.006667,
+          "true_positive_rate": 0.972656,
+          "true_negative_rate": 0.993333,
+          "roc_auc": 0.998547,
+          "confusion_matrix": {
+            "tn": 894,
+            "fp": 6,
+            "fn": 14,
+            "tp": 498
+          },
+          "at_0_5": {
+            "threshold": 0.5,
+            "support": 1412,
+            "positives": 512,
+            "negatives": 900,
+            "accuracy": 0.984419,
+            "precision": 0.974806,
+            "recall": 0.982422,
+            "f1": 0.978599,
+            "false_positive_rate": 0.014444,
+            "true_positive_rate": 0.982422,
+            "true_negative_rate": 0.985556,
+            "roc_auc": 0.998547,
+            "confusion_matrix": {
+              "tn": 887,
+              "fp": 13,
+              "fn": 9,
+              "tp": 503
+            }
+          }
+        },
+        "test": {
+          "threshold": 0.88,
+          "support": 1414,
+          "positives": 514,
+          "negatives": 900,
+          "accuracy": 0.976662,
+          "precision": 0.965184,
+          "recall": 0.970817,
+          "f1": 0.967992,
+          "false_positive_rate": 0.02,
+          "true_positive_rate": 0.970817,
+          "true_negative_rate": 0.98,
+          "roc_auc": 0.99846,
+          "confusion_matrix": {
+            "tn": 882,
+            "fp": 18,
+            "fn": 15,
+            "tp": 499
+          },
+          "at_0_5": {
+            "threshold": 0.5,
+            "support": 1414,
+            "positives": 514,
+            "negatives": 900,
+            "accuracy": 0.975248,
+            "precision": 0.951036,
+            "recall": 0.98249,
+            "f1": 0.966507,
+            "false_positive_rate": 0.028889,
+            "true_positive_rate": 0.98249,
+            "true_negative_rate": 0.971111,
+            "roc_auc": 0.99846,
+            "confusion_matrix": {
+              "tn": 874,
+              "fp": 26,
+              "fn": 9,
+              "tp": 505
+            }
+          }
+        }
+      },
+      "target_check_on_test": {
+        "target_f1": 0.95,
+        "target_max_fpr": 0.03,
+        "f1_met": true,
+        "fpr_met": true
+      },
+      "checkpoint_info": {
+        "local_dir": true,
+        "fine_tuned": true,
+        "max_len": 512,
+        "head_max_len": 192,
+        "questions": [
+          "is_spam",
+          "is_phishing",
+          "category",
+          "urgency",
+          "credential_request"
+        ],
+        "model_safetensors_bytes": 842609220,
+        "model_safetensors_sha256": "fc3ef52deb528a2760b3ac37ac395683a3d84f69d380d540d1ad734d66760c56"
+      },
+      "training_report": {
+        "eval_source": "ml/data/processed/laya/val.jsonl",
+        "eval_mode": "overlapping_eval",
+        "is_held_out": false,
+        "eval_items": 4236,
+        "note": "Evaluation set contains rows that overlap training data (6/4236 items); metrics do not reflect strictly independent held-out evaluation.",
+        "before": {
+          "items": 4236,
+          "loss": 0.992,
+          "accuracy": 0.8,
+          "mean_confidence": 0.8684,
+          "ece": 0.0784,
+          "brier": 0.3182,
+          "brier_top1": 0.1561,
+          "by_type": {
+            "choice": {
+              "items": 1412,
+              "loss": 0.4621,
+              "accuracy": 0.8123,
+              "mean_confidence": 0.7529,
+              "ece": 0.0902,
+              "brier": 0.2571,
+              "brier_top1": 0.1195
+            },
+            "noul": {
+              "items": 2824,
+              "loss": 1.257,
+              "accuracy": 0.7939,
+              "mean_confidence": 0.9262,
+              "ece": 0.1381,
+              "brier": 0.3488,
+              "brier_top1": 0.1744
+            }
+          }
+        },
+        "after": {
+          "items": 4236,
+          "loss": 0.0904,
+          "accuracy": 0.9877,
+          "mean_confidence": 0.9977,
+          "ece": 0.011,
+          "brier": 0.0227,
+          "brier_top1": 0.0113,
+          "by_type": {
+            "choice": {
+              "items": 1412,
+              "loss": 0.1522,
+              "accuracy": 0.9858,
+              "mean_confidence": 0.9981,
+              "ece": 0.0139,
+              "brier": 0.0271,
+              "brier_top1": 0.0135
+            },
+            "noul": {
+              "items": 2824,
+              "loss": 0.0594,
+              "accuracy": 0.9887,
+              "mean_confidence": 0.9975,
+              "ece": 0.0102,
+              "brier": 0.0206,
+              "brier_top1": 0.0103
+            }
+          }
+        },
+        "comparison": {
+          "delta_accuracy": 0.1877,
+          "delta_loss": -0.9016,
+          "delta_ece": -0.0674,
+          "delta_brier": -0.2955,
+          "delta_brier_top1": -0.1448,
+          "delta_mean_confidence": 0.1293
+        },
+        "training": {
+          "epochs": 2,
+          "micro_batch": 8,
+          "grad_accum": 8,
+          "encoder_lr": 2.5e-05,
+          "head_lr": 0.0001,
+          "min_lr": 1e-06,
+          "weight_decay": 0.01,
+          "grad_clip": 1.0,
+          "loss": "soft-ce",
+          "rl_samples": 4,
+          "sigma_start": 0.4,
+          "sigma_end": 0.1,
+          "w_sph": 0.75,
+          "w_rps": 1.0,
+          "shuffle_options": [],
+          "option_layout": null,
+          "freeze_encoder": false,
+          "calib_max": 400,
+          "calib_frac": 0.1,
+          "calib_seed": 20260922,
+          "seed": 0,
+          "max_len": null,
+          "head_max_len": null,
+          "amp": null,
+          "gradient_checkpointing": null,
+          "log_every": 100,
+          "label_smoothing": 0.0,
+          "text_column": "text",
+          "label_column": "label",
+          "question_id": "label",
+          "instructions": null,
+          "eval_data": "ml/data/processed/laya/val.jsonl",
+          "target_error": 0.1,
+          "min_abstain_n": 10
+        }
+      }
+    }
+  },
+  "baseline": {
+    "schema_version": 1,
+    "model_version": "tfidf-logreg-v1",
+    "artifact_path": "backend/app/analyzers/artifacts/text_baseline.joblib",
+    "artifact_sha256": "85d149fd604ca1141bf0ff2df63b785157f579ddbb5874aa48590c1df3ac2e6d",
+    "artifact_bytes": 4266021,
+    "threshold": 0.36,
+    "evaluated_at": "2026-12-23T01:42:54+00:00",
+    "train_rows_checked_for_overlap": 6600,
+    "splits": {
+      "val": {
+        "threshold": 0.36,
+        "support": 1414,
+        "positives": 514,
+        "negatives": 900,
+        "accuracy": 0.988685,
+        "precision": 0.984436,
+        "recall": 0.984436,
+        "f1": 0.984436,
+        "false_positive_rate": 0.008889,
+        "true_positive_rate": 0.984436,
+        "true_negative_rate": 0.991111,
+        "roc_auc": 0.999369,
+        "confusion_matrix": {
+          "tn": 892,
+          "fp": 8,
+          "fn": 8,
+          "tp": 506
+        },
+        "at_0_5": {
+          "threshold": 0.5,
+          "support": 1414,
+          "positives": 514,
+          "negatives": 900,
+          "accuracy": 0.986563,
+          "precision": 0.988166,
+          "recall": 0.974708,
+          "f1": 0.981391,
+          "false_positive_rate": 0.006667,
+          "true_positive_rate": 0.974708,
+          "true_negative_rate": 0.993333,
+          "roc_auc": 0.999369,
+          "confusion_matrix": {
+            "tn": 894,
+            "fp": 6,
+            "fn": 13,
+            "tp": 501
+          }
+        }
+      },
+      "test": {
+        "threshold": 0.36,
+        "support": 1415,
+        "positives": 515,
+        "negatives": 900,
+        "accuracy": 0.988693,
+        "precision": 0.988258,
+        "recall": 0.980583,
+        "f1": 0.984405,
+        "false_positive_rate": 0.006667,
+        "true_positive_rate": 0.980583,
+        "true_negative_rate": 0.993333,
+        "roc_auc": 0.99921,
+        "confusion_matrix": {
+          "tn": 894,
+          "fp": 6,
+          "fn": 10,
+          "tp": 505
+        },
+        "at_0_5": {
+          "threshold": 0.5,
+          "support": 1415,
+          "positives": 515,
+          "negatives": 900,
+          "accuracy": 0.987279,
+          "precision": 0.992079,
+          "recall": 0.972816,
+          "f1": 0.982353,
+          "false_positive_rate": 0.004444,
+          "true_positive_rate": 0.972816,
+          "true_negative_rate": 0.995556,
+          "roc_auc": 0.99921,
+          "confusion_matrix": {
+            "tn": 896,
+            "fp": 4,
+            "fn": 14,
+            "tp": 501
+          }
+        }
+      }
+    },
+    "target_check_on_test": {
+      "target_f1": 0.95,
+      "target_max_fpr": 0.03,
+      "f1_met": true,
+      "fpr_met": true
+    },
+    "notes": [
+      "Rows are deduplicated across the whole dataset before splitting.",
+      "The training split is never evaluated; overlap with train raises DatasetLeakError.",
+      "The threshold was chosen on the validation split; the test split is reported untouched for an honest held-out estimate."
+    ]
+  },
+  "notes": [
+    "Splits were rebuilt in the Kaggle Python 3.13.16 kernel from the same public corpora: 6591/1412/1414 rows (train/val/test sha256 b639707a92c651a44bf4520bd2b0ece8aeba96e68e0409c8afac4539c3ff11be, 438c90c6ef38f8607c81720588558951f64ae11c0ad97c362698ba4015047ac3, 85e225238ad92b08c208c2061ec7724fb60da002afefd5d71b75028b9296368a), 12 Nazario rows fewer than the committed P4.1 manifest built on Python 3.12 (6600/1414/1415 rows). All Laya variants above are on these 9417-row kernel-rebuilt splits. The baseline field is the committed P4.1 baseline evaluated on the 9429-row local splits; re-scoring the same committed baseline artifact on the kernel-rebuilt splits gives val F1 0.988327 / FPR 0.008889 and test F1 0.993224 / FPR 0.006667 (test TN=894, FP=6, FN=1, TP=513).",
+    "Fine-tuning supervises is_spam, is_phishing and category (ham/spam/phishing); urgency and credential_request stay zero-shot answers and are emitted as evidence, not included in these binary metrics.",
+    "Laya inference uses the runtime adapter: chunks of at most chunk_chars with max aggregation; Laya reports context truncation in usage and the adapter splits further so no chunk is silently scored truncated (or fails to INCOMPLETE).",
+    "The fine-tuned checkpoint is ~0.85 GB and lives outside git (Kaggle output / models volume); it is loaded via TEXT_MODEL_BACKEND=laya and TEXT_MODEL_PATH."
+  ]
+}

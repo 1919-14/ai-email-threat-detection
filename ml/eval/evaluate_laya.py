@@ -476,8 +476,9 @@ def build_report(
     if baseline_metrics_path.is_file():
         baseline = json.loads(baseline_metrics_path.read_text(encoding="utf-8"))
     notes = [
-        "Splits are the P4.1 deduplicated, stratified 70/15/15 dataset; the evaluator "
-        "loads the exact JSONL rows used for the TF-IDF baseline.",
+        "Splits are the P4.1 deduplicated, stratified 70/15/15 dataset. When the public "
+        "corpora are rebuilt under a different Python version, cleaning can differ slightly; "
+        "re-score the baseline on the same rebuilt splits for an exact comparison.",
         "Fine-tuning supervises is_spam, is_phishing and category (ham/spam/phishing); "
         "urgency and credential_request stay zero-shot answers and are emitted as "
         "evidence, not included in these binary metrics.",
