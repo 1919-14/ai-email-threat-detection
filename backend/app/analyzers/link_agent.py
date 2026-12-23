@@ -154,12 +154,12 @@ class HttpGroqClient:
         self,
         api_key: str | None = None,
         *,
-        base_url: str = "https://api.groq.com/openai/v1",
+        base_url: str | None = None,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         settings = get_settings()
         self._api_key = api_key if api_key is not None else settings.groq_api_key
-        self._base_url = base_url.rstrip("/")
+        self._base_url = (base_url or settings.groq_api_base_url).rstrip("/")
         self._transport = transport
 
     def chat_completion(

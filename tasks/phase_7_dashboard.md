@@ -8,6 +8,8 @@
 - [x] sanitised email view
 
 ## Gate tests
-- [ ] explain cached
-- [ ] XSS fixture harmless
-- [ ] Playwright e2e
+- [x] explain cached
+- [x] XSS fixture harmless
+- [x] Playwright e2e
+
+Gate evidence: `test_explanations.py` (cached explain), `ReportDetailPage.xss.test.tsx` + e2e XSS fixture, CI `e2e` job running `frontend/e2e/flow.spec.ts` against the compose stack with mock Groq.

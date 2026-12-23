@@ -98,7 +98,8 @@ def create_feedback_endpoint(
     )
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found")
-    db.flush()
+    db.commit()
+    db.refresh(row)
     return FeedbackOut(
         feedback_id=row.feedback_id,
         report_id=row.report_id,
