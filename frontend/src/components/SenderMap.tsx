@@ -36,6 +36,7 @@ export function SenderMap({ latitude, longitude, placeLabel }: SenderMapProps) {
         map = L.map(containerRef.current, {
           scrollWheelZoom: false,
           attributionControl: false,
+          zoomControl: false,
         }).setView([latitude, longitude], 4);
         const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 12,

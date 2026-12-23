@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     # External services (names only in logs!)
     llm_provider: str = "groq"
     groq_api_key: str = ""
+    groq_api_base_url: str = "https://api.groq.com/openai/v1"
     groq_model_explain: str = "openai/gpt-oss-120b"
     groq_model_agent: str = "openai/gpt-oss-20b"
     groq_explain_timeout_seconds: float = 15.0

@@ -458,6 +458,7 @@ def test_explain_without_groq_key_uses_template_without_network(
 def test_explanation_config_defaults() -> None:
     settings = Settings(_env_file=None, mysql_password="x")
     assert settings.groq_model_explain == "openai/gpt-oss-120b"
+    assert settings.groq_api_base_url == "https://api.groq.com/openai/v1"
     assert settings.groq_explain_timeout_seconds == 15.0
     assert settings.groq_explain_max_attempts == 2
     assert settings.groq_explain_backoff_seconds == 0.5

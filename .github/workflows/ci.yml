@@ -110,3 +110,61 @@ jobs:
         run: docker compose build
       - name: Verify sandbox isolation and job protocol
         run: python scripts/verify_sandbox_isolation.py
+
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      E2E_ADMIN_EMAIL: e2e-admin@example.com
+      E2E_ADMIN_PASSWORD: e2e-admin-password
+      E2E_BASE_URL: http://127.0.0.1:3000
+      E2E_MOCK_GROQ_URL: http://127.0.0.1:18080
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Start compose stack with mock Groq
+        run: |
+          cp .env.example .env
+          FERNET_KEY=$(python -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')
+          sed -i "s|^MYSQL_DATABASE=.*|MYSQL_DATABASE=threatdb|" .env
+          sed -i "s|^MYSQL_USER=.*|MYSQL_USER=threat|" .env
+          sed -i "s|^MYSQL_PASSWORD=.*|MYSQL_PASSWORD=threat|" .env
+          sed -i "s|^MYSQL_ROOT_PASSWORD=.*|MYSQL_ROOT_PASSWORD=root|" .env
+          sed -i "s|^DATABASE_URL=.*|DATABASE_URL=mysql+pymysql://threat:threat@mysql:3306/threatdb|" .env
+          sed -i "s|^JWT_SECRET=.*|JWT_SECRET=ci-e2e-jwt-secret-not-for-production|" .env
+          sed -i "s|^FERNET_KEY=.*|FERNET_KEY=${FERNET_KEY}|" .env
+          sed -i "s|^ADMIN_EMAIL=.*|ADMIN_EMAIL=${E2E_ADMIN_EMAIL}|" .env
+          sed -i "s|^ADMIN_PASSWORD=.*|ADMIN_PASSWORD=${E2E_ADMIN_PASSWORD}|" .env
+          sed -i "s|^GROQ_API_KEY=.*|GROQ_API_KEY=e2e-mock-key|" .env
+          sed -i "s|^GROQ_API_BASE_URL=.*|GROQ_API_BASE_URL=http://mock-groq:8000/openai/v1|" .env
+          sed -i "s|^LINK_AGENT_ENABLED=.*|LINK_AGENT_ENABLED=false|" .env
+          sed -i "s|^LIVE_LINK_RENDERING=.*|LIVE_LINK_RENDERING=false|" .env
+          docker compose -f docker-compose.yml -f docker-compose.e2e.yml config -q
+          docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build --wait
+      - name: Run Playwright e2e
+        working-directory: frontend
+        run: npx playwright test
+      - name: Compose logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml logs --tail=250
+      - name: Upload Playwright artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-e2e-artifacts
+          path: |
+            frontend/test-results
+            frontend/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
