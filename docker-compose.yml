@@ -104,6 +104,8 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 1g
+    pids_limit: 256
+    cpus: 1.0
     healthcheck:
       test:
         - "CMD"
