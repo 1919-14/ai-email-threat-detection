@@ -5,6 +5,8 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from app.analyzers.context import EmailContext
+from app.analyzers.text import TextAnalyzer
 from app.core.config import get_settings
 from app.db.models import Email, MailAccount, SenderGeo
 from app.extraction.service import parse_and_extract_email
@@ -258,6 +260,35 @@ def test_threat_intel_client_swallows_locator_exceptions() -> None:
 
     client = ThreatIntelClient(BrokenLocator())
     assert client.geolocate("203.0.113.10") is None
+
+
+def test_text_analyzer_emits_auth_and_forged_header_evidence() -> None:
+    raw = (FIXTURES / "forged_received.eml").read_bytes()
+    parsed = EmailParser().parse(raw)
+    verdict = TextAnalyzer().analyze(
+        EmailContext(
+            email_id=1,
+            subject=parsed.subject or "",
+            sender=parsed.sender,
+            body=parsed.text_body,
+            raw_headers=parsed.raw_headers,
+        )
+    )
+    assert verdict.status == "ok"
+    by_code = {item.code: item for item in verdict.evidence}
+    assert {
+        "header_auth_spf",
+        "header_auth_dkim",
+        "header_auth_dmarc",
+        "header_from_unknown",
+        "header_chain_mismatch",
+    } <= set(by_code)
+    assert by_code["header_auth_spf"].severity == "high"
+    assert by_code["header_auth_spf"].detail == "spf=fail"
+    assert by_code["header_auth_dkim"].severity == "medium"
+    assert by_code["header_auth_dkim"].detail == "dkim=none"
+    assert by_code["header_auth_dmarc"].detail == "dmarc=fail"
+    assert "hop 2" in by_code["header_chain_mismatch"].detail
 
 
 class _FakeLocator:
