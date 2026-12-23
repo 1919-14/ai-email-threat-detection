@@ -73,6 +73,23 @@ Open the dashboard at http://127.0.0.1:3000. Groq, VirusTotal, GeoLite2 and Gmai
 for the offline demo and tests; without them the affected checks report as unavailable/INCOMPLETE, never
 as safe.
 
+### Text model backend
+
+The default `TEXT_MODEL_BACKEND=baseline` uses the bundled TF-IDF baseline
+(`backend/app/analyzers/artifacts/text_baseline.joblib`) and works offline in Docker/CI. The optional
+Laya backend implements the same `TextModel` interface and typed-question evidence:
+
+```bash
+pip install -r backend/requirements-laya.txt
+export TEXT_MODEL_BACKEND=laya
+export TEXT_MODEL_PATH=convaiinnovations/laya   # or a local fine-tuned checkpoint directory
+```
+
+Laya + PyTorch are intentionally not in the default image (the checkpoint is ~0.85 GB). The adapter
+chunks subject + body, asks `is_spam`, `is_phishing`, `category`, `urgency` and `credential_request`,
+and marks the text module INCOMPLETE if the runtime or checkpoint is missing. Fine-tune and held-out
+metric instructions are in [`ml/README.md`](ml/README.md).
+
 ## Roadmap
 
 Tracked in GitHub Issues and Milestones:

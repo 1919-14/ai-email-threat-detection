@@ -198,7 +198,8 @@ def test_upload_samples_produce_reports_visible_via_api(
     modules = {module["module"]: module for module in detail["modules"]}
     assert modules["text"]["status"] == "ok"
     assert modules["text"]["label"] in {"suspicious", "malicious"}
-    assert modules["text"]["model_version"] == "rules-v0"
+    assert modules["text"]["model_version"] == "tfidf-logreg-v1"
+    assert any(item["code"] == "text_model_score" for item in modules["text"]["evidence"])
     assert any(item["code"] == "text_credential_request" for item in modules["text"]["evidence"])
     link_codes = {item["code"] for item in modules["link"]["evidence"]}
     assert "link_domain_mismatch" in link_codes

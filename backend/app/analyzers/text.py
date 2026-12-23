@@ -1,8 +1,15 @@
-"""Rule-based v0 text analyzer: keyword, urgency and credential-request heuristics.
+"""Model-driven text analyzer with typed-question evidence.
 
-This is the ``rules-v0`` baseline described in docs/04_modules.md. The Laya
-encoder model replaces the scoring in Phase 5 behind the same Analyzer
-contract; until then these rules must be honest about being simple heuristics.
+The score comes from the configured :class:`TextModel` (bundled TF-IDF baseline
+by default; Laya when ``TEXT_MODEL_BACKEND=laya``). Subject + plain-text body
+is chunked to the model's context limit and aggregated by max. Laya's typed
+questions (is_spam, is_phishing, category, urgency, credential_request) become
+evidence items alongside the rule heuristics, which stay as supplementary
+zero-weight findings so they cannot override the model score.
+
+Failure contract: a missing/unusable model or an inference error returns a
+``failed`` verdict (label ``incomplete``) so the risk scorer flags the report
+INCOMPLETE - never a clean/safe result.
 """
 
 from __future__ import annotations
@@ -11,13 +18,25 @@ import re
 from dataclasses import dataclass
 from typing import ClassVar
 
-from app.analyzers.base import Analyzer, Finding, make_verdict
+from app.analyzers.base import Analyzer, Finding, clamp_score, failed_verdict, make_verdict
 from app.analyzers.context import EmailContext
 from app.analyzers.registry import register_analyzer
+from app.analyzers.text_model import (
+    TextModel,
+    TextModelError,
+    TextModelUnavailable,
+    TextPrediction,
+    load_configured_text_model,
+    predict_text,
+)
+from app.core.config import get_settings
+from app.core.sanitize import plain_text_body
 from app.schemas.verdict import EvidenceSeverity, ModuleName, Verdict
 
-MODEL_VERSION = "rules-v0"
+MODEL_VERSION = "text-model-v0"
 MAX_MATCHES_PER_RULE = 5
+SUSPICIOUS_SCORE = 0.3
+MALICIOUS_SCORE = 0.75
 
 
 @dataclass(frozen=True)
@@ -131,19 +150,136 @@ def _match_rule(rule: _TextRule, text: str) -> list[str]:
     return matches
 
 
+def _probability_severity(probability: float) -> EvidenceSeverity:
+    if probability >= MALICIOUS_SCORE:
+        return "high"
+    if probability >= SUSPICIOUS_SCORE:
+        return "medium"
+    if probability > 0.0:
+        return "low"
+    return "info"
+
+
+def _score_severity(score: float) -> EvidenceSeverity:
+    """Severity aligned with the verdict label bands (clean/suspicious/malicious)."""
+    if score >= MALICIOUS_SCORE:
+        return "high"
+    if score >= SUSPICIOUS_SCORE:
+        return "medium"
+    return "info"
+
+
+def _signal_findings(prediction: TextPrediction) -> list[Finding]:
+    """Turn Laya typed-question answers into zero-weight evidence items."""
+    signals = prediction.signals
+    if signals is None:
+        return []
+    findings: list[Finding] = []
+
+    def add_score(code: str, label: str, value: float | None) -> None:
+        if value is None:
+            return
+        findings.append(
+            Finding(
+                code=code,
+                severity=_probability_severity(value),
+                detail=f"{label}={value:.4f}",
+                weight=0.0,
+            )
+        )
+
+    add_score("text_q_is_spam", "p(is_spam)", signals.is_spam)
+    add_score("text_q_is_phishing", "p(is_phishing)", signals.is_phishing)
+    category = signals.category
+    if isinstance(category, str) and category:
+        probabilities = signals.category_probabilities or {}
+        confidence = probabilities.get(category)
+        detail = f"category={category}"
+        if isinstance(confidence, (int, float)):
+            detail += f" (p={float(confidence):.4f})"
+            severity: EvidenceSeverity = (
+                _probability_severity(float(confidence))
+                if category in {"spam", "phishing"}
+                else "info"
+            )
+        else:
+            severity = "medium" if category in {"spam", "phishing"} else "info"
+        findings.append(
+            Finding(code="text_q_category", severity=severity, detail=detail, weight=0.0)
+        )
+    add_score("text_q_urgency", "urgency", signals.urgency)
+    add_score("text_q_credential_request", "p(credential_request)", signals.credential_request)
+    return findings
+
+
 @register_analyzer
 class TextAnalyzer(Analyzer):
-    """v0 keyword/urgency rules over subject + decoded body text."""
+    """Chunked text-model scoring with typed-question and rule evidence."""
 
     module: ClassVar[ModuleName] = "text"
     model_version: ClassVar[str] = MODEL_VERSION
 
-    def analyze(self, email: EmailContext) -> Verdict:
-        text = f"{email.subject}\n{email.body}".strip()
-        if not text:
-            return make_verdict(self.module, [], model_version=MODEL_VERSION, skipped=True)
+    def __init__(self, model: TextModel | None = None) -> None:
+        self._model = model
 
-        findings: list[Finding] = []
+    def _get_model(self) -> TextModel:
+        if self._model is None:
+            self._model = load_configured_text_model()
+        return self._model
+
+    @staticmethod
+    def _unavailable_version() -> str:
+        try:
+            backend = get_settings().text_model_backend.strip().lower()
+        except Exception:
+            backend = ""
+        return (f"{backend or 'text'}-unavailable")[:60]
+
+    def analyze(self, email: EmailContext) -> Verdict:
+        try:
+            model = self._get_model()
+        except TextModelUnavailable as exc:
+            return failed_verdict(
+                self.module,
+                "text_model_unavailable",
+                f"Text model unavailable: {exc}",
+                model_version=self._unavailable_version(),
+            )
+        model_version = model.model_version
+        body = plain_text_body(email.body) or ""
+        subject = (email.subject or "").strip()
+        text = f"{subject}\n\n{body}".strip() if subject else body.strip()
+        if not text:
+            return make_verdict(self.module, [], model_version=model_version, skipped=True)
+
+        try:
+            prediction = predict_text(model, text)
+        except TextModelError as exc:
+            code = (
+                "text_model_unavailable"
+                if isinstance(exc, TextModelUnavailable)
+                else "text_model_inference_error"
+            )
+            return failed_verdict(
+                self.module,
+                code,
+                f"Text model failed: {exc}",
+                model_version=model_version,
+            )
+
+        score = clamp_score(prediction.p_malicious)
+        version = prediction.model_version or model_version
+        findings: list[Finding] = [
+            Finding(
+                code="text_model_score",
+                severity=_score_severity(score),
+                detail=(f"P(malicious)={score:.4f} model={version} chunks={prediction.chunks}"),
+                weight=score,
+            )
+        ]
+        findings.extend(_signal_findings(prediction))
+
+        # Heuristic rules stay as zero-weight supporting evidence only.
         for rule in _TEXT_RULES:
             matched = _match_rule(rule, text)
             if not matched:
@@ -156,7 +292,7 @@ class TextAnalyzer(Analyzer):
                     code=rule.code,
                     severity=rule.severity,
                     detail=detail,
-                    weight=rule.weight,
+                    weight=0.0,
                 )
             )
-        return make_verdict(self.module, findings, model_version=MODEL_VERSION)
+        return make_verdict(self.module, findings, model_version=version)
