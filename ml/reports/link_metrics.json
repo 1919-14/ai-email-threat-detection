@@ -1,0 +1,945 @@
+{
+  "schema_version": 1,
+  "evaluated_at": "2026-12-23T12:55:47+00:00",
+  "threshold": 0.5,
+  "fixture_count": 64,
+  "label_counts": {
+    "positive": 32,
+    "negative": 32
+  },
+  "metrics": {
+    "accuracy": 0.96875,
+    "precision": 1.0,
+    "recall": 0.9375,
+    "f1": 0.967742,
+    "specificity": 1.0,
+    "false_positive_rate": 0.0
+  },
+  "confusion_matrix": {
+    "tn": 32,
+    "fp": 0,
+    "fn": 2,
+    "tp": 30
+  },
+  "brand_clone": {
+    "fixtures": 10,
+    "detected": 10,
+    "detected_all": true
+  },
+  "target": {
+    "min_fixtures": 50,
+    "min_recall": 0.85,
+    "min_precision": 0.85,
+    "met": true
+  },
+  "categories": {
+    "brand_lookalike": {
+      "support": 10,
+      "predicted_positive": 10,
+      "tp": 10,
+      "fp": 0,
+      "fn": 0,
+      "tn": 0
+    },
+    "clone_page_only": {
+      "support": 2,
+      "predicted_positive": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 2,
+      "tn": 0
+    },
+    "fresh_domain": {
+      "support": 4,
+      "predicted_positive": 4,
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "tn": 0
+    },
+    "ip_host": {
+      "support": 5,
+      "predicted_positive": 5,
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "tn": 0
+    },
+    "legit": {
+      "support": 30,
+      "predicted_positive": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "tn": 30
+    },
+    "legit_http": {
+      "support": 1,
+      "predicted_positive": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "tn": 1
+    },
+    "legit_shortener": {
+      "support": 1,
+      "predicted_positive": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "tn": 1
+    },
+    "punycode_idn": {
+      "support": 4,
+      "predicted_positive": 4,
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "tn": 0
+    },
+    "shortener_redirect": {
+      "support": 4,
+      "predicted_positive": 4,
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "tn": 0
+    },
+    "suspicious_tld_subdomains": {
+      "support": 3,
+      "predicted_positive": 3,
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "tn": 0
+    }
+  },
+  "fixtures": [
+    {
+      "id": "clean-paypal-1",
+      "url": "https://www.paypal.com/signin",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-paypal-2",
+      "url": "https://www.paypal.com/us/cshelp/article/help",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-microsoft-1",
+      "url": "https://www.microsoft.com/en-us/security",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-microsoft-2",
+      "url": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-google-1",
+      "url": "https://www.google.com/",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-google-2",
+      "url": "https://docs.google.com/document/d/abc123/edit",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-github-1",
+      "url": "https://github.com/1919-14/ai-email-threat-detection",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-amazon-1",
+      "url": "https://www.amazon.com/orders",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-apple-1",
+      "url": "https://www.apple.com/support/",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-bankofamerica-1",
+      "url": "https://www.bankofamerica.com/online-banking/",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-chase-1",
+      "url": "https://www.chase.com/personal/banking",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-dhl-1",
+      "url": "https://www.dhl.com/global-en/home/tracking.html",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-fedex-1",
+      "url": "https://www.fedex.com/en-us/tracking.html",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-usps-1",
+      "url": "https://www.usps.com/manage/",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-netflix-1",
+      "url": "https://www.netflix.com/account",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-dropbox-1",
+      "url": "https://www.dropbox.com/home",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-example-org",
+      "url": "https://www.example.org/about",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-example-com",
+      "url": "https://example.com/contact",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Phishing",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-python",
+      "url": "https://www.python.org/downloads/",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-ietf",
+      "url": "https://www.ietf.org/about/",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-mozilla",
+      "url": "https://www.mozilla.org/en-US/security/",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-stackoverflow",
+      "url": "https://stackoverflow.com/questions/tagged/python",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-university",
+      "url": "https://www.university.example.edu/admissions",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-library",
+      "url": "https://library.example.org/catalog",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-clinic",
+      "url": "https://clinic.example.org/appointments",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-news",
+      "url": "https://news.example.net/local",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-team",
+      "url": "https://team.example.org/notes",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-partner",
+      "url": "https://partner.example.com/portal",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-newsletter",
+      "url": "https://newsletter.example.org/archive",
+      "category": "legit",
+      "label": 0,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "mal-brand-paypa1",
+      "url": "https://www.paypa1.com/login",
+      "category": "brand_lookalike",
+      "label": 1,
+      "predicted": true,
+      "score": 0.923,
+      "verdict": "malicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_brand_lookalike",
+        "link_domain_new",
+        "link_tls_invalid"
+      ]
+    },
+    {
+      "id": "mal-brand-paypal-secure",
+      "url": "https://paypal-secure-login.example/verify",
+      "category": "brand_lookalike",
+      "label": 1,
+      "predicted": true,
+      "score": 0.923,
+      "verdict": "malicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_brand_lookalike",
+        "link_domain_new",
+        "link_tls_invalid"
+      ]
+    },
+    {
+      "id": "mal-brand-secure-paypal",
+      "url": "https://secure-paypal.example/account",
+      "category": "brand_lookalike",
+      "label": 1,
+      "predicted": true,
+      "score": 0.923,
+      "verdict": "malicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_brand_lookalike",
+        "link_domain_new",
+        "link_tls_invalid"
+      ]
+    },
+    {
+      "id": "mal-brand-microsoft-verify",
+      "url": "https://microsoft-verify.example/office365",
+      "category": "brand_lookalike",
+      "label": 1,
+      "predicted": true,
+      "score": 0.923,
+      "verdict": "malicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_brand_lookalike",
+        "link_domain_new",
+        "link_tls_invalid"
+      ]
+    },
+    {
+      "id": "mal-brand-micros0ft",
+      "url": "https://micros0ft-login.example/signin",
+      "category": "brand_lookalike",
+      "label": 1,
+      "predicted": true,
+      "score": 0.923,
+      "verdict": "malicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_brand_lookalike",
+        "link_domain_new",
+        "link_tls_invalid"
+      ]
+    },
+    {
+      "id": "mal-brand-appleid",
+      "url": "https://appleid-support.example/unlock",
+      "category": "brand_lookalike",
+      "label": 1,
+      "predicted": true,
+      "score": 0.8075,
+      "verdict": "malicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_domain_new",
+        "link_tls_invalid"
+      ]
+    },
+    {
+      "id": "mal-brand-amaz0n",
+      "url": "https://amaz0n-billing.example/payment",
+      "category": "brand_lookalike",
+      "label": 1,
+      "predicted": true,
+      "score": 0.923,
+      "verdict": "malicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_brand_lookalike",
+        "link_domain_new",
+        "link_tls_invalid"
+      ]
+    },
+    {
+      "id": "mal-brand-netflix",
+      "url": "https://netflix-account-update.example/billing",
+      "category": "brand_lookalike",
+      "label": 1,
+      "predicted": true,
+      "score": 0.923,
+      "verdict": "malicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_brand_lookalike",
+        "link_domain_new",
+        "link_tls_invalid"
+      ]
+    },
+    {
+      "id": "mal-brand-bofa",
+      "url": "https://bankofamerica-secure.example/login",
+      "category": "brand_lookalike",
+      "label": 1,
+      "predicted": true,
+      "score": 0.923,
+      "verdict": "malicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_brand_lookalike",
+        "link_domain_new",
+        "link_tls_invalid"
+      ]
+    },
+    {
+      "id": "mal-brand-dhl",
+      "url": "https://dhl-package-tracking.example/parcel",
+      "category": "brand_lookalike",
+      "label": 1,
+      "predicted": true,
+      "score": 0.923,
+      "verdict": "malicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_brand_lookalike",
+        "link_domain_new",
+        "link_tls_invalid"
+      ]
+    },
+    {
+      "id": "mal-puny-paypal",
+      "url": "https://xn--pypal-4ve.com/login",
+      "category": "punycode_idn",
+      "label": 1,
+      "predicted": true,
+      "score": 0.95765,
+      "verdict": "malicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_punycode_host",
+        "link_brand_lookalike",
+        "link_domain_new",
+        "link_tls_invalid"
+      ]
+    },
+    {
+      "id": "mal-puny-microsoft",
+      "url": "https://xn--micrsoft-9za.com/login",
+      "category": "punycode_idn",
+      "label": 1,
+      "predicted": true,
+      "score": 0.95765,
+      "verdict": "malicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_punycode_host",
+        "link_brand_lookalike",
+        "link_domain_new",
+        "link_tls_invalid"
+      ]
+    },
+    {
+      "id": "mal-idn-paypal",
+      "url": "https://pаypal.com/login",
+      "category": "punycode_idn",
+      "label": 1,
+      "predicted": true,
+      "score": 0.95765,
+      "verdict": "malicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_punycode_host",
+        "link_brand_lookalike",
+        "link_domain_new",
+        "link_tls_invalid"
+      ]
+    },
+    {
+      "id": "mal-idn-google",
+      "url": "https://gοοgle.com/account",
+      "category": "punycode_idn",
+      "label": 1,
+      "predicted": true,
+      "score": 0.894125,
+      "verdict": "malicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_punycode_host",
+        "link_domain_new",
+        "link_tls_invalid"
+      ]
+    },
+    {
+      "id": "mal-ip-1",
+      "url": "http://203.0.113.5/login",
+      "category": "ip_host",
+      "label": 1,
+      "predicted": true,
+      "score": 0.575,
+      "verdict": "suspicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_insecure_http",
+        "link_ip_host"
+      ]
+    },
+    {
+      "id": "mal-ip-2",
+      "url": "http://198.51.100.24/verify",
+      "category": "ip_host",
+      "label": 1,
+      "predicted": true,
+      "score": 0.575,
+      "verdict": "suspicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_insecure_http",
+        "link_ip_host"
+      ]
+    },
+    {
+      "id": "mal-ip-3",
+      "url": "http://192.0.2.44/secure",
+      "category": "ip_host",
+      "label": 1,
+      "predicted": true,
+      "score": 0.575,
+      "verdict": "suspicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_insecure_http",
+        "link_ip_host"
+      ]
+    },
+    {
+      "id": "mal-ip-4",
+      "url": "http://203.0.113.77/account",
+      "category": "ip_host",
+      "label": 1,
+      "predicted": true,
+      "score": 0.575,
+      "verdict": "suspicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_insecure_http",
+        "link_ip_host"
+      ]
+    },
+    {
+      "id": "mal-ip-5",
+      "url": "http://198.51.100.9/portal",
+      "category": "ip_host",
+      "label": 1,
+      "predicted": true,
+      "score": 0.575,
+      "verdict": "suspicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_insecure_http",
+        "link_ip_host"
+      ]
+    },
+    {
+      "id": "mal-short-bitly",
+      "url": "https://bit.ly/paypal-verify",
+      "category": "shortener_redirect",
+      "label": 1,
+      "predicted": true,
+      "score": 0.5775,
+      "verdict": "suspicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_shortener",
+        "link_redirect_cross_domain"
+      ]
+    },
+    {
+      "id": "mal-short-tinyurl",
+      "url": "https://tinyurl.com/microsoft-login",
+      "category": "shortener_redirect",
+      "label": 1,
+      "predicted": true,
+      "score": 0.5775,
+      "verdict": "suspicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_shortener",
+        "link_redirect_cross_domain"
+      ]
+    },
+    {
+      "id": "mal-short-tco",
+      "url": "https://t.co/secure-bank",
+      "category": "shortener_redirect",
+      "label": 1,
+      "predicted": true,
+      "score": 0.5775,
+      "verdict": "suspicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_shortener",
+        "link_redirect_cross_domain"
+      ]
+    },
+    {
+      "id": "mal-short-cuttly",
+      "url": "https://cutt.ly/gift-claim",
+      "category": "shortener_redirect",
+      "label": 1,
+      "predicted": true,
+      "score": 0.5775,
+      "verdict": "suspicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_shortener",
+        "link_redirect_cross_domain"
+      ]
+    },
+    {
+      "id": "mal-fresh-portal",
+      "url": "https://client-portal-4821.example/login",
+      "category": "fresh_domain",
+      "label": 1,
+      "predicted": true,
+      "score": 0.8075,
+      "verdict": "malicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_domain_new",
+        "link_tls_invalid"
+      ]
+    },
+    {
+      "id": "mal-fresh-docs",
+      "url": "https://secure-docs-9912.example/verify",
+      "category": "fresh_domain",
+      "label": 1,
+      "predicted": true,
+      "score": 0.8075,
+      "verdict": "malicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_domain_new",
+        "link_tls_invalid"
+      ]
+    },
+    {
+      "id": "mal-fresh-invoice",
+      "url": "https://invoice-center-2048.example/pay",
+      "category": "fresh_domain",
+      "label": 1,
+      "predicted": true,
+      "score": 0.8075,
+      "verdict": "malicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_domain_new",
+        "link_tls_invalid"
+      ]
+    },
+    {
+      "id": "mal-fresh-mail",
+      "url": "https://mail-update-7731.example/signin",
+      "category": "fresh_domain",
+      "label": 1,
+      "predicted": true,
+      "score": 0.8075,
+      "verdict": "malicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_domain_new",
+        "link_tls_invalid"
+      ]
+    },
+    {
+      "id": "mal-tld-zip",
+      "url": "https://login.secure.account.verify.example.zip/signin",
+      "category": "suspicious_tld_subdomains",
+      "label": 1,
+      "predicted": true,
+      "score": 0.898938,
+      "verdict": "malicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_excessive_subdomains",
+        "link_suspicious_tld",
+        "link_domain_new",
+        "link_tls_invalid"
+      ]
+    },
+    {
+      "id": "mal-tld-top",
+      "url": "http://account.update.verify.secure.example.top/login",
+      "category": "suspicious_tld_subdomains",
+      "label": 1,
+      "predicted": true,
+      "score": 0.859431,
+      "verdict": "malicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_insecure_http",
+        "link_excessive_subdomains",
+        "link_suspicious_tld",
+        "link_dns_no_mx",
+        "link_domain_new"
+      ]
+    },
+    {
+      "id": "mal-tld-xyz",
+      "url": "https://wallet.billing.secure.check.example.xyz/pay",
+      "category": "suspicious_tld_subdomains",
+      "label": 1,
+      "predicted": true,
+      "score": 0.898938,
+      "verdict": "malicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_excessive_subdomains",
+        "link_suspicious_tld",
+        "link_domain_new",
+        "link_tls_invalid"
+      ]
+    },
+    {
+      "id": "mal-clone-only-aged-1",
+      "url": "https://forms-4821.example/login",
+      "category": "clone_page_only",
+      "label": 1,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "mal-clone-only-aged-2",
+      "url": "https://portal-verify-7731.example/account",
+      "category": "clone_page_only",
+      "label": 1,
+      "predicted": false,
+      "score": 0.0,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": []
+    },
+    {
+      "id": "clean-shortener-bitly",
+      "url": "https://bit.ly/3abcDEF",
+      "category": "legit_shortener",
+      "label": 0,
+      "predicted": false,
+      "score": 0.35,
+      "verdict": "suspicious",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_shortener"
+      ]
+    },
+    {
+      "id": "clean-http-example",
+      "url": "http://www.example.org/about",
+      "category": "legit_http",
+      "label": 0,
+      "predicted": false,
+      "score": 0.15,
+      "verdict": "clean",
+      "model_version": "link-fast-v1",
+      "evidence_codes": [
+        "link_insecure_http"
+      ]
+    }
+  ],
+  "notes": [
+    "Synthetic labelled local URLs evaluated with fake DNS/RDAP/TLS metadata and HTML pages served by a loopback-only test fixture server; no real network or brand pages are contacted.",
+    "Predicted positive means LinkAnalyzer score >= threshold; threshold is fixed at 0.5 for this baseline report.",
+    "Brand-clone fixtures are look-alike domains / clone-page URLs; visual matching and page-source analysis are extended in later Phase 5 tasks."
+  ]
+}

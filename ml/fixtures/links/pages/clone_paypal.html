@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sign in to PayPal - secure verification</title></head>
+<body>
+  <header><h1>PayPal</h1></header>
+  <main>
+    <h2>Confirm your identity to keep your account</h2>
+    <form method="post" action="https://paypal-secure-login.example/submit">
+      <label>Email <input type="email" name="email"></label>
+      <label>Password <input type="password" name="password"></label>
+      <label>Card number <input type="text" name="card"></label>
+      <button type="submit">Verify Account</button>
+    </form>
+    <iframe src="https://paypal-secure-login.example/frame" style="display:none"></iframe>
+    <p>Your account will be suspended within 24 hours unless you confirm your details.</p>
+  </main>
+</body>
+</html>
