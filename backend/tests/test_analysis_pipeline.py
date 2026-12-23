@@ -183,7 +183,7 @@ def test_run_analysis_pipeline_persists_report_and_is_idempotent(
             "text": "tfidf-logreg-v1",
             "link": "link-agent-v1",
             "image": "image-static-v1",
-            "document": "rules-v0",
+            "document": "document-static-v1",
         }[row.module]
         for row in rows
     )
