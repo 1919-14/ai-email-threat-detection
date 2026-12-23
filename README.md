@@ -90,6 +90,21 @@ chunks subject + body, asks `is_spam`, `is_phishing`, `category`, `urgency` and 
 and marks the text module INCOMPLETE if the runtime or checkpoint is missing. Fine-tune and held-out
 metric instructions are in [`ml/README.md`](ml/README.md).
 
+### Sender IP and geolocation
+
+The parser traces the sending server from the top (trusted) `Received` headers, skips private/loopback/
+link-local addresses and mailbox/ESP provider hops, and supports IPv4/IPv6 and folded or forged header
+chains (with anomaly notes). SPF/DKIM/DMARC results from `Authentication-Results` are parsed into
+evidence.
+
+For geolocation, download the free MaxMind **GeoLite2-City** database (MaxMind account + licence) and
+place it inside the container, e.g. `models/GeoLite2-City.mmdb` mounted at `/models` and pointed to by
+`GEOIP_DB_PATH` (default `/models/GeoLite2-City.mmdb`). The backend uses `geoip2==5.4.0` lazily. Without
+the database the sender IP is still shown, but country/city/coordinates are reported as unavailable
+instead of failing the report. When a provider hides the origin IP (for example Gmail webmail), the
+report shows "Unavailable" for the sending server location. The location is always labelled as the
+sending server location, not the person's location, and headers can be forged.
+
 ## Roadmap
 
 Tracked in GitHub Issues and Milestones:

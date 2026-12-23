@@ -1,0 +1,12 @@
+From: Person <person@gmail.com>
+To: Team <team@example.org>
+Subject: Hello from Gmail
+Date: Mon, 21 Dec 2026 10:00:00 +0000
+Message-ID: <header-provider-001@gmail.com>
+Received: from mail-sor-f41.google.com (mail-sor-f41.google.com. [209.85.220.41]) by mx.example.org with ESMTPS id P1 (version=TLS1_3); Mon, 21 Dec 2026 10:00:08 +0000
+Received: from [10.0.0.5] (unknown [10.0.0.5]) by mail-sor-f41.google.com with SMTP id P2; Mon, 21 Dec 2026 10:00:02 +0000
+Authentication-Results: mx.example.org; spf=pass smtp.mailfrom=gmail.com; dkim=pass header.d=gmail.com; dmarc=pass header.from=gmail.com
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+Hi, just checking in about Thursday.

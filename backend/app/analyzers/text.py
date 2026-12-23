@@ -31,6 +31,7 @@ from app.analyzers.text_model import (
 )
 from app.core.config import get_settings
 from app.core.sanitize import plain_text_body
+from app.intel.headers import analyze_headers
 from app.schemas.verdict import EvidenceSeverity, ModuleName, Verdict
 
 MODEL_VERSION = "text-model-v0"
@@ -169,6 +170,52 @@ def _score_severity(score: float) -> EvidenceSeverity:
     return "info"
 
 
+_AUTH_CODES: tuple[tuple[str, str], ...] = (
+    ("header_auth_spf", "spf"),
+    ("header_auth_dkim", "dkim"),
+    ("header_auth_dmarc", "dmarc"),
+)
+_FAILED_AUTH = {"fail", "softfail", "permerror", "temperror"}
+_WEAK_AUTH = {"none", "neutral", "policy"}
+
+
+def _header_findings(raw_headers: str) -> list[Finding]:
+    """SPF/DKIM/DMARC and suspicious Received notes as zero-weight evidence."""
+    if not raw_headers:
+        return []
+    analysis = analyze_headers(raw_headers)
+    findings: list[Finding] = []
+    for code, mechanism in _AUTH_CODES:
+        value = getattr(analysis.auth, mechanism)
+        if value is None:
+            continue
+        if value in _FAILED_AUTH:
+            severity: EvidenceSeverity = "high"
+        elif value in _WEAK_AUTH:
+            severity = "medium"
+        else:
+            severity = "info"
+        findings.append(
+            Finding(
+                code=code,
+                severity=severity,
+                detail=f"{mechanism}={value}",
+                weight=0.0,
+            )
+        )
+    for anomaly in analysis.anomalies[:3]:
+        severity = "medium" if anomaly.code == "header_chain_mismatch" else "low"
+        findings.append(
+            Finding(
+                code=anomaly.code,
+                severity=severity,
+                detail=anomaly.detail,
+                weight=0.0,
+            )
+        )
+    return findings
+
+
 def _signal_findings(prediction: TextPrediction) -> list[Finding]:
     """Turn Laya typed-question answers into zero-weight evidence items."""
     signals = prediction.signals
@@ -278,6 +325,9 @@ class TextAnalyzer(Analyzer):
             )
         ]
         findings.extend(_signal_findings(prediction))
+
+        # SPF/DKIM/DMARC results and suspicious Received chains stay zero-weight evidence.
+        findings.extend(_header_findings(email.raw_headers))
 
         # Heuristic rules stay as zero-weight supporting evidence only.
         for rule in _TEXT_RULES:

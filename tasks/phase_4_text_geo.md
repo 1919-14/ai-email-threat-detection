@@ -6,8 +6,8 @@
 - [x] TF-IDF baseline
 - [x] fine-tune and calibrate Laya
 - [x] TextAnalyzer
-- [ ] Received parsing, SPF/DKIM/DMARC, GeoLite2
+- [x] Received parsing, SPF/DKIM/DMARC, GeoLite2
 
 ## Gate tests
 - [x] A5 metrics report
-- [ ] header fixtures including forged
+- [x] header fixtures including forged

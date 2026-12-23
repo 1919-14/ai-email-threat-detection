@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Paperclip, RefreshCw } from 'lucide-react';
+import { ArrowLeft, MapPin, Paperclip, RefreshCw } from 'lucide-react';
 import { ApiError, fetchReport } from '../api';
 import { IncompleteBanner } from '../components/IncompleteBanner';
 import { ModuleCard } from '../components/ModuleCard';
@@ -196,6 +196,81 @@ export function ReportDetailPage({
               </WobblyCard>
 
               <div className="flex flex-col gap-6">
+                <WobblyCard className="p-5">
+                  <h2 className="font-heading flex items-center gap-2 text-2xl">
+                    <MapPin size={22} strokeWidth={2.5} aria-hidden="true" />
+                    Sending server location
+                  </h2>
+                  {detail.email.sender_geo ? (
+                    <div data-testid="sender-geo" className="mt-3 font-body text-base">
+                      <p className="font-heading text-lg break-all">
+                        {detail.email.sender_geo.sender_ip}
+                      </p>
+                      <p className="mt-1 text-pencil/80">
+                        {[detail.email.sender_geo.city, detail.email.sender_geo.country]
+                          .filter(Boolean)
+                          .join(', ') || 'Location details unavailable for this IP'}
+                      </p>
+                      {detail.email.sender_geo.latitude !== null &&
+                        detail.email.sender_geo.longitude !== null && (
+                          <p className="mt-1 text-pencil/65">
+                            {detail.email.sender_geo.latitude.toFixed(4)},{' '}
+                            {detail.email.sender_geo.longitude.toFixed(4)}
+                          </p>
+                        )}
+                    </div>
+                  ) : (
+                    <p
+                      data-testid="sender-geo-unavailable"
+                      className="mt-3 font-body text-lg text-pencil/75"
+                    >
+                      Unavailable &mdash; no public sending IP was found in the headers. Providers
+                      such as Gmail often hide the sender&apos;s IP.
+                    </p>
+                  )}
+                  <div className="mt-4 grid grid-cols-3 gap-2 font-body text-sm">
+                    {(
+                      [
+                        ['SPF', detail.email.auth_results?.spf],
+                        ['DKIM', detail.email.auth_results?.dkim],
+                        ['DMARC', detail.email.auth_results?.dmarc],
+                      ] as const
+                    ).map(([label, value]) => (
+                      <div
+                        key={label}
+                        className="border-2 border-dashed border-pencil/30 px-2 py-1"
+                        style={{ borderRadius: wobblySm }}
+                      >
+                        <span className="block font-heading text-xs uppercase text-pencil/60">
+                          {label}
+                        </span>
+                        <span
+                          className={
+                            value && value !== 'pass'
+                              ? 'font-heading text-marker'
+                              : 'font-heading text-ballpoint'
+                          }
+                        >
+                          {value || 'not provided'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  {(detail.email.header_anomalies ?? []).length > 0 && (
+                    <ul className="mt-3 space-y-1 font-body text-sm text-marker">
+                      {(detail.email.header_anomalies ?? []).map((anomaly) => (
+                        <li key={`${anomaly.code}-${anomaly.detail}`}>
+                          {anomaly.code}: {anomaly.detail}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="mt-3 font-body text-sm text-pencil/60">
+                    Estimated from mail headers and labeled as the sending server location, not the
+                    sender&apos;s personal location. Headers can be forged.
+                  </p>
+                </WobblyCard>
+
                 <WobblyCard className="p-5">
                   <h2 className="font-heading text-2xl">Links ({detail.email.links.length})</h2>
                   {detail.email.links.length === 0 ? (

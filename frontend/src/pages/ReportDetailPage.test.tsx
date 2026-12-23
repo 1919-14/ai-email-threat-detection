@@ -85,6 +85,22 @@ function makeDetail(overrides: Partial<ReportDetail> = {}): ReportDetail {
         is_incomplete: true,
       },
       body: 'URGENT: Your account will be suspended.\n\nVerify your account immediately. <script>alert("xss")</script>',
+      sender_ip: '203.0.113.10',
+      sender_geo: {
+        sender_ip: '203.0.113.10',
+        country: 'Testland',
+        city: 'Testville',
+        latitude: 12.3457,
+        longitude: 98.7654,
+        label: 'sending server location',
+      },
+      auth_results: { spf: 'fail', dkim: 'none', dmarc: 'fail' },
+      header_anomalies: [
+        {
+          code: 'header_chain_mismatch',
+          detail: "Received hop 1 from 'unknown' does not match hop 2 by 'mail.example'",
+        },
+      ],
       links: [
         {
           link_id: 11,
@@ -219,6 +235,30 @@ describe('ReportDetailPage', () => {
     expect(screen.getByText(/2\.0 KB/)).toBeInTheDocument();
     expect(screen.getByText('Links (2)')).toBeInTheDocument();
     expect(screen.getByText('Attachments (1)')).toBeInTheDocument();
+    expect(screen.getByTestId('sender-geo')).toHaveTextContent('203.0.113.10');
+    expect(screen.getByTestId('sender-geo')).toHaveTextContent('Testville, Testland');
+    expect(screen.getByText('header_chain_mismatch', { exact: false })).toBeInTheDocument();
+  });
+
+  it('shows sender location as unavailable when no public IP is found', async () => {
+    const detail = makeDetail();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse({
+        ...detail,
+        email: {
+          ...detail.email,
+          sender_ip: null,
+          sender_geo: null,
+          auth_results: { spf: null, dkim: null, dmarc: null },
+          header_anomalies: [],
+        },
+      }),
+    );
+    renderPage();
+
+    await waitFor(() => expect(screen.getByTestId('sender-geo-unavailable')).toBeInTheDocument());
+    expect(screen.getByTestId('sender-geo-unavailable')).toHaveTextContent(/unavailable/i);
+    expect(screen.getAllByText('not provided')).toHaveLength(3);
   });
 
   it('does not show the INCOMPLETE banner for a complete low-risk report', async () => {

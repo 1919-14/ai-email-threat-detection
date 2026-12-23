@@ -1,0 +1,10 @@
+From: No Auth <sender@noauth.example>
+To: Team <team@example.org>
+Subject: No authentication results
+Date: Mon, 21 Dec 2026 13:00:00 +0000
+Message-ID: <header-noauth-001@noauth.example>
+Received: from mail.noauth.example (mail.noauth.example [203.0.113.77]) by mx.example.org with SMTP id A1; Mon, 21 Dec 2026 13:00:04 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+This message has no Authentication-Results header.

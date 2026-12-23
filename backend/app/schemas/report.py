@@ -50,10 +50,36 @@ class AttachmentOut(BaseModel):
     is_inline_image: bool
 
 
+class SenderGeoOut(BaseModel):
+    """GeoLite2 estimate for the sending server; headers can be forged."""
+
+    sender_ip: str
+    country: str | None = None
+    city: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    label: str = "sending server location"
+
+
+class AuthResultsOut(BaseModel):
+    spf: str | None = None
+    dkim: str | None = None
+    dmarc: str | None = None
+
+
+class HeaderAnomalyOut(BaseModel):
+    code: str
+    detail: str
+
+
 class EmailDetailOut(EmailListItem):
     """Email with plain-text body and link/attachment metadata (never raw HTML or file paths)."""
 
     body: str | None = None
+    sender_ip: str | None = None
+    sender_geo: SenderGeoOut | None = None
+    auth_results: AuthResultsOut | None = None
+    header_anomalies: list[HeaderAnomalyOut] = []
     links: list[LinkOut] = []
     attachments: list[AttachmentOut] = []
 

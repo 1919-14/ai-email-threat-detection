@@ -14,6 +14,7 @@ from app.db.models import Attachment, Email, Link
 from app.extraction.attachments import AttachmentStore
 from app.extraction.filetype import detect_file_type, extension_for, safe_display_name
 from app.extraction.links import extract_links
+from app.intel.service import enrich_sender_headers
 from app.parsing.parser import EmailParser, ParsedEmail
 from app.parsing.service import ParseOutcome, parse_email_row
 
@@ -115,6 +116,14 @@ def parse_and_extract_email(
     outcome = parse_email_row(session, email_row, parser=parser)
     if outcome.status != "parsed" or outcome.parsed is None:
         return outcome
+    try:
+        enrich_sender_headers(session, email_row, outcome.parsed.raw_headers)
+    except Exception as exc:
+        # Header intel/geodata is best-effort and must never fail parsing.
+        logger.warning(
+            "email_header_intel_failed",
+            extra={"email_id": email_row.email_id, "error_type": type(exc).__name__},
+        )
     try:
         summary = persist_extraction(
             session, email_row, outcome.parsed, attachment_store=attachment_store

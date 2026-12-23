@@ -1,0 +1,11 @@
+From: IPv6 Sender <sender@ipv6.example>
+To: Team <team@example.org>
+Subject: IPv6 delivery test
+Date: Mon, 21 Dec 2026 11:00:00 +0000
+Message-ID: <header-ipv6-001@ipv6.example>
+Received: from mail.ipv6.example (mail.ipv6.example [IPv6:2001:db8::25]) by mx.example.org with ESMTPS id V1; Mon, 21 Dec 2026 11:00:09 +0000
+Authentication-Results: mx.example.org; spf=pass smtp.mailfrom=ipv6.example; dkim=pass header.d=ipv6.example; dmarc=pass header.from=ipv6.example
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+Delivered over IPv6.

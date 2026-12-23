@@ -1,0 +1,11 @@
+From: Internal <internal@lan.example>
+To: Team <team@example.org>
+Subject: Internal relay only
+Date: Mon, 21 Dec 2026 12:00:00 +0000
+Message-ID: <header-private-001@lan.example>
+Received: from internal.lan.example (internal.lan.example [192.168.1.10]) by mx.example.org with SMTP id R1; Mon, 21 Dec 2026 12:00:05 +0000
+Received: from loopback.example ([127.0.0.1]) by internal.lan.example with SMTP id R2; Mon, 21 Dec 2026 12:00:01 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+Only private hops are visible.
