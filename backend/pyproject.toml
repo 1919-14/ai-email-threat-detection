@@ -37,4 +37,7 @@ pythonpath = [".", ".."]
 addopts = "-q"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-markers = ["live: optional tests against real external APIs (gated by env keys)"]
+markers = [
+  "live: optional tests against real external APIs (gated by env keys)",
+  "docker: optional runtime container isolation tests (gated by RUN_DOCKER_TESTS=1)",
+]

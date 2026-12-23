@@ -9,8 +9,9 @@ WORKDIR /app
 
 RUN groupadd --system sandbox \
     && useradd --system --gid sandbox --no-create-home --shell /usr/sbin/nologin sandbox \
-    && mkdir -p /data/jobs \
-    && chown -R sandbox:sandbox /data/jobs
+    && mkdir -p /data/jobs/inbox /data/jobs/results \
+    && chown -R sandbox:sandbox /data/jobs \
+    && chmod 0777 /data/jobs /data/jobs/inbox /data/jobs/results
 
 COPY worker.py ./
 

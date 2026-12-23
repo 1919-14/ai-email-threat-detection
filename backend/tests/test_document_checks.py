@@ -15,6 +15,10 @@ from app.analyzers.document_checks import (
     byte_entropy,
     scan_pdf_deep,
 )
+from app.intel.sandbox import SandboxError, SandboxResult
+from app.intel.virustotal import VtResult
+from app.schemas.verdict import Verdict
+from app.scoring.risk import RiskScorer
 
 
 def _attachment(name: str, data: bytes, file_type: str) -> EmailAttachment:
@@ -192,3 +196,167 @@ def test_argument_and_injection_safety_of_default_scanners() -> None:
     assert scanner.scan(b"x" * (5_000_001)) == []
     assert OleVbaScanner().scan("empty.bin", b"") == VbaScanResult()
     assert scan_pdf_deep(b"").javascript is False
+
+
+class _FakeVt:
+    def __init__(self, result: VtResult | Exception) -> None:
+        self.result = result
+        self.calls: list[str] = []
+
+    def lookup_hash(self, sha256: str) -> VtResult:
+        self.calls.append(sha256)
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
+
+
+def _skipped(module: str) -> Verdict:
+    return Verdict(
+        module=module,  # type: ignore[arg-type]
+        status="skipped",
+        label="not_applicable",
+        score=0.0,
+        evidence=[],
+        model_version="test",
+    )
+
+
+def test_virustotal_malicious_evidence_triggers_score_override() -> None:
+    data = _clean_pdf()
+    digest = hashlib.sha256(data).hexdigest()
+    fake = _FakeVt(
+        VtResult(
+            sha256=digest,
+            status="analyzed",
+            malicious_engines=5,
+            suspicious_engines=1,
+            harmless_engines=60,
+            undetected_engines=4,
+        )
+    )
+    verdict = DocumentAnalyzer(vt_client=fake).analyze(_email(data))
+    assert verdict.status == "ok"
+    assert verdict.label == "malicious"
+    assert verdict.score >= 0.85
+    evidence = {item.code: item for item in verdict.evidence}
+    assert "virustotal_malicious" in evidence
+    assert "engines=5" in evidence["virustotal_malicious"].detail
+    assert fake.calls == [digest]
+
+    verdicts = {
+        "text": _skipped("text"),
+        "link": _skipped("link"),
+        "image": _skipped("image"),
+        "document": verdict,
+    }
+    scored = RiskScorer().score(verdicts)
+    assert scored.risk_score >= 90
+    assert scored.risk_level == "critical"
+    assert "virustotal_malicious" in scored.overrides_applied
+
+
+def test_virustotal_unknown_is_not_clean_and_unavailable_is_quiet() -> None:
+    data = _clean_pdf()
+    digest = hashlib.sha256(data).hexdigest()
+    unknown = DocumentAnalyzer(
+        vt_client=_FakeVt(VtResult(sha256=digest, status="unknown", error="not_found"))
+    ).analyze(_email(data))
+    assert unknown.status == "ok"
+    assert unknown.score == 0.0
+    assert unknown.label == "clean"
+    codes = {item.code for item in unknown.evidence}
+    assert codes == {"virustotal_unknown"}
+    assert "not proven clean" in unknown.evidence[0].detail
+
+    unavailable = DocumentAnalyzer(
+        vt_client=_FakeVt(VtResult(sha256=digest, status="unavailable", error="api_key_missing"))
+    ).analyze(_email(data))
+    assert unavailable.evidence == []
+    assert unavailable.score == 0.0
+
+    failing = DocumentAnalyzer(vt_client=_FakeVt(RuntimeError("vt down"))).analyze(_email(data))
+    assert failing.status == "ok"
+    assert failing.evidence == []
+
+
+def test_virustotal_lookup_is_deduplicated_and_can_be_disabled() -> None:
+    data = _clean_pdf()
+    digest = hashlib.sha256(data).hexdigest()
+    fake = _FakeVt(VtResult(sha256=digest, status="analyzed", malicious_engines=0))
+    email = EmailContext(
+        email_id=1,
+        subject="",
+        sender="sender@example.test",
+        body="",
+        attachments=(
+            _attachment("one.pdf", data, "application/pdf"),
+            _attachment("two.pdf", data, "application/pdf"),
+        ),
+    )
+    verdict = DocumentAnalyzer(vt_client=fake).analyze(email)
+    assert verdict.status == "ok"
+    assert fake.calls == [digest]
+
+    disabled = _FakeVt(VtResult(sha256=digest, status="analyzed", malicious_engines=9))
+    off = DocumentAnalyzer(vt_client=disabled, use_virustotal=False).analyze(email)
+    assert off.evidence == []
+    assert disabled.calls == []
+
+
+def test_sandbox_findings_are_validated_and_errors_are_graceful() -> None:
+    class FakeSandbox:
+        def __init__(self, result: SandboxResult | Exception) -> None:
+            self.result = result
+            self.calls = 0
+
+        def analyze(
+            self,
+            filename: str,
+            data: bytes,
+            *,
+            kind: str = "document",
+            timeout: float | None = None,
+        ) -> SandboxResult:
+            self.calls += 1
+            if isinstance(self.result, Exception):
+                raise self.result
+            return self.result
+
+    fake = FakeSandbox(
+        SandboxResult(
+            job_id="job-1",
+            status="ok",
+            findings=(
+                {
+                    "code": "sandbox_pdf_javascript",
+                    "severity": "high",
+                    "weight": 0.55,
+                    "detail": "sandbox saw JS",
+                },
+                {"code": "evil_code", "severity": "critical", "weight": 1.0},
+                {"code": "sandbox_weird", "severity": "bogus", "weight": 0.2},
+            ),
+        )
+    )
+    verdict = DocumentAnalyzer(sandbox_client=fake).analyze(_email(_clean_pdf()))
+    assert verdict.status == "ok"
+    codes = {item.code for item in verdict.evidence}
+    assert "sandbox_pdf_javascript" in codes
+    assert "sandbox_weird" in codes
+    assert "evil_code" not in codes
+    weird = next(item for item in verdict.evidence if item.code == "sandbox_weird")
+    assert weird.severity == "low"
+    assert fake.calls == 1
+
+    failing = DocumentAnalyzer(sandbox_client=FakeSandbox(SandboxError("timeout"))).analyze(
+        _email(_clean_pdf())
+    )
+    assert failing.status == "ok"
+    assert failing.evidence == []
+
+    unsupported = DocumentAnalyzer(
+        sandbox_client=FakeSandbox(
+            SandboxResult(job_id="job-2", status="unsupported", detail="no handler")
+        )
+    ).analyze(_email(_clean_pdf()))
+    assert unsupported.evidence == []

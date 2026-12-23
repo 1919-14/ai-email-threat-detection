@@ -8,6 +8,7 @@ lookup, no-network sandbox) arrives in Phase 6 behind this same Analyzer.
 
 from __future__ import annotations
 
+import logging
 import re
 from pathlib import PurePosixPath
 from typing import ClassVar
@@ -26,10 +27,25 @@ from app.analyzers.document_checks import (
     zip_entry_names_safe,
 )
 from app.analyzers.registry import register_analyzer
+from app.core.config import get_settings
 from app.extraction.filetype import detect_file_type
+from app.intel.sandbox import (
+    MAX_SANDBOX_BYTES,
+    SandboxAnalyzer,
+    get_default_sandbox_client,
+)
+from app.intel.virustotal import (
+    VirusTotalLookup,
+    get_default_vt_client,
+)
 from app.schemas.verdict import EvidenceSeverity, ModuleName, Verdict
 
+logger = logging.getLogger(__name__)
+
 MODEL_VERSION = "document-static-v1"
+MAX_SANDBOX_ATTACHMENTS_PER_EMAIL = 5
+_SANDBOX_CODE_RE = re.compile(r"^sandbox_[a-z0-9_]{1,48}$")
+_VALID_SEVERITIES = frozenset({"info", "low", "medium", "high", "critical"})
 
 OOXML_WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 OOXML_EXCEL = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -118,12 +134,94 @@ def _zip_names(data: bytes) -> list[str] | None:
     return zip_entry_names_safe(data)
 
 
+def _apply_virustotal(
+    name: str,
+    digest: str,
+    vt_client: VirusTotalLookup | None,
+    findings: FindingAccumulator,
+    seen: set[str],
+) -> None:
+    if vt_client is None or digest in seen:
+        return
+    seen.add(digest)
+    try:
+        result = vt_client.lookup_hash(digest)
+    except Exception as exc:  # enrichment must never fail the document verdict
+        logger.info("virustotal_lookup_failed", extra={"error_type": type(exc).__name__})
+        return
+    if result.status == "analyzed":
+        total = (
+            result.malicious_engines
+            + result.suspicious_engines
+            + result.harmless_engines
+            + result.undetected_engines
+        )
+        if result.malicious_engines >= 3:
+            findings.add(
+                "virustotal_malicious",
+                "high",
+                0.85,
+                f"{name}: engines={result.malicious_engines}; "
+                f"{result.malicious_engines}/{total} VirusTotal engines flagged this file",
+            )
+        elif result.malicious_engines or result.suspicious_engines:
+            findings.add(
+                "virustotal_suspicious",
+                "low",
+                0.2,
+                f"{name}: engines={result.malicious_engines}; "
+                f"{result.suspicious_engines} suspicious on VirusTotal",
+            )
+    elif result.status == "unknown":
+        findings.add(
+            "virustotal_unknown",
+            "info",
+            0.0,
+            f"{name}: hash {digest[:12]}... is unknown to VirusTotal (not proven clean)",
+        )
+
+
+def _apply_sandbox(
+    name: str,
+    data: bytes,
+    sandbox_client: SandboxAnalyzer | None,
+    findings: FindingAccumulator,
+) -> None:
+    if sandbox_client is None:
+        return
+    try:
+        result = sandbox_client.analyze(name, data, kind="document")
+    except Exception as exc:
+        logger.info("sandbox_analysis_failed", extra={"error_type": type(exc).__name__})
+        return
+    if result.status != "ok":
+        return
+    for item in result.findings[:20]:
+        code = str(item.get("code", ""))
+        if not _SANDBOX_CODE_RE.fullmatch(code):
+            continue
+        raw_severity = str(item.get("severity", "low"))
+        severity: EvidenceSeverity = (
+            raw_severity if raw_severity in _VALID_SEVERITIES else "low"  # type: ignore[assignment]
+        )
+        try:
+            weight = float(item.get("weight", 0.2))
+        except (TypeError, ValueError):
+            weight = 0.2
+        detail = str(item.get("detail", ""))[:300]
+        findings.add(code, severity, weight, detail or f"{name}: sandbox finding")
+
+
 def _analyze_document(
     attachment: EmailAttachment,
     findings: FindingAccumulator,
     *,
     yara_scanner: YaraScanner,
     vba_scanner: VbaScanner,
+    vt_client: VirusTotalLookup | None,
+    sandbox_client: SandboxAnalyzer | None,
+    seen_hashes: set[str],
+    sandbox_budget: list[int],
 ) -> bool:
     name = attachment.file_name or "unnamed"
     if attachment.data is None:
@@ -290,6 +388,12 @@ def _analyze_document(
             0.6,
             f"{name}: YARA matched {', '.join(yara_rules[:5])}",
         )
+
+    digest = (attachment.sha256 or "").strip().lower()
+    _apply_virustotal(name, digest, vt_client, findings, seen_hashes)
+    if sandbox_client is not None and len(data) <= MAX_SANDBOX_BYTES and sandbox_budget[0] > 0:
+        sandbox_budget[0] -= 1
+        _apply_sandbox(name, data, sandbox_client, findings)
     return True
 
 
@@ -305,17 +409,34 @@ class DocumentAnalyzer(Analyzer):
         *,
         yara_scanner: YaraScanner | None = None,
         vba_scanner: VbaScanner | None = None,
+        vt_client: VirusTotalLookup | None = None,
+        sandbox_client: SandboxAnalyzer | None = None,
+        use_virustotal: bool = True,
+        use_sandbox: bool = True,
     ) -> None:
         self._yara_scanner = yara_scanner
         self._vba_scanner = vba_scanner
+        self._vt_client = vt_client
+        self._sandbox_client = sandbox_client
+        self._use_virustotal = use_virustotal
+        self._use_sandbox = use_sandbox
 
     def analyze(self, email: EmailContext) -> Verdict:
         documents = [item for item in email.attachments if not _is_image_attachment(item)]
         if not documents:
             return make_verdict(self.module, [], model_version=MODEL_VERSION, skipped=True)
         findings = FindingAccumulator()
+        settings = get_settings()
         yara_scanner = self._yara_scanner or DefaultYaraScanner()
         vba_scanner = self._vba_scanner or OleVbaScanner()
+        vt_client: VirusTotalLookup | None = self._vt_client if self._use_virustotal else None
+        if vt_client is None and self._use_virustotal and settings.virustotal_enabled:
+            vt_client = get_default_vt_client()
+        sandbox_client: SandboxAnalyzer | None = self._sandbox_client if self._use_sandbox else None
+        if sandbox_client is None and self._use_sandbox and settings.sandbox_enabled:
+            sandbox_client = get_default_sandbox_client()
+        seen_hashes: set[str] = set()
+        sandbox_budget = [MAX_SANDBOX_ATTACHMENTS_PER_EMAIL]
         all_readable = True
         for attachment in documents:
             if not _analyze_document(
@@ -323,6 +444,10 @@ class DocumentAnalyzer(Analyzer):
                 findings,
                 yara_scanner=yara_scanner,
                 vba_scanner=vba_scanner,
+                vt_client=vt_client,
+                sandbox_client=sandbox_client,
+                seen_hashes=seen_hashes,
+                sandbox_budget=sandbox_budget,
             ):
                 all_readable = False
         verdict = make_verdict(self.module, findings.findings(), model_version=MODEL_VERSION)
