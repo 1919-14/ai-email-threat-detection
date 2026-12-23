@@ -1,7 +1,7 @@
 # Phase 5: Link analyzer and agent
 
 ## Tasks
-- [ ] SSRF-safe fetcher
+- [x] SSRF-safe fetcher
 - [ ] DNS, RDAP, TLS, lexical checks
 - [ ] browser service
 - [ ] reference pages and visual matching
