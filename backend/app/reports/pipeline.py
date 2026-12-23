@@ -228,6 +228,15 @@ def finalize_report_with_session(
     outcome_status = "failed" if (email_row.status == "failed" or email_row.parse_error) else "done"
     email_row.status = outcome_status
     session.flush()
+    try:
+        from app.gmail.routing import route_after_report
+
+        route_after_report(session, email_row, report)
+    except Exception as exc:
+        logger.warning(
+            "report_auto_routing_failed",
+            extra={"email_id": email_id, "error_type": type(exc).__name__},
+        )
     failed_modules = [module for module in VERDICT_MODULES if verdicts[module].status == "failed"]
     logger.info(
         "email_analyzed",

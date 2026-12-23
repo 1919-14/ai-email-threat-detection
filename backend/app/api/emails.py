@@ -30,6 +30,7 @@ _READ_CHUNK_SIZE = 64 * 1024
 def list_emails_endpoint(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    folder: str | None = Query(default=None, max_length=64),
     current_user: Analyst = Depends(require_user),
     db: Session = Depends(get_db),
 ) -> EmailListOut:
@@ -38,6 +39,7 @@ def list_emails_endpoint(
         limit=limit,
         offset=offset,
         owner_user_id=owned_scope_user_id(current_user),
+        folder=folder,
     )
     return EmailListOut(items=items, total=total, limit=limit, offset=offset)
 

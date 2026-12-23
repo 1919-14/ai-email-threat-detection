@@ -376,6 +376,9 @@ def run(*, once: bool = False) -> int:
     results = JOBS_DIR / "results"
     inbox.mkdir(parents=True, exist_ok=True)
     results.mkdir(parents=True, exist_ok=True)
+    with contextlib.suppress(OSError):
+        os.chmod(inbox, 0o777)
+        os.chmod(results, 0o777)
     _apply_limits()
 
     stopping = False

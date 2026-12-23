@@ -99,6 +99,9 @@ class SandboxClient:
             raise SandboxError("invalid_job_id")
         self.inbox.mkdir(parents=True, exist_ok=True)
         self.results.mkdir(parents=True, exist_ok=True)
+        with contextlib.suppress(OSError):
+            os.chmod(self.inbox, 0o777)
+            os.chmod(self.results, 0o777)
         payload_name = f"{identifier}.bin"
         payload_path = self.inbox / payload_name
         payload_path.write_bytes(data)

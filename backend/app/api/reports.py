@@ -42,6 +42,7 @@ def list_reports_endpoint(
     date_to: date | None = Query(default=None, description="Inclusive latest date"),
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    folder: str | None = Query(default=None, max_length=64),
     current_user: Analyst = Depends(require_user),
     db: Session = Depends(get_db),
 ) -> ReportListOut:
@@ -58,6 +59,7 @@ def list_reports_endpoint(
         limit=limit,
         offset=offset,
         owner_user_id=owned_scope_user_id(current_user),
+        folder=folder,
     )
     return ReportListOut(items=items, total=total, limit=limit, offset=offset)
 

@@ -23,6 +23,7 @@ class EmailListItem(BaseModel):
     received_at: datetime | None = None
     status: str
     parse_error: str | None = None
+    folder: str = "inbox"
     report: ReportBrief | None = None
 
 
@@ -109,6 +110,7 @@ class ReportListItem(BaseModel):
     risk_level: str
     is_incomplete: bool
     created_at: datetime
+    folder: str = "inbox"
 
 
 class ReportListOut(BaseModel):
@@ -130,3 +132,23 @@ class ExplanationOut(BaseModel):
     llm_model: str
     cached: bool = False
     created_at: datetime | None = None
+
+
+class FolderOut(BaseModel):
+    key: str
+    name: str
+    label_name: str | None = None
+    count: int = 0
+
+
+class MoveRequest(BaseModel):
+    folder: str
+
+
+class MailboxActionOut(BaseModel):
+    email_id: int
+    folder: str
+    action: str
+    changed: bool
+    labels_before: list[str] = []
+    labels_after: list[str] = []
