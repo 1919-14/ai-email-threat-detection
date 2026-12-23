@@ -5,7 +5,8 @@ Current phase: 6 complete (gate passed); Phase 7 next
 - Windows 11 Home, i7-13620H (10C/16T), 16 GB RAM, NVIDIA RTX 4050 Laptop 6 GB, 121 GB free disk
 - Docker 29.4.3 (Docker Desktop, Linux engine, 16 CPUs), Docker Compose v5.1.3
 - Node v24.13.0, npm 11.7.0; Python 3.11.7 local (Docker images use Python 3.12)
-- User supplied `GROQ_API_KEY` in the local gitignored `.env` on 2026-12-23 (value never printed/logged/committed); VirusTotal, GeoLite2, Gmail OAuth, IMAP remain unset
+- User supplied `GROQ_API_KEY` in the local gitignored `.env` on 2026-12-23 (value never printed/logged/committed); VirusTotal, Gmail OAuth, IMAP remain unset
+- User supplied `GeoLite2-City_20261222.tar.gz` on 2026-12-23; verified with `geoip2` and committed unmodified via Git LFS as `models/GeoLite2-City.mmdb` (release 2026-12-22, archive SHA-256 `13f099d6...`, MMDB SHA-256 `818a6606...`, 50,345,157 bytes) with `models/geolite2/{LICENSE,COPYRIGHT,README}.txt` and `models/README.md`; compose bind-mounts `./models:/models:ro`
 - `make` installed locally via winget (ezwinports.make 4.4.1) for `make up/test/demo`
 - Local compose stack (all 8 services) brought up and healthy on 2026-12-23 with the temporary DB/Redis override; frontend on `127.0.0.1:3000`, API on `127.0.0.1:8000`
 
@@ -191,10 +192,15 @@ Run against MySQL 8.4 compose container (local, host-published through a tempora
 - Tests: `test_virustotal.py` (missing key no request, invalid sha, parse/cache/TTL, per-minute/daily quotas, 429/5xx/timeout/connection/invalid JSON, unknown cached not clean, release permit, Redis fallback, optional `-m live` gated on `VIRUSTOTAL_API_KEY`); `test_sandbox.py` (client/worker end-to-end PDF JS, macro/entropy, clean/unsupported/missing/traversal/corrupt/wrong protocol, handler exception/timeout, client validation/timeout/invalid result/cleanup, compose/Dockerfile isolation assertions, worker no-network code check, optional Docker runtime probe); `test_document_checks.py` VT malicious/override/unknown/unavailable/failure/dedupe/disable + sandbox mapping/sanitization; targeted suite 69 passed, 2 skipped locally; full no-DB suite green; `ruff`/`mypy` clean (82 files)
 - Gate: A9 image fixtures and A10 document fixtures pass (`test_analyzers.py`, `test_image_checks.py`, `test_document_checks.py`), VT quota/cache/error tests pass, sandbox no-network verified by static tests + CI runtime script; `tasks/phase_6_image_document.md` and `TASKS.md` Phase 6 ticked (local Docker daemon unavailable, so runtime container probe runs in CI `compose` job)
 
+### GeoLite2 database asset (2026-12-23)
+- Verified the user-provided archive `GeoLite2-City_20261222.tar.gz` contains `GeoLite2-City.mmdb`, `COPYRIGHT.txt`, `LICENSE.txt`, `README.txt`; extracted unmodified MMDB (50,345,157 bytes, SHA-256 `818a6606...`), archive SHA-256 `13f099d6...`; real `MaxMindGeoLocator` lookup works (e.g. `8.8.8.8` -> United States coordinates `37.751, -97.822`; invalid/private IPs degrade to `None`)
+- Added `*.mmdb filter=lfs` to `.gitattributes`, unignored only `models/README.md`, `models/GeoLite2-City.mmdb`, `models/geolite2/**` in `.gitignore` (Laya weights remain local/gitignored), added MaxMind attribution/licence notice + update instructions in `models/README.md`
+- `docker-compose.yml` now bind-mounts `./models:/models:ro` so the default `GEOIP_DB_PATH=/models/GeoLite2-City.mmdb` resolves in api/worker/beat without manual copying; CI does not pull LFS objects (tests use fake readers, quota preserved)
+
 ## Blocked / needs user
 - API keys for live checks (not needed for mocked tests / offline demo):
   - `VIRUSTOTAL_API_KEY` (hash lookup; live phase 6)
-  - GeoLite2-City.mmdb + MaxMind licence key (live geolocation lookup; missing DB path returns "unavailable" and is tested; header trace/auth parsing work on fixtures)
+  - GeoLite2 record kept current: bundled release 2026-12-22 via Git LFS under MaxMind GeoLite EULA / CC BY-SA 4.0 with attribution; refresh periodically (see `models/README.md`)
   - `GMAIL_CLIENT_ID` / `GMAIL_CLIENT_SECRET` (and a test mailbox OAuth consent) and an IMAP account/app password (live mailbox; both connectors are tested against fixtures/mocks)
   - Note: `GROQ_API_KEY` was added by the user to the local gitignored `.env`; live Groq tests will be exercised once the agent/explain modules are implemented (phases 5/7).
 - Earlier local Docker image builds for `api`/`worker` intermittently stalled on PyPI downloads on this network; on 2026-12-23 the local rebuild of `api`/`worker`/`beat`/`frontend` completed and the full stack was verified healthy. CI `compose`/`backend` jobs remain authoritative.
