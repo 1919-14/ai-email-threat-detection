@@ -177,10 +177,16 @@ def test_run_analysis_pipeline_persists_report_and_is_idempotent(
     assert [row.module for row in rows] == list(VERDICT_MODULES)
     assert all(row.status in {"ok", "partial", "skipped"} for row in rows)
     assert all(row.score is not None and Decimal("0") <= row.score <= Decimal("1") for row in rows)
-    assert all(row.model_version == "rules-v0" for row in rows)
+    assert all(
+        row.model_version == ("tfidf-logreg-v1" if row.module == "text" else "rules-v0")
+        for row in rows
+    )
     by_module = {row.module: row for row in rows}
     assert by_module["text"].status == "ok"
     assert by_module["text"].verdict in {"suspicious", "malicious"}
+    text_evidence = by_module["text"].evidence
+    assert isinstance(text_evidence, list)
+    assert any(item["code"] == "text_model_score" for item in text_evidence)
     link_evidence = by_module["link"].evidence
     assert isinstance(link_evidence, list)
     link_codes = {item["code"] for item in link_evidence}

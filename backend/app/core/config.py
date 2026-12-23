@@ -55,7 +55,13 @@ class Settings(BaseSettings):
     groq_model_agent: str = "openai/gpt-oss-20b"
     virustotal_api_key: str = ""
     geoip_db_path: str = "/models/GeoLite2-City.mmdb"
+    # Text model: bundled TF-IDF baseline by default; "laya" needs the optional
+    # requirements-laya.txt runtime and an HF id or local checkpoint in TEXT_MODEL_PATH.
+    text_model_backend: str = "baseline"
     text_model_path: str = ""
+    text_model_threshold: float = 0.5
+    text_model_version: str = ""
+    laya_chunk_chars: int = 1000
     gmail_client_id: str = ""
     gmail_client_secret: str = ""
     imap_host: str = ""

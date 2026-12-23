@@ -1,0 +1,10 @@
+# Optional Laya runtime for TEXT_MODEL_BACKEND=laya.
+# The default backend image/CI stay on the bundled TF-IDF baseline and do not
+# install these heavy dependencies. Install on top of requirements.txt:
+#   pip install -r requirements-laya.txt
+# Then set TEXT_MODEL_PATH to a Hugging Face id (convaiinnovations/laya, ~850 MB
+# downloaded on first load) or a local checkpoint directory (for example the
+# output of ml/train/finetune_laya.py). Tested with laya 0.6.0, torch 2.16.0
+# (CPU or CUDA build), transformers 5.27.1; laya pulls its own torch/transformers
+# versions, so install a matching PyTorch wheel for your accelerator first.
+laya==0.6.0

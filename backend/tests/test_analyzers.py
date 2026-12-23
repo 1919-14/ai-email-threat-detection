@@ -19,6 +19,14 @@ from app.analyzers.registry import (
     register_analyzer,
     registered_modules,
 )
+from app.analyzers.text_model import (
+    TextModel,
+    TextModelInferenceError,
+    TextPrediction,
+    TextSignals,
+    reset_text_model_cache,
+)
+from app.core.config import get_settings
 from app.db.models import Attachment, Email, Link, MailAccount
 from app.schemas.verdict import EvidenceItem, Verdict
 from pydantic import ValidationError
@@ -110,7 +118,7 @@ def _codes(verdict: Verdict) -> set[str]:
 def _assert_valid(verdict: Verdict) -> None:
     assert 0.0 <= verdict.score <= 1.0
     assert verdict.label
-    assert verdict.model_version == "rules-v0"
+    assert isinstance(verdict.model_version, str) and verdict.model_version
 
 
 # --- verdict schema and helpers -------------------------------------------------
@@ -230,8 +238,10 @@ def test_text_analyzer_flags_phishing_fixture_with_codes() -> None:
     verdict = TextAnalyzer().analyze(email)
     _assert_valid(verdict)
     assert verdict.status == "ok"
+    assert verdict.model_version == "tfidf-logreg-v1"
     assert verdict.score >= 0.75
     assert verdict.label == "malicious"
+    assert "text_model_score" in _codes(verdict)
     assert {
         "text_urgency_language",
         "text_credential_request",
@@ -251,9 +261,11 @@ def test_text_analyzer_leaves_clean_mail_unflagged() -> None:
     verdict = TextAnalyzer().analyze(clean)
     _assert_valid(verdict)
     assert verdict.status == "ok"
-    assert verdict.score == 0.0
+    assert verdict.model_version == "tfidf-logreg-v1"
+    assert verdict.score < 0.3
     assert verdict.label == "clean"
-    assert verdict.evidence == []
+    assert _codes(verdict) == {"text_model_score"}
+    assert verdict.evidence[0].severity == "info"
 
 
 def test_text_analyzer_skips_empty_mail() -> None:
@@ -262,6 +274,124 @@ def test_text_analyzer_skips_empty_mail() -> None:
     assert verdict.status == "skipped"
     assert verdict.label == "not_applicable"
     assert verdict.score == 0.0
+    assert verdict.model_version == "tfidf-logreg-v1"
+
+
+def test_text_analyzer_missing_model_is_incomplete_never_clean(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("TEXT_MODEL_BACKEND", "baseline")
+    monkeypatch.setenv("TEXT_MODEL_PATH", str(tmp_path / "missing.joblib"))
+    get_settings.cache_clear()
+    reset_text_model_cache()
+    try:
+        verdict = TextAnalyzer().analyze(_email(subject="Hello", body="body text"))
+    finally:
+        get_settings.cache_clear()
+        reset_text_model_cache()
+    assert verdict.status == "failed"
+    assert verdict.label == "incomplete"
+    assert verdict.score == 0.0
+    assert verdict.model_version == "baseline-unavailable"
+    assert _codes(verdict) == {"text_model_unavailable"}
+
+
+def test_text_analyzer_inference_error_is_incomplete_never_clean() -> None:
+    class BrokenModel(TextModel):
+        model_version = "broken-v1"
+        context_chars = 100
+        threshold = 0.5
+
+        def predict(self, text: str) -> TextPrediction:
+            raise TextModelInferenceError("model blew up")
+
+    verdict = TextAnalyzer(model=BrokenModel()).analyze(_email(body="hello team"))
+    assert verdict.status == "failed"
+    assert verdict.label == "incomplete"
+    assert verdict.score == 0.0
+    assert verdict.model_version == "broken-v1"
+    assert _codes(verdict) == {"text_model_inference_error"}
+
+
+def test_text_analyzer_maps_typed_model_signals_to_evidence() -> None:
+    class TypedModel(TextModel):
+        model_version = "laya-test"
+        context_chars = 200
+        threshold = 0.5
+
+        def predict(self, text: str) -> TextPrediction:
+            return TextPrediction(
+                p_malicious=0.91,
+                label="malicious",
+                model_version="laya-test",
+                signals=TextSignals(
+                    is_spam=0.2,
+                    is_phishing=0.91,
+                    category="phishing",
+                    category_probabilities={"ham": 0.05, "spam": 0.1, "phishing": 0.85},
+                    urgency=0.7,
+                    credential_request=0.88,
+                ),
+                chunks=2,
+            )
+
+    verdict = TextAnalyzer(model=TypedModel()).analyze(
+        _email(subject="Verify your account", body="Please confirm the password today.")
+    )
+    assert verdict.status == "ok"
+    assert verdict.model_version == "laya-test"
+    assert verdict.score == pytest.approx(0.91)
+    assert verdict.label == "malicious"
+    codes = _codes(verdict)
+    assert {
+        "text_model_score",
+        "text_q_is_spam",
+        "text_q_is_phishing",
+        "text_q_category",
+        "text_q_urgency",
+        "text_q_credential_request",
+    } <= codes
+    score_item = next(item for item in verdict.evidence if item.code == "text_model_score")
+    assert "model=laya-test" in score_item.detail
+    assert "chunks=2" in score_item.detail
+    category_item = next(item for item in verdict.evidence if item.code == "text_q_category")
+    assert "category=phishing" in category_item.detail
+    assert "0.85" in category_item.detail
+
+
+def test_text_analyzer_uses_laya_adapter_end_to_end() -> None:
+    from app.analyzers.text_model import LayaTextModel
+
+    class FakeAgent:
+        def predict(self, state: str, questions: dict[str, Any]) -> dict[str, Any]:
+            assert "is_phishing" in questions
+            return {
+                "answers": {
+                    "is_spam": {"type": "noul", "noul": 0.1},
+                    "is_phishing": {"type": "noul", "noul": 0.92},
+                    "category": {
+                        "type": "choice",
+                        "choice": "phishing",
+                        "probabilities": {"ham": 0.02, "spam": 0.08, "phishing": 0.9},
+                    },
+                    "urgency": {
+                        "type": "score",
+                        "score": 2.0,
+                        "legend": {"0": "low", "1": "medium", "2": "high"},
+                    },
+                    "credential_request": {"type": "noul", "noul": 0.8},
+                }
+            }
+
+    model = LayaTextModel(agent=FakeAgent(), chunk_chars=40, model_version="laya-fake")
+    verdict = TextAnalyzer(model=model).analyze(
+        _email(subject="Password expires", body="Confirm your password immediately or lose access.")
+    )
+    assert verdict.status == "ok"
+    assert verdict.model_version == "laya-fake"
+    assert verdict.score == pytest.approx(0.92)
+    assert verdict.label == "malicious"
+    assert "text_q_credential_request" in _codes(verdict)
 
 
 # --- link analyzer --------------------------------------------------------------
