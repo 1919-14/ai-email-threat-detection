@@ -56,10 +56,38 @@ def enqueue_email_analysis(email_id: int) -> None:
     analyze_email_task.apply_async(args=[email_id], retry=False)
 
 
+def enqueue_gmail_incremental_sync(account_id: int, history_id: str) -> None:
+    gmail_sync_task.apply_async(args=[account_id, history_id], retry=False)
+
+
+def enqueue_gmail_sync(account_id: int, history_id: str | None = None) -> None:
+    gmail_sync_task.apply_async(args=[account_id, history_id], retry=False)
+
+
+def sync_gmail_account_with_session(
+    session: Session, account_id: int, history_id: str | None = None
+) -> dict[str, Any]:
+    account = session.get(MailAccount, account_id)
+    if account is None:
+        return {"account_id": account_id, "status": "not_found"}
+    from app.gmail.sync import GmailSyncError, GmailSyncService
+
+    try:
+        return GmailSyncService(session).sync_account(account, history_id=history_id).as_dict()
+    except GmailSyncError as exc:
+        logger.error(
+            "gmail_account_sync_failed",
+            extra={"account_id": account_id, "reason": exc.reason},
+        )
+        return {"account_id": account_id, "status": "error", "error": exc.reason}
+
+
 def sync_account_with_session(session: Session, account_id: int) -> dict[str, Any]:
     account = session.get(MailAccount, account_id)
     if account is None:
         return {"account_id": account_id, "status": "not_found"}
+    if (account.provider or "").lower() == "gmail" and account.refresh_token_encrypted:
+        return sync_gmail_account_with_session(session, account_id)
     return dict(sync_account(session, account).as_dict())
 
 
@@ -140,6 +168,31 @@ def sync_account_task(account_id: int) -> dict[str, Any]:
             extra={"account_id": account_id, "error_type": type(exc).__name__},
         )
         return {"account_id": account_id, "status": "error", "error": type(exc).__name__}
+
+
+@celery_app.task(name="app.workers.tasks.gmail_sync")
+def gmail_sync_task(account_id: int, history_id: str | None = None) -> dict[str, Any]:
+    try:
+        with session_scope() as session:
+            return sync_gmail_account_with_session(session, account_id, history_id)
+    except Exception as exc:
+        logger.error(
+            "gmail_sync_task_failed",
+            extra={"account_id": account_id, "error_type": type(exc).__name__},
+        )
+        return {"account_id": account_id, "status": "error", "error": type(exc).__name__}
+
+
+@celery_app.task(name="app.workers.tasks.renew_gmail_watches")
+def renew_gmail_watches_task() -> dict[str, Any]:
+    try:
+        with session_scope() as session:
+            from app.gmail.sync import GmailSyncService
+
+            return GmailSyncService(session).renew_expiring_watches().as_dict()
+    except Exception as exc:
+        logger.error("gmail_watch_renewal_task_failed", extra={"error_type": type(exc).__name__})
+        return {"checked": 0, "renewed": 0, "failed": 0, "error": type(exc).__name__}
 
 
 @celery_app.task(name="app.workers.tasks.parse_email")

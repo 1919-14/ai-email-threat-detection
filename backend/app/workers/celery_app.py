@@ -36,6 +36,10 @@ celery_app.conf.update(
             "task": "app.workers.tasks.sync_all_accounts",
             "schedule": timedelta(minutes=max(1, settings.sync_interval_minutes)),
         },
+        "renew-gmail-watches": {
+            "task": "app.workers.tasks.renew_gmail_watches",
+            "schedule": timedelta(hours=6),
+        },
     },
 )
 

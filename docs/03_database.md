@@ -25,6 +25,7 @@ Use utf8mb4, UTC times, JSON for evidence. Raw mail and files live on volumes, p
   `message_id`, `labels_before`/`labels_after` JSON, `result` (default `ok`), `detail`, `created_at`;
   indexes on user/account/action/created_at. Every mailbox, allowlist, OAuth connect/disconnect and send
   action is recorded here.
+- Migration `0006_p9_gmail_sync`: `email.gmail_message_id`/`gmail_thread_id`/`gmail_label_ids` JSON/`folder` (default `inbox`, unique per account+message id, indexed folder); `gmail_label` per-account label name/ID cache (unique account/name); `gmail_push_event` processed Pub/Sub message IDs for replay suppression.
 - `oauth_state`: single-use server-side OAuth state (`state_hash` CHAR(64) PK, `provider`, `purpose`,
   optional `user_id` FK CASCADE, encrypted PKCE `code_verifier_encrypted`, validated `next_path`,
   `created_at`, `expires_at` indexed). Expired/consumed rows are rejected/deleted.

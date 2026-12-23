@@ -19,6 +19,8 @@ EXPECTED_TABLES = {
     "allowed_sender",
     "mailbox_action_audit",
     "oauth_state",
+    "gmail_label",
+    "gmail_push_event",
 }
 
 EXPECTED_COLUMNS = {
@@ -56,6 +58,10 @@ EXPECTED_COLUMNS = {
         "message_hash",
         "status",
         "parse_error",
+        "gmail_message_id",
+        "gmail_thread_id",
+        "gmail_label_ids",
+        "folder",
     ],
     "sender_geo": [
         "geo_id",
@@ -147,6 +153,15 @@ EXPECTED_COLUMNS = {
         "created_at",
         "expires_at",
     ],
+    "gmail_label": [
+        "label_cache_id",
+        "account_id",
+        "name",
+        "gmail_label_id",
+        "kind",
+        "created_at",
+    ],
+    "gmail_push_event": ["message_id", "account_id", "history_id", "received_at"],
 }
 
 
@@ -192,6 +207,10 @@ def test_columns_match_canonical_schema(migrated_db: Config, db_url: str) -> Non
         "sync_status": {"mail_account"},
         "last_error": {"mail_account"},
         "google_sub": {"analyst"},
+        "gmail_message_id": {"email"},
+        "gmail_thread_id": {"email"},
+        "gmail_label_ids": {"email"},
+        "folder": {"email"},
     }
     engine = create_engine(db_url)
     try:

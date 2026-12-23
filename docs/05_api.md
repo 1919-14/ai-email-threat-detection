@@ -7,6 +7,8 @@ the user id; the old `analyst` role is invalid and migrates to `user`.
 | POST | /auth/login | all |
 | GET | /auth/google/start (302 consent with PKCE/state), GET /auth/google/callback, POST /auth/google/exchange | public (single-use state + PKCE, exchange code) |
 | GET | /gmail/status, POST /gmail/connect, POST /gmail/disconnect | admin, user (own accounts) |
+| POST | /gmail/accounts/{id}/sync | owner/admin (queues Gmail sync) |
+| POST | /gmail/pubsub (shared secret or OIDC JWT verified; Google Pub/Sub push) | public with verification |
 | GET/POST | /accounts, POST /accounts/{id}/sync | admin |
 | GET | /status (queue, services, last sync) | admin |
 | POST | /emails/upload (.eml; per-user upload account) | admin, user |
