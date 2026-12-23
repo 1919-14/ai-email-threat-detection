@@ -1,7 +1,7 @@
 # Phase 7: Explain, feedback, dashboard
 
 ## Tasks
-- [ ] ExplanationService with redaction and caching
+- [x] ExplanationService with redaction and caching
 - [ ] feedback API and export
 - [ ] report detail with evidence and map
 - [ ] admin pages

@@ -11,8 +11,9 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_analyst
 from app.db.base import get_db
 from app.db.models import Analyst
+from app.explanations.service import ExplanationService, get_explanation_service
 from app.reports.read import get_report_detail, list_reports
-from app.schemas.report import ReportDetailOut, ReportListOut
+from app.schemas.report import ExplanationOut, ReportDetailOut, ReportListOut
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -55,3 +56,21 @@ def get_report_endpoint(
     if detail is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found")
     return detail
+
+
+@router.post("/{report_id}/explain", response_model=ExplanationOut)
+def explain_report_endpoint(
+    report_id: int,
+    _analyst: Analyst = Depends(require_analyst),
+    service: ExplanationService = Depends(get_explanation_service),
+) -> ExplanationOut:
+    result = service.explain(report_id)
+    if result is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found")
+    return ExplanationOut(
+        report_id=result.report_id,
+        explanation_text=result.explanation_text,
+        llm_model=result.llm_model,
+        cached=result.cached,
+        created_at=result.created_at,
+    )
