@@ -176,6 +176,32 @@ function mockApi(options: { exchangeError?: boolean } = {}) {
     if (url.startsWith('/api/v1/reports')) {
       return jsonResponse({ items: [], total: 0, limit: 20, offset: 0 });
     }
+    if (url === '/api/v1/soc/overview') {
+      return jsonResponse({
+        emails_total: 0,
+        emails_processed: 0,
+        reports_total: 0,
+        incomplete_reports: 0,
+        high_critical: 0,
+        inbox: 0,
+        special_queue: 0,
+        verified: 0,
+        quarantined: 0,
+        spam: 0,
+        custom_folders: 0,
+        allowlisted: 0,
+        failed_modules: 0,
+        accounts_total: 0,
+        gmail_connected: 0,
+        sync_errors: 0,
+        watch_active: 0,
+        audit_events: 0,
+        last_sync: null,
+      });
+    }
+    if (url.startsWith('/api/v1/soc/threats')) {
+      return jsonResponse({ items: [], total: 0, limit: 15, offset: 0 });
+    }
     return jsonResponse({ detail: 'Not found' }, 404);
   });
 }
@@ -362,5 +388,60 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: /^admin$/i })).not.toBeInTheDocument();
     const layout = screen.getByTestId('mail-layout');
     expect(within(layout).queryByText('Control room')).not.toBeInTheDocument();
+  });
+
+  it('hides the SOC toggle for regular users and blocks the SOC route', async () => {
+    window.localStorage.setItem('aetd.token', 'user-token');
+    window.localStorage.setItem('aetd.user', JSON.stringify(userPayload));
+    window.location.hash = '#/soc';
+    const fetchMock = mockApi();
+    render(<App />);
+
+    await waitFor(() =>
+      expect(screen.getByText(/SOC access required/i)).toBeInTheDocument(),
+    );
+    expect(screen.queryByTestId('soc-toggle')).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      '/api/v1/soc/overview',
+      expect.anything(),
+    );
+  });
+
+  it('lets an admin toggle into the SOC view and back to the inbox', async () => {
+    const adminPayload = {
+      analyst_id: 1,
+      name: 'Ada Admin',
+      email: 'admin@example.org',
+      role: 'admin',
+    };
+    window.localStorage.setItem('aetd.token', 'admin-token');
+    window.localStorage.setItem('aetd.user', JSON.stringify(adminPayload));
+    window.location.hash = '#/inbox';
+    const fetchMock = mockApi();
+    const user = userEvent.setup();
+    render(<App />);
+
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: /^inbox$/i })).toBeInTheDocument(),
+    );
+    const toggle = screen.getByTestId('soc-toggle');
+    expect(toggle).toHaveTextContent(/SOC view/i);
+    await user.click(toggle);
+    await waitFor(() => expect(screen.getByTestId('soc-dashboard')).toBeInTheDocument());
+    expect(window.location.hash).toBe('#/soc');
+    expect(screen.getByRole('heading', { level: 1, name: /SOC control room/i })).toBeInTheDocument();
+    expect(screen.getByTestId('soc-toggle')).toHaveTextContent(/Back to inbox/i);
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/soc/overview',
+      expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: 'Bearer admin-token' }),
+      }),
+    );
+
+    await user.click(screen.getByTestId('soc-toggle'));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: /^inbox$/i })).toBeInTheDocument(),
+    );
+    expect(window.location.hash).toBe('#/inbox');
   });
 });

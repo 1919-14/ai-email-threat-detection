@@ -80,6 +80,7 @@ export function MailLayout({
   const gmailJustConnected = parsed.params.get('gmail') === 'connected';
   const onAllowlistPage = parsed.path === '/allowlist';
   const onAdminPage = parsed.path === '/admin';
+  const onSocPage = parsed.path === '/soc' || parsed.path.startsWith('/soc/');
   const searchRef = useRef<HTMLInputElement>(null);
   const [folders, setFolders] = useState<FolderOut[] | null>(null);
   const [foldersError, setFoldersError] = useState<string | null>(null);
@@ -272,6 +273,22 @@ export function MailLayout({
             <span className="font-heading">{user.name || user.email}</span>
             <span className="text-pencil/55">({user.role})</span>
           </span>
+          {user.role === 'admin' && (
+            <WobblyButton
+              type="button"
+              variant={onSocPage ? 'primary' : 'secondary'}
+              className="h-10 px-3 text-sm"
+              onClick={() => navigate(onSocPage ? '/inbox' : '/soc')}
+              data-testid="soc-toggle"
+            >
+              {onSocPage ? (
+                <Inbox size={16} strokeWidth={2.5} aria-hidden="true" />
+              ) : (
+                <ShieldCheck size={16} strokeWidth={2.5} aria-hidden="true" />
+              )}
+              {onSocPage ? 'Back to inbox' : 'SOC view'}
+            </WobblyButton>
+          )}
           {user.role === 'admin' && (
             <WobblyButton
               type="button"

@@ -17,6 +17,7 @@ from app.api import (
     reference_pages,
     reports,
     send,
+    soc,
     status,
 )
 
@@ -31,6 +32,7 @@ api_router.include_router(emails.router)
 api_router.include_router(actions.router)
 api_router.include_router(send.router)
 api_router.include_router(allowlist.router)
+api_router.include_router(soc.router)
 api_router.include_router(reports.router)
 api_router.include_router(feedback.router)
 api_router.include_router(reference_pages.router)

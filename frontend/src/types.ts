@@ -277,3 +277,98 @@ export interface AllowlistCreate {
   value: string;
   note?: string | null;
 }
+
+export interface SocOverview {
+  emails_total: number;
+  emails_processed: number;
+  reports_total: number;
+  incomplete_reports: number;
+  high_critical: number;
+  inbox: number;
+  special_queue: number;
+  verified: number;
+  quarantined: number;
+  spam: number;
+  custom_folders: number;
+  allowlisted: number;
+  failed_modules: number;
+  accounts_total: number;
+  gmail_connected: number;
+  sync_errors: number;
+  watch_active: number;
+  audit_events: number;
+  last_sync: string | null;
+}
+
+export interface SocThreat {
+  report_id: number;
+  email_id: number;
+  subject: string | null;
+  sender: string | null;
+  received_at: string | null;
+  created_at: string;
+  risk_score: number;
+  risk_level: RiskLevel;
+  is_incomplete: boolean;
+  folder: string;
+  owner_email: string | null;
+  account_address: string | null;
+}
+
+export interface SocThreatListOut {
+  items: SocThreat[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface SocThreatQuery {
+  level?: RiskLevel;
+  date_from?: string;
+  date_to?: string;
+  folder?: string;
+  incomplete?: boolean;
+  search?: string;
+  owner_email?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface SocAccountHealth {
+  account_id: number;
+  provider: string;
+  address: string;
+  auth_type: string;
+  status: string;
+  owner_user_id: number | null;
+  owner_email: string | null;
+  last_sync: string | null;
+  sync_status: string;
+  last_error: string | null;
+  watch_expires_at: string | null;
+  watch_active: boolean;
+  token_expires_at: string | null;
+  has_gmail_tokens: boolean;
+}
+
+export interface SocAuditOut {
+  audit_id: number;
+  user_id: number | null;
+  user_email: string | null;
+  account_id: number | null;
+  account_address: string | null;
+  action: string;
+  message_id: string | null;
+  labels_before: string[];
+  labels_after: string[];
+  result: string;
+  detail: string | null;
+  created_at: string;
+}
+
+export interface SocAuditListOut {
+  items: SocAuditOut[];
+  total: number;
+  limit: number;
+  offset: number;
+}
