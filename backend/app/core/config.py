@@ -53,7 +53,17 @@ class Settings(BaseSettings):
     demo_samples_dir: str = "/samples"
 
     # External services (names only in logs!)
-    llm_provider: str = "groq"
+    # Primary LLM is DeepSeek via TokenRouter; Groq remains the fallback chain.
+    llm_provider: str = "deepseek"
+    deepseek_api_key: str = ""
+    deepseek_api_base_url: str = "https://api.tokenrouter.com/v1"
+    deepseek_model_explain: str = "deepseek/deepseek-v4.1-flash-1214-free"
+    deepseek_model_agent: str = "deepseek/deepseek-v4.1-flash-1214-free"
+    # Reasoning/thinking control ("low", "off"/"none", "medium", "high", or empty).
+    deepseek_reasoning_effort: str = "low"
+    # Allow slow first token / thinking; fallback Groq uses its own shorter timeout.
+    deepseek_explain_timeout_seconds: float = 60.0
+    deepseek_explain_max_tokens: int = 2000
     groq_api_key: str = ""
     groq_api_base_url: str = "https://api.groq.com/openai/v1"
     groq_model_explain: str = "openai/gpt-oss-120b"
@@ -130,7 +140,7 @@ class Settings(BaseSettings):
     # Bounded link agent (Groq gpt-oss); offline/no-key runs deterministic tools.
     link_agent_enabled: bool = True
     link_agent_max_steps: int = 6
-    link_agent_timeout_seconds: float = 30.0
+    link_agent_timeout_seconds: float = 60.0
     link_code_classifier_enabled: bool = False
 
     # Storage

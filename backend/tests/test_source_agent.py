@@ -623,7 +623,7 @@ def test_agent_max_steps_and_time_limits_are_enforced() -> None:
     )
     agent = GroqLinkAgent(client=client, max_steps=100, timeout_seconds=999)
     assert agent.max_steps == 6
-    assert agent.timeout_seconds == 30.0
+    assert agent.timeout_seconds == 60.0
     result = agent.run("https://example.org/", toolbox)
     assert result.llm_calls == 6
     assert result.steps == 6
@@ -724,6 +724,83 @@ def test_http_groq_client_maps_errors_and_success(monkeypatch: pytest.MonkeyPatc
                 api_key="k", transport=httpx.MockTransport(lambda r, resp=response: resp)
             ).chat_completion(model="m", messages=[], tools=[], timeout=1)
         assert excinfo.value.reason == "invalid_response"
+
+
+def test_link_agent_deepseek_primary_falls_back_to_groq() -> None:
+    from app.analyzers.link_agent import FallbackGroqClient, _LinkProvider
+    from app.core.llm import clear_provider_cooldown
+
+    class FailingClient:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def chat_completion(self, **_kwargs: Any) -> dict[str, Any]:
+            self.calls += 1
+            raise GroqError("timeout")
+
+    class WorkingClient:
+        def __init__(self) -> None:
+            self.calls = 0
+            self.models: list[str] = []
+
+        def chat_completion(self, *, model: str, **_kwargs: Any) -> dict[str, Any]:
+            self.calls += 1
+            self.models.append(model)
+            return {"choices": [{"message": {"role": "assistant", "content": "ok"}}]}
+
+    clear_provider_cooldown()
+    try:
+        primary = FailingClient()
+        fallback = WorkingClient()
+        wrapper = FallbackGroqClient(
+            [
+                _LinkProvider("deepseek", primary, "deepseek/deepseek-v4.1-flash-1214-free"),
+                _LinkProvider("groq", fallback, "openai/gpt-oss-20b"),
+            ]
+        )
+        data = wrapper.chat_completion(model="ignored", messages=[], tools=[], timeout=5)
+        assert data["choices"][0]["message"]["content"] == "ok"
+        assert primary.calls == 1
+        assert fallback.calls == 1
+        assert fallback.models == ["openai/gpt-oss-20b"]
+        assert wrapper.last_provider == "groq"
+        # DeepSeek failure is cooled down: the next call goes straight to Groq.
+        wrapper.chat_completion(model="ignored", messages=[], tools=[], timeout=5)
+        assert primary.calls == 1
+        assert fallback.calls == 2
+    finally:
+        clear_provider_cooldown()
+
+
+def test_deepseek_agent_client_sends_reasoning_effort_and_falls_back_on_400() -> None:
+    bodies: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        bodies.append(body)
+        if len(bodies) == 1:
+            return httpx.Response(400, json={"error": "unknown field reasoning_effort"})
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"role": "assistant", "content": "ok"}}]},
+        )
+
+    client = HttpGroqClient(
+        api_key="ds-key",
+        base_url="https://api.tokenrouter.com/v1",
+        reasoning_effort="low",
+        transport=httpx.MockTransport(handler),
+    )
+    data = client.chat_completion(
+        model="deepseek/deepseek-v4.1-flash-1214-free",
+        messages=[{"role": "user", "content": "hi"}],
+        tools=[],
+        timeout=60,
+    )
+    assert data["choices"][0]["message"]["content"] == "ok"
+    assert bodies[0]["reasoning_effort"] == "low"
+    assert "reasoning_effort" not in bodies[1]
+    assert bodies[0]["model"] == "deepseek/deepseek-v4.1-flash-1214-free"
 
 
 @pytest.mark.live

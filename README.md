@@ -214,7 +214,7 @@ canonical schema is `06_er_canonical.png` + `db/schema.sql`.
                                           │ renderer     │  │ doc/eicar/YARA │
                                           └──────────────┘  └────────────────┘
  External boundaries: Gmail API + Google OAuth/PubSub (or local mock-google),
- optional Groq explainer/agent, optional VirusTotal hash-only lookup, GeoLite2.
+ DeepSeek (TokenRouter) explainer/agent with Groq fallback, optional VirusTotal hash-only lookup, GeoLite2.
 ```
 
 ### Services (Docker Compose)
@@ -284,7 +284,7 @@ Ingest (Gmail sync / .eml upload / IMAP / EML folder)
         high/critical spam-style -> Spam | medium/pending -> Inbox
   -> Successful compose/reply saves a read copy in the local Sent folder (To + editable subject)
   -> Reader: content first, collapsed Forensic Diagnosis X-Ray (score/category + logo),
-     expandable plain-English findings + technical details; Explain on click (cached Groq)
+     expandable plain-English findings + technical details; Explain on click (cached DeepSeek, Groq fallback)
 ```
 
 ### Consumer email ecosystem features
@@ -400,7 +400,7 @@ DEMO_ANALYST_PASSWORD=analyst-demo-password
 ```
 
 Optional keys (all optional for the offline demo; missing checks show unavailable/INCOMPLETE, never
-safe): `GROQ_API_KEY`, `VIRUSTOTAL_API_KEY`, `TEXT_MODEL_BACKEND=laya` + Laya runtime, Google OAuth
+safe): `DEEPSEEK_API_KEY` (DeepSeek via TokenRouter primary), `GROQ_API_KEY` (fallback), `VIRUSTOTAL_API_KEY`, `TEXT_MODEL_BACKEND=laya` + Laya runtime, Google OAuth
 settings (`GOOGLE_*`, `GMAIL_*`; see `docs/12_google_integration.md`). Never commit `.env`.
 
 ### 3. Start the full stack

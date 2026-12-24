@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import httpx
 import pytest
 from app.api import reports as reports_api
@@ -467,6 +469,11 @@ def test_explanation_config_defaults() -> None:
     assert settings.groq_explain_timeout_seconds == 15.0
     assert settings.groq_explain_max_attempts == 2
     assert settings.groq_explain_backoff_seconds == 0.5
+    assert settings.llm_provider == "deepseek"
+    assert settings.deepseek_api_base_url == "https://api.tokenrouter.com/v1"
+    assert settings.deepseek_model_explain == "deepseek/deepseek-v4.1-flash-1214-free"
+    assert settings.deepseek_reasoning_effort == "low"
+    assert settings.deepseek_explain_timeout_seconds == 60.0
 
 
 def test_build_evidence_payload_redacts_and_limits_evidence() -> None:
@@ -499,3 +506,93 @@ def test_build_evidence_payload_redacts_and_limits_evidence() -> None:
     assert len(payload["modules"][0]["evidence"]) == 8
     assert "alice@example.com" not in payload["summary"]
     assert "secret" not in str(payload["modules"][0]["evidence"])
+
+
+def test_deepseek_explain_client_sends_reasoning_effort_and_falls_back_on_400() -> None:
+    bodies: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content.decode("utf-8")))
+        if len(bodies) == 1:
+            return httpx.Response(400, json={"error": "unknown reasoning_effort"})
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+
+    client = HttpGroqExplainClient(
+        api_key="ds-key",
+        base_url="https://api.tokenrouter.com/v1",
+        reasoning_effort="low",
+        max_tokens=2000,
+        transport=httpx.MockTransport(handler),
+    )
+    text = client.complete(
+        model="deepseek/deepseek-v4.1-flash-1214-free",
+        messages=[{"role": "user", "content": "hi"}],
+        timeout=60,
+    )
+    assert text == "ok"
+    assert bodies[0]["reasoning_effort"] == "low"
+    assert bodies[0]["max_tokens"] == 2000
+    assert "reasoning_effort" not in bodies[1]
+
+
+def test_explanation_service_falls_back_from_deepseek_to_groq(
+    db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.core.llm import clear_provider_cooldown
+    from app.explanations import service as explain_service_module
+
+    class FailingDeepSeek:
+        def __init__(self, **_kwargs: object) -> None:
+            self.calls = 0
+
+        def complete(self, *, model: str, messages: list[dict[str, str]], timeout: float) -> str:
+            self.calls += 1
+            raise ExplanationGroqError("timeout")
+
+    class WorkingGroq:
+        def __init__(self, **_kwargs: object) -> None:
+            self.calls = 0
+            self.models: list[str] = []
+
+        def complete(self, *, model: str, messages: list[dict[str, str]], timeout: float) -> str:
+            self.calls += 1
+            self.models.append(model)
+            return "DeepSeek was down, Groq explained this."
+
+    created: list[object] = []
+
+    class Factory:
+        def __new__(cls, **kwargs: object) -> object:
+            instance: object
+            if kwargs.get("base_url") == "https://api.tokenrouter.com/v1":
+                instance = FailingDeepSeek(**kwargs)
+            else:
+                instance = WorkingGroq(**kwargs)
+            created.append(instance)
+            return instance
+
+    monkeypatch.setattr(explain_service_module, "HttpGroqExplainClient", Factory)
+    clear_provider_cooldown()
+    try:
+        settings = Settings(
+            _env_file=None,
+            llm_provider="deepseek",
+            deepseek_api_key="ds-key",
+            groq_api_key="groq-key",
+            groq_explain_max_attempts=1,
+        )
+        service = ExplanationService(
+            db_session,
+            settings=settings,
+            sleep=lambda _s: None,
+            backoff_seconds=0.0,
+        )
+        text, model_used = service._call_model([{"role": "user", "content": "hi"}])
+        assert text == "DeepSeek was down, Groq explained this."
+        assert model_used == settings.groq_model_explain
+        assert any(isinstance(item, FailingDeepSeek) for item in created)
+        groq = next(item for item in created if isinstance(item, WorkingGroq))
+        assert groq.calls == 1
+        assert groq.models == [settings.groq_model_explain]
+    finally:
+        clear_provider_cooldown()

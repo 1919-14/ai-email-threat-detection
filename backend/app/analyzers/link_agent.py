@@ -29,11 +29,16 @@ from app.analyzers.link_checks import LinkCheckReport
 from app.analyzers.source import CodeClassifier, SourceFinding, analyze_source
 from app.analyzers.visual import ReferenceImage, VisualMatcher
 from app.core.config import get_settings
+from app.core.llm import (
+    mark_provider_failed,
+    provider_chain,
+    provider_in_cooldown,
+)
 
 logger = logging.getLogger(__name__)
 
 MAX_AGENT_STEPS = 6
-MAX_AGENT_SECONDS = 30.0
+MAX_AGENT_SECONDS = 60.0
 MAX_TOOL_RESULT_CHARS = 4000
 MAX_SUMMARY_CHARS = 1200
 UNTRUSTED_OPEN = "<untrusted_tool_data>"
@@ -156,11 +161,13 @@ class HttpGroqClient:
         *,
         base_url: str | None = None,
         transport: httpx.BaseTransport | None = None,
+        reasoning_effort: str | None = None,
     ) -> None:
         settings = get_settings()
         self._api_key = api_key if api_key is not None else settings.groq_api_key
         self._base_url = (base_url or settings.groq_api_base_url).rstrip("/")
         self._transport = transport
+        self._reasoning_effort = reasoning_effort
 
     def chat_completion(
         self,
@@ -174,23 +181,36 @@ class HttpGroqClient:
             raise GroqError("api_key_missing")
         if timeout <= 0:
             raise GroqError("timeout")
-        payload = {
+        payload: dict[str, Any] = {
             "model": model,
             "messages": messages,
             "tools": tools,
             "tool_choice": "auto",
             "temperature": 0,
         }
+        if self._reasoning_effort:
+            payload["reasoning_effort"] = self._reasoning_effort
+        headers = {
+            "Authorization": f"Bearer {self._api_key}",
+            "Content-Type": "application/json",
+        }
         try:
             with httpx.Client(timeout=timeout, transport=self._transport) as client:
                 response = client.post(
                     f"{self._base_url}/chat/completions",
-                    headers={
-                        "Authorization": f"Bearer {self._api_key}",
-                        "Content-Type": "application/json",
-                    },
+                    headers=headers,
                     json=payload,
                 )
+                if response.status_code == 400 and "reasoning_effort" in payload:
+                    # Retry without the optional thinking hint if a gateway rejects it.
+                    fallback_payload = {
+                        key: value for key, value in payload.items() if key != "reasoning_effort"
+                    }
+                    response = client.post(
+                        f"{self._base_url}/chat/completions",
+                        headers=headers,
+                        json=fallback_payload,
+                    )
         except httpx.TimeoutException as exc:
             raise GroqError("timeout") from exc
         except httpx.HTTPError as exc:
@@ -550,6 +570,70 @@ def _extract_message(response: Mapping[str, Any]) -> dict[str, Any]:
     return message
 
 
+@dataclass(frozen=True)
+class _LinkProvider:
+    name: str
+    client: GroqClient
+    model: str
+
+
+class FallbackGroqClient:
+    """Try DeepSeek (TokenRouter) first, then Groq, for each chat-completion call."""
+
+    def __init__(self, providers: Sequence[_LinkProvider]) -> None:
+        self._providers = tuple(providers)
+        self.last_provider: str | None = None
+        self.last_model: str | None = None
+
+    def chat_completion(
+        self,
+        *,
+        model: str,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        timeout: float,
+    ) -> dict[str, Any]:
+        last_error: GroqError | None = None
+        for index, provider in enumerate(self._providers):
+            if provider_in_cooldown(provider.name):
+                logger.info("link_agent_provider_cooldown", extra={"provider": provider.name})
+                last_error = GroqError("provider_cooldown")
+                continue
+            try:
+                data = provider.client.chat_completion(
+                    model=provider.model,
+                    messages=messages,
+                    tools=tools,
+                    timeout=timeout,
+                )
+            except GroqError as exc:
+                last_error = exc
+                if exc.reason != "api_key_missing":
+                    mark_provider_failed(provider.name)
+                logger.info(
+                    "link_agent_provider_failed",
+                    extra={"provider": provider.name, "reason": exc.reason},
+                )
+                continue
+            except Exception as exc:
+                last_error = GroqError("provider_error")
+                mark_provider_failed(provider.name)
+                logger.info(
+                    "link_agent_provider_error",
+                    extra={"provider": provider.name, "error_type": type(exc).__name__},
+                )
+                continue
+            if index > 0:
+                logger.info(
+                    "link_agent_llm_fallback",
+                    extra={"provider": provider.name, "from": self._providers[0].name},
+                )
+            self.last_provider = provider.name
+            self.last_model = provider.model
+            return data
+        raise last_error or GroqError("unavailable")
+
+
 class GroqLinkAgent:
     """Bounded tool-calling agent with deterministic fixed-sequence fallback."""
 
@@ -579,9 +663,28 @@ class GroqLinkAgent:
         if self._client is not None:
             return self._client
         settings = get_settings()
-        if not settings.link_agent_enabled or not settings.groq_api_key:
+        if not settings.link_agent_enabled:
             return None
-        return HttpGroqClient(api_key=settings.groq_api_key)
+        providers: list[_LinkProvider] = []
+        for cfg in provider_chain(settings):
+            if not cfg.api_key:
+                continue
+            if provider_in_cooldown(cfg.name):
+                continue
+            providers.append(
+                _LinkProvider(
+                    name=cfg.name,
+                    client=HttpGroqClient(
+                        api_key=cfg.api_key,
+                        base_url=cfg.base_url,
+                        reasoning_effort=cfg.reasoning_effort,
+                    ),
+                    model=cfg.model_agent or self._model,
+                )
+            )
+        if not providers:
+            return None
+        return FallbackGroqClient(providers)
 
     def run(self, url: str, toolbox: LinkToolBox) -> AgentResult:
         toolbox._clock = self._clock
@@ -697,6 +800,7 @@ __all__ = [
     "UNTRUSTED_CLOSE",
     "UNTRUSTED_OPEN",
     "AgentResult",
+    "FallbackGroqClient",
     "GroqClient",
     "GroqError",
     "GroqLinkAgent",
