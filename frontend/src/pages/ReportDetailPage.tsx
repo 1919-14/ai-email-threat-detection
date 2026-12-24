@@ -6,9 +6,11 @@ import {
   MessageSquare,
   Paperclip,
   RefreshCw,
+  Reply,
   Sparkles,
 } from 'lucide-react';
 import { ApiError, explainReport, fetchReport, submitFeedback } from '../api';
+import { ComposeModal } from '../components/ComposeModal';
 import { IncompleteBanner } from '../components/IncompleteBanner';
 import { ModuleCard } from '../components/ModuleCard';
 import { RiskBadge } from '../components/RiskBadge';
@@ -68,6 +70,8 @@ export function ReportDetailPage({
   const [feedbackBusy, setFeedbackBusy] = useState(false);
   const [feedbackNotice, setFeedbackNotice] = useState<string | null>(null);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
+  const [replyOpen, setReplyOpen] = useState(false);
+  const [replyNotice, setReplyNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -213,6 +217,26 @@ export function ReportDetailPage({
                       style={{ borderRadius: wobblySm }}
                     >
                       INCOMPLETE
+                    </span>
+                  )}
+                  {detail.email.gmail_thread_id && (
+                    <WobblyButton
+                      type="button"
+                      variant="secondary"
+                      className="h-10 px-4 text-base"
+                      onClick={() => setReplyOpen(true)}
+                    >
+                      <Reply size={18} strokeWidth={2.5} aria-hidden="true" />
+                      Reply
+                    </WobblyButton>
+                  )}
+                  {replyNotice && (
+                    <span
+                      role="status"
+                      className="border-2 border-dashed border-ballpoint bg-paper px-2 py-1 font-body text-sm text-ballpoint"
+                      style={{ borderRadius: wobblySm }}
+                    >
+                      {replyNotice}
                     </span>
                   )}
                 </div>
@@ -615,6 +639,18 @@ export function ReportDetailPage({
           </article>
         )}
       </div>
+      {replyOpen && detail && (
+        <ComposeModal
+          token={token}
+          mode="reply"
+          replyEmailId={detail.email.email_id}
+          replyTo={detail.email.sender}
+          replySubject={detail.email.subject}
+          onClose={() => setReplyOpen(false)}
+          onUnauthorized={onUnauthorized}
+          onSent={(result) => setReplyNotice(`Reply sent to Gmail (id ${result.message_id}).`)}
+        />
+      )}
     </div>
   );
 }

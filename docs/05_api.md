@@ -9,6 +9,7 @@ the user id; the old `analyst` role is invalid and migrates to `user`.
 | GET | /gmail/status, POST /gmail/connect, POST /gmail/disconnect | admin, user (own accounts) |
 | POST | /gmail/accounts/{id}/sync | owner/admin (queues Gmail sync) |
 | GET | /allowlist (own entries; admin oversight all), POST /allowlist ({kind?: email\|domain, value, note?}), DELETE /allowlist/{id} (own only) | admin, user |
+| POST | /emails/compose ({to, cc?, bcc?, subject?, body, attachments?, confirmed:true}); /emails/{id}/reply ({body, attachments?, confirmed:true}) — explicit user action only, audited | admin, user (own Gmail) |
 | GET | /folders (standard + custom folder counts; scoped) | admin, user |
 | POST | /emails/{id}/quarantine, /verify, /unquarantine, /mark-spam, /move ({folder}) | owner/admin (approved Gmail modify + audit; 503 retryable on failure) |
 | POST | /gmail/pubsub (shared secret or OIDC JWT verified; Google Pub/Sub push) | public with verification |

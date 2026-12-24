@@ -16,6 +16,7 @@ from app.api import (
     health,
     reference_pages,
     reports,
+    send,
     status,
 )
 
@@ -28,6 +29,7 @@ api_router.include_router(accounts.router)
 api_router.include_router(status.router)
 api_router.include_router(emails.router)
 api_router.include_router(actions.router)
+api_router.include_router(send.router)
 api_router.include_router(allowlist.router)
 api_router.include_router(reports.router)
 api_router.include_router(feedback.router)

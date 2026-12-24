@@ -5,7 +5,7 @@
 - [x] P9.3 Gmail sync + Pub/Sub webhook + watch renewal
 - [x] P9.4 Gmail labels/folders + routing
 - [x] P9.5 Special Queue allowlist + pre-inference bypass
-- [ ] P9.6 Explicit-action compose/reply/send
+- [x] P9.6 Explicit-action compose/reply/send
 - [ ] P9.7 Consumer inbox/reader + Forensic Diagnosis X-Ray
 - [ ] P9.8 SOC view toggle + SOC dashboard
 - [ ] P9.9 Simulator, e2e, GCP docs, hardening

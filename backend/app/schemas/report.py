@@ -83,6 +83,7 @@ class EmailDetailOut(EmailListItem):
     header_anomalies: list[HeaderAnomalyOut] = []
     links: list[LinkOut] = []
     attachments: list[AttachmentOut] = []
+    gmail_thread_id: str | None = None
 
 
 class EvidenceOut(BaseModel):
