@@ -1,5 +1,9 @@
 # MailSketch — AI-Powered Email Threat Detection, Geolocation & Forensic Intelligence
 
+<p align="center">
+  <img src="docs/brand/mailsketch-logo.png" alt="MailSketch logo — AI email threat detection and forensic inbox" width="520">
+</p>
+
 MailSketch (the AI-Powered Email Threat Detection, Geolocation & Forensic Intelligence Platform) is a
 complete consumer email-security workspace with a hand-drawn sketch theme. Customers and the owner/SOC
 admin sign in with Google (the configured `ADMIN_EMAIL` Google account gets the admin role), connect their Gmail through Google OAuth 2.0, and use a Gmail-like inbox
@@ -11,6 +15,13 @@ explainable 0–100 risk score and a saved forensic report; AI automatically rou
 > Team: V S S K Sai Narayana, Sujeet Sahni, Sujeet Jaiswal.
 
 ## Screenshots (actual app, captured with Playwright)
+
+Brand assets: [`docs/brand/mailsketch-logo.svg`](docs/brand/mailsketch-logo.svg) /
+[`mailsketch-logo.png`](docs/brand/mailsketch-logo.png) (horizontal wordmark),
+[`mailsketch-icon.png`](docs/brand/mailsketch-icon.png) (app icon) and
+[`frontend/public/favicon.svg`](frontend/public/favicon.svg) (favicon, with PNG fallbacks
+`favicon-32.png` / `apple-touch-icon.png`). Regenerate PNGs with
+`node scripts/render_brand_assets.mjs`.
 
 All screenshots were captured from the running Docker stack using
 `frontend/scripts/capture_screenshots.mjs` (`npx playwright` / Chromium) with synthetic demo and mock

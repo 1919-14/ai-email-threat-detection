@@ -9,7 +9,6 @@ import {
   Folder,
   Inbox,
   LogOut,
-  Mail,
   PenLine,
   RefreshCw,
   Search,
@@ -281,12 +280,11 @@ export function MailLayout({
           className="flex items-center gap-2 focus-visible:ring-2 focus-visible:ring-ballpoint/40"
           aria-label="MailSketch home"
         >
-          <span
-            className="flex h-10 w-10 -rotate-3 items-center justify-center border-[3px] border-white/80 bg-postit text-pencil shadow-sketch-sm"
-            style={{ borderRadius: '60% 40% 55% 45% / 45% 55% 40% 60%' }}
-          >
-            <Mail strokeWidth={2.5} aria-hidden="true" />
-          </span>
+          <img
+            src="/favicon.svg"
+            alt=""
+            className="h-11 w-11 -rotate-3 rounded-xl shadow-sketch-sm"
+          />
           <span className="font-heading text-2xl leading-none text-[var(--chrome-text)]">
             MailSketch
           </span>
