@@ -1,8 +1,8 @@
 # MailSketch — AI-Powered Email Threat Detection, Geolocation & Forensic Intelligence
 
 MailSketch (the AI-Powered Email Threat Detection, Geolocation & Forensic Intelligence Platform) is a
-complete consumer email-security workspace with a hand-drawn sketch theme. Customers sign in with Google
-(optional owner/SOC password), connect their Gmail through Google OAuth 2.0, and use a Gmail-like inbox
+complete consumer email-security workspace with a hand-drawn sketch theme. Customers and the owner/SOC
+admin sign in with Google (the configured `ADMIN_EMAIL` Google account gets the admin role), connect their Gmail through Google OAuth 2.0, and use a Gmail-like inbox
 while four independent analyzers inspect wording, links, images and documents. Every email becomes one
 explainable 0–100 risk score and a saved forensic report; AI automatically routes mail into
 **AI-Quarantine**, **Spam**, **AI-Verified**, **Special Queue** or Inbox.
@@ -23,7 +23,7 @@ CAPTURE_ADMIN_EMAIL=owner@example.com CAPTURE_ADMIN_PASSWORD=<password> \
   node frontend/scripts/capture_screenshots.mjs
 ```
 
-| Login (Google OAuth + owner fallback) | Inbox (dark contrast, unread/read, filters) |
+| Login (Google OAuth only) | Inbox (dark contrast, unread/read, filters) |
 |---|---|
 | ![Login](docs/screenshots/login.png) | ![Inbox](docs/screenshots/inbox.png) |
 
@@ -235,7 +235,8 @@ canonical schema is `06_er_canonical.png` + `db/schema.sql`.
 ### Roles and access model
 
 - **`admin`** = only the owner: admin workspace, global SOC dashboard/APIs (`/api/v1/soc/*`), feedback
-  export and the "SOC view" toggle. Password login remains for the owner/SOC; Gmail still connects
+  export and the "SOC view" toggle. Sign-in is Google-only in the UI; the Google account whose email
+  matches `ADMIN_EMAIL` gets the `admin` role (all other Google users are `user`). Gmail connects
   through Google OAuth only.
 - **`user`** = every customer: own mailbox, emails, reports, folders/actions, allowlist, compose/reply
   and trusted senders only. Cross-user email/report/action access returns 404; SOC/admin APIs return 403.
@@ -426,8 +427,9 @@ docker compose exec -T api python -m app.demo
 - API docs: <http://127.0.0.1:8000/docs>
 - Login options:
   - **Sign in with Google** (real Google after step 5, or the simulator in step 6)
-  - **Sign in with password** for the owner/SOC admin or the seeded demo customer
-    (`analyst@aetd.local` / `DEMO_ANALYST_PASSWORD` after `app.demo`; change it outside local demos).
+  - Sign in with your Google account (the configured `ADMIN_EMAIL` account receives admin/SOC access).
+  The login page has no email/password form; the backend `/api/v1/auth/login` remains only for automated
+  tests/e2e tooling.
 - Consumer flow: Inbox filters/search → open a message (content first, Forensic Diagnosis collapsed;
   click View report) → Reply/Compose with attachments and suggestions → Always allow sender/domain →
   Quarantine/Mark spam → Trusted senders → Settings theme/preferences → sidebar **Analyse custom mail**
@@ -530,7 +532,7 @@ TEXT_MODEL_BACKEND=baseline
 Google redirect URI for dev server on port 5173 is
 `http://127.0.0.1:5173/api/v1/auth/google/callback` with `FRONTEND_BASE_URL=http://127.0.0.1:5173`
 (Vite proxies `/api` to the backend). If using real Google credentials locally, add that redirect URI in
-Google Cloud Console; otherwise use the simulator or password login.
+Google Cloud Console; otherwise use the simulator (mock Google sign-in).
 
 ### 4. Backend (run commands from the repository root)
 

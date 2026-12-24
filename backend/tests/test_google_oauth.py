@@ -310,6 +310,56 @@ def test_google_login_callback_exchange_and_state_replay_rejected(
         get_settings.cache_clear()
 
 
+def test_google_login_promotes_configured_admin_email(
+    api_client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    owner_email = "owner.google@example.com"
+    monkeypatch.setenv("ADMIN_EMAIL", owner_email)
+    _configure_google(monkeypatch)
+    existing = Analyst(
+        name="Existing Owner",
+        email=owner_email,
+        role="user",
+        password_hash=hash_password("pw"),
+    )
+    db_session.add(existing)
+    db_session.flush()
+    fake = FakeGoogleOAuthClient()
+    fake.user = GoogleUser(
+        sub="owner-google-sub",
+        email=owner_email,
+        email_verified=True,
+        name="Owner Google",
+    )
+    app.dependency_overrides[get_google_oauth_client] = lambda: fake
+    try:
+        start = api_client.get("/api/v1/auth/google/start?next=/soc", follow_redirects=False)
+        assert start.status_code == 302
+        state = _start_params(start.headers["location"])["state"][0]
+        callback = api_client.get(
+            f"/api/v1/auth/google/callback?code=owner-code&state={state}",
+            follow_redirects=False,
+        )
+        assert callback.status_code == 302, callback.text
+        redirect = callback.headers["location"]
+        fragment_query = redirect.split("#/oauth?", 1)[1]
+        exchange_code = parse_qs(fragment_query)["code"][0]
+
+        exchanged = api_client.post("/api/v1/auth/google/exchange", json={"code": exchange_code})
+        assert exchanged.status_code == 200, exchanged.text
+        body = exchanged.json()
+        assert body["user"]["email"] == owner_email
+        assert body["user"]["role"] == "admin"
+        db_session.refresh(existing)
+        assert existing.role == "admin"
+        assert existing.google_sub == "owner-google-sub"
+    finally:
+        app.dependency_overrides.pop(get_google_oauth_client, None)
+        get_settings.cache_clear()
+
+
 def test_google_login_requires_configuration_and_handles_exchange_failure(
     api_client: TestClient,
     monkeypatch: pytest.MonkeyPatch,

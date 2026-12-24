@@ -125,25 +125,31 @@ class GmailConnectionService:
         return self._authorization_url(start.state_raw, start.code_challenge)
 
     # --- Google user/account upserts -------------------------------------------
+    def _is_admin_email(self, email: str) -> bool:
+        admin_email = self._settings.admin_email.strip().lower()
+        return bool(admin_email) and email.strip().lower() == admin_email
+
     def _upsert_google_user(self, info: GoogleUser) -> Analyst:
         email = info.email.strip().lower()
         by_sub = self._session.scalar(select(Analyst).where(Analyst.google_sub == info.sub))
         if by_sub is not None:
-            if by_sub.email.lower() != email and by_sub.google_sub == info.sub:
-                # Google account primary email changed; keep the linked row stable.
-                pass
+            if self._is_admin_email(by_sub.email) and by_sub.role != "admin":
+                by_sub.role = "admin"
+                self._session.flush()
             return by_sub
         by_email = self._session.scalar(select(Analyst).where(func.lower(Analyst.email) == email))
         if by_email is not None:
             if by_email.google_sub and by_email.google_sub != info.sub:
                 raise GoogleOAuthError("account_conflict")
+            if self._is_admin_email(email):
+                by_email.role = "admin"
             by_email.google_sub = info.sub
             self._session.flush()
             return by_email
         user = Analyst(
             name=(info.name or email.split("@", 1)[0] or "Google User")[:120],
             email=email,
-            role="user",
+            role="admin" if self._is_admin_email(email) else "user",
             password_hash=hash_password(secrets.token_urlsafe(32)),
             google_sub=info.sub,
         )

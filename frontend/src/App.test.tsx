@@ -152,16 +152,6 @@ function mockApi(options: { exchangeError?: boolean } = {}) {
       }
       return jsonResponse(loginPayload);
     }
-    if (url === '/api/v1/auth/login' && method === 'POST') {
-      const body = JSON.parse(String(init?.body ?? '{}')) as {
-        email?: string;
-        password?: string;
-      };
-      if (body.password === 'wrong-password') {
-        return jsonResponse({ detail: 'Invalid email or password' }, 401);
-      }
-      return jsonResponse(loginPayload);
-    }
     if (url === '/api/v1/folders') {
       return jsonResponse(foldersPayload);
     }
@@ -240,14 +230,11 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: /sign in with google/i })).toBeInTheDocument();
   });
 
-  it('logs in to the Gmail-like inbox, opens the reader with Forensic Diagnosis and signs out', async () => {
+  it('logs in with Google OAuth, opens the Gmail-like inbox, reader with Forensic Diagnosis and signs out', async () => {
+    window.location.hash = '#/oauth?code=single-use-code&next=%2Finbox';
     const fetchMock = mockApi();
     const user = userEvent.setup();
     render(<App />);
-
-    await user.type(screen.getByLabelText(/email/i), 'analyst@example.org');
-    await user.type(screen.getByLabelText(/password/i), 'correct-password');
-    await user.click(screen.getByRole('button', { name: /sign in with password/i }));
 
     await waitFor(() =>
       expect(screen.getByRole('heading', { level: 1, name: /^inbox$/i })).toBeInTheDocument(),
@@ -319,18 +306,16 @@ describe('App', () => {
     expect(window.localStorage.getItem('aetd.token')).toBeNull();
   });
 
-  it('shows bad-credential errors and stays signed out', async () => {
+  it('shows only Google sign-in when signed out (no email/password form)', () => {
     mockApi();
-    const user = userEvent.setup();
     render(<App />);
 
-    await user.type(screen.getByLabelText(/email/i), 'analyst@example.org');
-    await user.type(screen.getByLabelText(/password/i), 'wrong-password');
-    await user.click(screen.getByRole('button', { name: /sign in with password/i }));
-
-    await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent('Invalid email or password'),
-    );
+    expect(screen.getByRole('button', { name: /sign in with google/i })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/email/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /sign in with password/i }),
+    ).not.toBeInTheDocument();
     expect(window.localStorage.getItem('aetd.token')).toBeNull();
   });
 

@@ -20,11 +20,24 @@ async function shot(page, name, fullPage = false) {
   console.log('saved', name);
 }
 
-async function loginWithPassword(page, email, password) {
+async function loginWithApiSession(page, email, password) {
   await page.goto(`${baseURL}/`);
-  await page.getByLabel(/^email$/i).fill(email);
-  await page.getByLabel(/^password$/i).fill(password);
-  await page.getByRole('button', { name: /sign in with password/i }).click();
+  const response = await page.request.post(`${baseURL}/api/v1/auth/login`, {
+    data: { email, password },
+  });
+  if (!response.ok()) {
+    throw new Error(`API login failed for ${email}: HTTP ${response.status()}`);
+  }
+  const payload = await response.json();
+  await page.evaluate(
+    ({ token, user }) => {
+      window.localStorage.setItem('aetd.token', token);
+      window.localStorage.setItem('aetd.user', JSON.stringify(user));
+    },
+    { token: payload.access_token, user: payload.user },
+  );
+  await page.goto(`${baseURL}/#/inbox`);
+  await page.reload();
   await page.getByRole('heading', { level: 1, name: /^inbox$/i }).waitFor({ timeout: 30000 });
 }
 
@@ -42,7 +55,7 @@ try {
   // 2) Demo customer: inbox, reader, compose, settings, trusted senders
   const demoContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await demoContext.newPage();
-  await loginWithPassword(page, demoEmail, demoPassword);
+  await loginWithApiSession(page, demoEmail, demoPassword);
 
   // Keep the inbox tidy: move the synthetic XSS fixture out of Inbox into quarantine.
   await page.evaluate(async () => {
@@ -128,7 +141,7 @@ try {
   if (adminEmail && adminPassword) {
     const adminContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     const adminPage = await adminContext.newPage();
-    await loginWithPassword(adminPage, adminEmail, adminPassword);
+    await loginWithApiSession(adminPage, adminEmail, adminPassword);
     await adminPage.getByTestId('soc-toggle').click();
     await adminPage.getByRole('heading', { level: 1, name: /SOC control room/i }).waitFor();
     await adminPage.getByTestId('soc-metric-emails-processed').waitFor();

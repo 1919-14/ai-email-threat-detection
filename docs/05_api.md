@@ -29,7 +29,7 @@ the user id; the old `analyst` role is invalid and migrates to `user`.
 | GET | /health | public |
 
 Consumer UI (`#/inbox` Gmail-like sketch layout, themes in `#/settings`): Google OAuth login button +
-owner/SOC password fallback (`#/oauth?code=...` single-use exchange), sidebar Compose + folders All mail/
+Google-only login with admin promotion for `ADMIN_EMAIL` (`#/oauth?code=...` single-use exchange), sidebar Compose + folders All mail/
 Inbox/Sent/Special Queue/AI-Verified/AI-Quarantine/Spam/custom with unread numbers (Sent shows total) +
 Trusted senders + Analyse custom mail (upload `.eml` dialog) + Settings, top mail search, inbox filters
 (read state, risk level, INCOMPLETE), auto-sync + auto-refresh every 5s with top loader bar and pull-down

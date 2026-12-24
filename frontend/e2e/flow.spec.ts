@@ -22,6 +22,31 @@ async function uploadSample(page: import('@playwright/test').Page, file: string)
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
+async function loginAsAdmin(
+  page: import('@playwright/test').Page,
+  request: import('@playwright/test').APIRequestContext,
+) {
+  const response = await request.post('/api/v1/auth/login', {
+    data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
+  });
+  expect(response.ok()).toBeTruthy();
+  const payload = (await response.json()) as {
+    access_token: string;
+    user: { analyst_id: number; name: string; email: string; role: string };
+  };
+  await page.goto('/');
+  await page.evaluate(
+    ({ token, user }) => {
+      window.localStorage.setItem('aetd.token', token);
+      window.localStorage.setItem('aetd.user', JSON.stringify(user));
+    },
+    { token: payload.access_token, user: payload.user },
+  );
+  await page.goto('/#/inbox');
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: /^inbox$/i })).toBeVisible();
+}
+
 async function waitForMailRow(page: import('@playwright/test').Page, text?: string) {
   const row = text
     ? page.locator('[data-testid^="mail-row-"][data-has-report="true"]', { hasText: text })
@@ -43,11 +68,7 @@ test('upload, reader, Forensic Diagnosis, cached explain, feedback and inert XSS
     await dialog.dismiss();
   });
 
-  await page.goto('/');
-  await page.getByLabel(/email/i).fill(ADMIN_EMAIL);
-  await page.getByLabel(/password/i).fill(ADMIN_PASSWORD);
-  await page.getByRole('button', { name: /sign in with password/i }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /^inbox$/i })).toBeVisible();
+  await loginAsAdmin(page, request);
 
   // 1) Upload the phishing sample through the sidebar Analyse custom mail dialog.
   await uploadSample(page, PHISHING_SAMPLE);
@@ -111,12 +132,8 @@ test('upload, reader, Forensic Diagnosis, cached explain, feedback and inert XSS
   expect(dialogs).toEqual([]);
 });
 
-test('admin toggles into the SOC control room and back to the inbox', async ({ page }) => {
-  await page.goto('/');
-  await page.getByLabel(/email/i).fill(ADMIN_EMAIL);
-  await page.getByLabel(/password/i).fill(ADMIN_PASSWORD);
-  await page.getByRole('button', { name: /sign in with password/i }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /^inbox$/i })).toBeVisible();
+test('admin toggles into the SOC control room and back to the inbox', async ({ page, request }) => {
+  await loginAsAdmin(page, request);
 
   const toggle = page.getByTestId('soc-toggle');
   await expect(toggle).toContainText('SOC view');
@@ -263,10 +280,7 @@ test('Google mock sign-in, Gmail sync, reader actions, reply/compose attachments
 
   // Sign out, admin signs in and checks SOC oversight/audit.
   await page.getByRole('button', { name: /sign out/i }).click();
-  await page.getByLabel(/email/i).fill(ADMIN_EMAIL);
-  await page.getByLabel(/password/i).fill(ADMIN_PASSWORD);
-  await page.getByRole('button', { name: /sign in with password/i }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /^inbox$/i })).toBeVisible();
+  await loginAsAdmin(page, request);
   await page.getByTestId('soc-toggle').click();
   await expect(page.getByRole('heading', { level: 1, name: /SOC control room/i })).toBeVisible();
   await expect(page.getByTestId('soc-metric-allowlisted')).not.toHaveText(/^Allowlisted0$/);

@@ -66,7 +66,7 @@ def use_case() -> Diagram:
     )
 
     consumer = [
-        ("uc1", "Sign in with Google", "or owner password fallback"),
+        ("uc1", "Sign in with Google", "ADMIN_EMAIL account gets admin role"),
         ("uc2", "Sync Gmail / upload .eml", "full/incremental, Pub/Sub, simulator"),
         (
             "uc3",

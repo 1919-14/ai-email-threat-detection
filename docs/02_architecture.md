@@ -63,7 +63,8 @@ hand-drawn sketch UI. The deployed architecture diagram is
 ## Roles and tenancy
 
 - `admin` = owner/SOC only: admin workspace, global SOC dashboard and `/api/v1/soc/*`, feedback
-  export, SOC-view toggle. Password login remains for the owner; Gmail still connects via OAuth only.
+  export, SOC-view toggle. The login UI is Google-only; the Google account matching `ADMIN_EMAIL` is
+  promoted to `admin` on sign-in (all other Google users are `user`). Gmail still connects via OAuth only.
 - `user` = every customer: own mailbox, emails, reports, folders/actions, allowlist, compose/reply.
   Ownership is derived through `email.account_id -> mail_account.owner_user_id`; cross-user access
   returns 404, SOC/admin APIs return 403, anonymous requests 401.
