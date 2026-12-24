@@ -14,7 +14,7 @@ explainable 0–100 risk score and a saved forensic report; AI automatically rou
 > Minor project — IIST Indore, Dept. of AI & ML. Guide: Ms. Payal Sachdeva.
 > Team: V S S K Sai Narayana, Sujeet Sahni, Sujeet Jaiswal.
 
-## Screenshots (actual app, captured with Playwright)
+## Screenshots
 
 | Login (Google OAuth only) | Inbox (dark contrast, unread/read, filters) |
 |---|---|
