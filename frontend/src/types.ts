@@ -85,6 +85,7 @@ export interface EmailDetail extends EmailListItem {
   header_anomalies: HeaderAnomaly[];
   links: EmailLink[];
   attachments: EmailAttachment[];
+  gmail_thread_id?: string | null;
 }
 
 export interface EvidenceItem {
@@ -190,6 +191,36 @@ export interface ReferencePageCreatePayload {
   brand: string;
   login_url: string;
   allowed_domains: string[];
+}
+
+export interface AttachmentInput {
+  filename: string;
+  content_type: string;
+  data_base64: string;
+}
+
+export interface ComposeRequest {
+  account_id?: number;
+  to: string[];
+  cc?: string[];
+  bcc?: string[];
+  subject?: string;
+  body: string;
+  attachments?: AttachmentInput[];
+  confirmed: boolean;
+}
+
+export interface ReplyRequest {
+  body: string;
+  attachments?: AttachmentInput[];
+  confirmed: boolean;
+}
+
+export interface SendResponse {
+  message_id: string;
+  thread_id: string | null;
+  status: string;
+  audit_id: number | null;
 }
 
 export interface StatusOut {

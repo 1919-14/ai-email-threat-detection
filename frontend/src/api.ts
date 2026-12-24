@@ -2,6 +2,7 @@ import type {
   AccountCreatePayload,
   AccountOut,
   AccountSyncOut,
+  ComposeRequest,
   EmailUploadOut,
   ExplanationOut,
   FeedbackLabel,
@@ -9,9 +10,11 @@ import type {
   LoginResponse,
   ReferencePageCreatePayload,
   ReferencePageOut,
+  ReplyRequest,
   ReportDetail,
   ReportListOut,
   RiskLevel,
+  SendResponse,
   StatusOut,
 } from './types';
 
@@ -159,6 +162,26 @@ export function createReferencePage(
 
 export function fetchStatus(token: string): Promise<StatusOut> {
   return request<StatusOut>('/status', { token });
+}
+
+export function composeEmail(token: string, payload: ComposeRequest): Promise<SendResponse> {
+  return request<SendResponse>('/emails/compose', {
+    method: 'POST',
+    token,
+    body: payload,
+  });
+}
+
+export function replyEmail(
+  token: string,
+  emailId: number,
+  payload: ReplyRequest,
+): Promise<SendResponse> {
+  return request<SendResponse>(`/emails/${emailId}/reply`, {
+    method: 'POST',
+    token,
+    body: payload,
+  });
 }
 
 export async function uploadEmail(token: string, file: File): Promise<EmailUploadOut> {

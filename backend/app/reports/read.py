@@ -162,6 +162,7 @@ def get_email_detail(
             )
             for item in attachments
         ],
+        gmail_thread_id=email_row.gmail_thread_id,
     )
 
 
