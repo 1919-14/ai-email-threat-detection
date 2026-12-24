@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import hashlib
 import logging
 import re
 import threading
@@ -15,9 +16,11 @@ import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from email import message_from_bytes
 from email import policy as email_policy
 from email.message import EmailMessage
-from email.utils import getaddresses
+from email.utils import formatdate, getaddresses, make_msgid
 from typing import Any, Protocol
 
 from sqlalchemy import select
@@ -86,6 +89,8 @@ class ComposeInput:
 class ReplyInput:
     body: str
     attachments: tuple[AttachmentInput, ...] = ()
+    to: str | None = None
+    subject: str | None = None
 
 
 @dataclass(frozen=True)
@@ -237,6 +242,8 @@ def build_compose_mime(*, from_address: str, compose: ComposeInput) -> tuple[byt
     if bcc:
         message["Bcc"] = ", ".join(bcc)
     message["Subject"] = subject
+    message["Date"] = formatdate(localtime=False)
+    message["Message-ID"] = make_msgid()
     message.set_content(body)
     _attach(message, attachments)
     return message.as_bytes(), subject
@@ -250,20 +257,26 @@ def build_reply_mime(
     original_message_id: str | None,
     body: str,
     attachments: tuple[AttachmentInput, ...] = (),
+    subject_override: str | None = None,
 ) -> tuple[bytes, str]:
     to = _clean_addresses([to_address])
     cleaned_body = _clean_body(body)
     cleaned_attachments = _validate_attachments(attachments)
-    base_subject = _clean_subject(original_subject or "")
-    subject = (
-        base_subject
-        if base_subject.lower().startswith("re:")
-        else f"Re: {base_subject}"[:MAX_SUBJECT_CHARS]
-    )
+    override = _clean_subject(subject_override) if subject_override is not None else ""
+    if override:
+        subject = override
+    else:
+        base_subject = _clean_subject(original_subject or "")
+        subject = (
+            base_subject
+            if base_subject.lower().startswith("re:")
+            else f"Re: {base_subject}"[:MAX_SUBJECT_CHARS]
+        )
     message = EmailMessage(policy=email_policy.SMTP)
     message["From"] = from_address
     message["To"] = ", ".join(to)
     message["Subject"] = subject
+    message["Date"] = formatdate(localtime=False)
     reference = (original_message_id or "").strip()
     if reference and any(ord(ch) < 32 or ord(ch) == 127 for ch in reference):
         raise GmailSendError("invalid_original_message")
@@ -272,6 +285,7 @@ def build_reply_mime(
             reference = f"<{reference}>"
         message["In-Reply-To"] = reference
         message["References"] = reference
+    message["Message-ID"] = make_msgid()
     message.set_content(cleaned_body)
     _attach(message, cleaned_attachments)
     return message.as_bytes(), subject
@@ -343,6 +357,55 @@ class GmailSendService:
         if GMAIL_SEND_SCOPE not in scopes:
             raise GmailSendError("missing_scope")
 
+    def _record_sent_copy(
+        self,
+        *,
+        account: MailAccount,
+        raw: bytes,
+        subject: str,
+        recipients: str,
+        gmail_message_id: str,
+        thread_id: str | None,
+    ) -> None:
+        """Save a local Sent-folder copy after Gmail accepted the message."""
+        existing = self._session.scalar(
+            select(Email).where(
+                Email.account_id == account.account_id,
+                Email.gmail_message_id == gmail_message_id[:128],
+            )
+        )
+        if existing is not None:
+            return
+        body_text = ""
+        try:
+            parsed = message_from_bytes(raw, policy=email_policy.default)
+            body_part = parsed.get_body(preferencelist=("plain",))
+            if body_part is not None:
+                body_text = body_part.get_content()
+        except Exception:
+            body_text = ""
+        now = datetime.now(UTC).replace(tzinfo=None)
+        message_hash = hashlib.sha256(gmail_message_id.encode("utf-8") + b"|" + raw).hexdigest()
+        row = Email(
+            account_id=account.account_id,
+            message_id=f"<{gmail_message_id}@gmail.local>",
+            sender=account.address[:512],
+            recipients=(recipients or "")[:2048] or None,
+            subject=subject,
+            body=body_text,
+            message_hash=message_hash,
+            status="done",
+            folder="sent",
+            is_read=True,
+            read_at=now,
+            received_at=now,
+            gmail_message_id=gmail_message_id[:128],
+            gmail_thread_id=thread_id[:128] if thread_id else None,
+            gmail_label_ids=["SENT"],
+        )
+        self._session.add(row)
+        self._session.flush()
+
     def _send(
         self,
         *,
@@ -351,6 +414,8 @@ class GmailSendService:
         raw: bytes,
         thread_id: str | None,
         audit_detail: str,
+        subject: str | None = None,
+        recipients: str | None = None,
     ) -> SendResult:
         self._require_send_scope(account)
         allowed, _reason = self._rate_limiter.acquire(user.analyst_id)
@@ -409,6 +474,21 @@ class GmailSendService:
             detail=audit_detail,
             message_id=message_id,
         )
+        try:
+            with self._session.begin_nested():
+                self._record_sent_copy(
+                    account=account,
+                    raw=raw,
+                    subject=subject or "(no subject)",
+                    recipients=recipients or "",
+                    gmail_message_id=message_id,
+                    thread_id=thread,
+                )
+        except Exception as exc:
+            logger.warning(
+                "gmail_sent_copy_failed",
+                extra={"error_type": type(exc).__name__},
+            )
         return SendResult(
             message_id=message_id,
             thread_id=thread,
@@ -422,14 +502,18 @@ class GmailSendService:
         if account is None:
             raise GmailSendError("not_connected")
         self._require_send_scope(account)
-        raw, _subject = build_compose_mime(from_address=account.address, compose=compose)
-        recipient_count = len(_clean_addresses(compose.to))
+        cleaned_to = _clean_addresses(compose.to)
+        cleaned_cc = _clean_addresses(compose.cc) if compose.cc else ()
+        raw, subject = build_compose_mime(from_address=account.address, compose=compose)
+        recipient_count = len(cleaned_to)
         return self._send(
             user=user,
             account=account,
             raw=raw,
             thread_id=None,
             audit_detail=f"compose sent to {recipient_count} recipient(s)",
+            subject=subject,
+            recipients=", ".join([*cleaned_to, *cleaned_cc]),
         )
 
     def reply(
@@ -459,26 +543,40 @@ class GmailSendService:
             or not account.refresh_token_encrypted
             or account.owner_user_id != user.analyst_id
         ):
-            raise GmailSendError("not_connected")
+            # Uploaded/legacy email rows may not belong to the Gmail account; fall back to the
+            # user's own connected Gmail mailbox so Reply still works from any reader view.
+            fallback = self._owned_gmail_account(user, None)
+            if fallback is None:
+                raise GmailSendError("not_connected")
+            account = fallback
         self._require_send_scope(account)
-        original_to = _reply_recipient(email_row.sender)
+        recipient_source = (
+            reply.to.strip() if isinstance(reply.to, str) and reply.to.strip() else email_row.sender
+        )
+        original_to = _reply_recipient(recipient_source)
         if original_to is None:
             raise GmailSendError("invalid_recipient")
         attachments = _validate_attachments(reply.attachments)
-        raw, _subject = build_reply_mime(
+        raw, subject = build_reply_mime(
             from_address=account.address,
             to_address=original_to,
             original_subject=email_row.subject,
             original_message_id=email_row.message_id,
             body=reply.body,
             attachments=attachments,
+            subject_override=reply.subject,
+        )
+        reply_thread_id = (
+            email_row.gmail_thread_id if account.account_id == email_row.account_id else None
         )
         return self._send(
             user=user,
             account=account,
             raw=raw,
-            thread_id=email_row.gmail_thread_id,
+            thread_id=reply_thread_id,
             audit_detail=f"reply sent for email {email_row.email_id}",
+            subject=subject,
+            recipients=original_to,
         )
 
 

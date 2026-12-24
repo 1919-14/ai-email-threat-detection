@@ -104,7 +104,12 @@ def reply_email(
         result = GmailSendService(db).reply(
             current_user,
             email_id,
-            ReplyInput(body=payload.body, attachments=_attachments(payload.attachments)),
+            ReplyInput(
+                body=payload.body,
+                attachments=_attachments(payload.attachments),
+                to=payload.to,
+                subject=payload.subject,
+            ),
             confirmed=payload.confirmed,
         )
         db.commit()

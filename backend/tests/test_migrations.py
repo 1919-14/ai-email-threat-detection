@@ -62,6 +62,9 @@ EXPECTED_COLUMNS = {
         "gmail_thread_id",
         "gmail_label_ids",
         "folder",
+        "is_read",
+        "read_at",
+        "recipients",
     ],
     "sender_geo": [
         "geo_id",
@@ -211,6 +214,9 @@ def test_columns_match_canonical_schema(migrated_db: Config, db_url: str) -> Non
         "gmail_thread_id": {"email"},
         "gmail_label_ids": {"email"},
         "folder": {"email"},
+        "is_read": {"email"},
+        "read_at": {"email"},
+        "recipients": {"email"},
     }
     engine = create_engine(db_url)
     try:

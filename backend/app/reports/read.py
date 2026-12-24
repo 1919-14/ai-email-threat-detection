@@ -20,6 +20,7 @@ from app.schemas.report import (
     HeaderAnomalyOut,
     LinkOut,
     ModuleResultOut,
+    RecipientSuggestionOut,
     ReportBrief,
     ReportDetailOut,
     ReportListItem,
@@ -70,6 +71,9 @@ def _email_base(email_row: Email, report: ThreatReport | None) -> EmailListItem:
         parse_error=email_row.parse_error,
         folder=email_row.folder or "inbox",
         snippet=_snippet(email_row.body),
+        is_read=bool(email_row.is_read),
+        read_at=email_row.read_at,
+        recipients=email_row.recipients,
         report=_brief_from_report(report),
     )
 
@@ -82,6 +86,9 @@ def list_emails(
     owner_user_id: int | None = None,
     folder: str | None = None,
     search: str | None = None,
+    unread: bool | None = None,
+    level: str | None = None,
+    incomplete: bool | None = None,
 ) -> tuple[list[EmailListItem], int]:
     """Newest first; each row carries its report summary when one exists."""
     base = select(Email, ThreatReport).outerjoin(
@@ -93,6 +100,12 @@ def list_emails(
         )
     if folder:
         base = base.where(Email.folder == folder)
+    if unread is not None:
+        base = base.where(Email.is_read.is_(not unread))
+    if level:
+        base = base.where(ThreatReport.risk_level == level)
+    if incomplete is not None:
+        base = base.where(ThreatReport.is_incomplete.is_(incomplete))
     if search and search.strip():
         term = search.strip()[:200]
         base = base.where(
@@ -203,6 +216,61 @@ def _report_filters(
         next_day = datetime.combine(date_to + timedelta(days=1), time.min)
         statement = statement.where(effective_date < next_day)
     return statement
+
+
+def recipient_suggestions(
+    session: Session,
+    *,
+    owner_user_id: int | None,
+    query: str = "",
+    limit: int = 8,
+) -> list[RecipientSuggestionOut]:
+    """Suggest recipient addresses known from the user's mailbox senders and allowlist."""
+    from email.utils import parseaddr
+
+    from app.db.models import AllowedSender
+
+    term = query.strip().lower()
+    found: dict[str, tuple[str | None, int]] = {}
+    statement = (
+        select(Email.sender)
+        .join(MailAccount, MailAccount.account_id == Email.account_id)
+        .where(Email.sender.is_not(None))
+    )
+    if owner_user_id is not None:
+        statement = statement.where(MailAccount.owner_user_id == owner_user_id)
+    senders = session.scalars(statement.order_by(Email.email_id.desc()).limit(500)).all()
+    for raw in senders:
+        name, address = parseaddr(raw or "")
+        candidate = address.strip().lower()
+        if not candidate or "@" not in candidate or len(candidate) > 320:
+            continue
+        if "@" in candidate and candidate.split("@", 1)[1] == "localhost":
+            continue
+        existing_name, count = found.get(candidate, (None, 0))
+        found[candidate] = (name.strip() or existing_name, count + 1)
+    if owner_user_id is not None:
+        allowed = session.scalars(
+            select(AllowedSender).where(
+                AllowedSender.user_id == owner_user_id,
+                AllowedSender.kind == "email",
+            )
+        ).all()
+        for entry in allowed:
+            allowed_address = entry.value.strip().lower()
+            if allowed_address and "@" in allowed_address:
+                existing_allowed_name, allowed_count = found.get(allowed_address, (None, 0))
+                found[allowed_address] = (existing_allowed_name, allowed_count + 1)
+    matches = [
+        (address, name, count)
+        for address, (name, count) in found.items()
+        if not term or term in address or (name and term in name.lower())
+    ]
+    matches.sort(key=lambda item: (-item[2], item[0]))
+    return [
+        RecipientSuggestionOut(email=address, name=name)
+        for address, name, _count in matches[: max(1, min(limit, 20))]
+    ]
 
 
 def list_reports(

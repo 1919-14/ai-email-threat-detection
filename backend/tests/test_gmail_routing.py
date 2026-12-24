@@ -287,6 +287,99 @@ def test_gmail_action_failure_is_retryable_and_never_pretends_success(
     assert email_row.folder == "quarantine"
 
 
+def test_route_after_report_routes_spam_style_to_spam_but_phishing_to_quarantine(
+    db_session: Session,
+) -> None:
+    from decimal import Decimal
+
+    from app.db.models import AnalysisResult
+
+    first = _make_user(db_session, "routing-spam@example.com")
+    account = _gmail_account(db_session, first, address="routing-spam@gmail.example")
+    settings = Settings(_env_file=None)
+
+    spam_email = _email(db_session, account, hash_char="s", gmail_id=None, labels=[])
+    spam_email.folder = "inbox"
+    spam_report = ThreatReport(
+        email_id=spam_email.email_id,
+        risk_score=Decimal("82.00"),
+        risk_level="critical",
+        is_incomplete=False,
+    )
+    db_session.add(spam_report)
+    db_session.flush()
+    db_session.add(
+        AnalysisResult(
+            report_id=spam_report.report_id,
+            module="text",
+            status="ok",
+            verdict="malicious",
+            score=Decimal("0.9000"),
+            evidence=[
+                {"code": "text_financial_lure", "severity": "medium", "detail": "claim your prize"},
+                {"code": "text_urgency_language", "severity": "medium", "detail": "act now"},
+                {"code": "text_threat_language", "severity": "high", "detail": "account closed"},
+            ],
+            model_version="rules-v0",
+        )
+    )
+    db_session.flush()
+    spam_result = route_after_report(db_session, spam_email, spam_report, settings=settings)
+    assert spam_result is not None
+    assert spam_result.folder == "spam"
+    assert spam_result.action == "route_spam"
+    assert spam_email.folder == "spam"
+    assert "SPAM" in spam_result.labels_after
+
+    phish_email = _email(db_session, account, hash_char="p", gmail_id=None, labels=[])
+    phish_email.folder = "inbox"
+    phish_report = ThreatReport(
+        email_id=phish_email.email_id,
+        risk_score=Decimal("91.00"),
+        risk_level="critical",
+        is_incomplete=False,
+    )
+    db_session.add(phish_report)
+    db_session.flush()
+    db_session.add(
+        AnalysisResult(
+            report_id=phish_report.report_id,
+            module="text",
+            status="ok",
+            verdict="malicious",
+            score=Decimal("0.9500"),
+            evidence=[
+                {
+                    "code": "text_credential_request",
+                    "severity": "high",
+                    "detail": "verify password",
+                },
+                {"code": "text_financial_lure", "severity": "medium", "detail": "bank transfer"},
+            ],
+            model_version="rules-v0",
+        )
+    )
+    db_session.add(
+        AnalysisResult(
+            report_id=phish_report.report_id,
+            module="link",
+            status="ok",
+            verdict="malicious",
+            score=Decimal("0.9000"),
+            evidence=[
+                {"code": "link_brand_lookalike", "severity": "high", "detail": "paypa1.example"}
+            ],
+            model_version="rules-v0",
+        )
+    )
+    db_session.flush()
+    phish_result = route_after_report(db_session, phish_email, phish_report, settings=settings)
+    assert phish_result is not None
+    assert phish_result.folder == "quarantine"
+    assert phish_result.action == "route_quarantine"
+    assert phish_email.folder == "quarantine"
+
+
 def test_route_after_report_by_risk_and_folders_listing_scoped(
     api_client: TestClient, db_session: Session
 ) -> None:

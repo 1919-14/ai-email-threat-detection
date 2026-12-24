@@ -27,6 +27,9 @@ from app.schemas.soc import (
 _FOLDER_LABEL_ALIASES: dict[str, str] = {
     "inbox": "inbox",
     "INBOX": "inbox",
+    "sent": "sent",
+    "SENT": "sent",
+    "Sent": "sent",
     "special_queue": "special_queue",
     "Special-Queue": "special_queue",
     "special-queue": "special_queue",

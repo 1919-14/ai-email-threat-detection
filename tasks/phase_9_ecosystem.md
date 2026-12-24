@@ -8,5 +8,5 @@
 - [x] P9.6 Explicit-action compose/reply/send
 - [x] P9.7 Consumer inbox/reader + Forensic Diagnosis X-Ray
 - [x] P9.8 SOC view toggle + SOC dashboard
-- [ ] P9.9 Simulator, e2e, GCP docs, hardening
+- [x] P9.9 Simulator, e2e, GCP docs, hardening
 

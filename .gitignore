@@ -43,3 +43,7 @@ ml/data/processed/
 ml/artifacts/
 ml/reports/*.joblib
 ml/**/__pycache__/
+
+# Playwright artifacts
+frontend/test-results/
+frontend/playwright-report/

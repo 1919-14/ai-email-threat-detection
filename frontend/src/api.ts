@@ -7,6 +7,7 @@ import type {
   ComposeRequest,
   EmailDetail,
   EmailListOut,
+  EmailReadOut,
   EmailUploadOut,
   ExplanationOut,
   FeedbackLabel,
@@ -17,6 +18,7 @@ import type {
   LoginResponse,
   ReferencePageCreatePayload,
   ReferencePageOut,
+  RecipientSuggestion,
   ReplyRequest,
   ReportDetail,
   ReportListOut,
@@ -196,6 +198,16 @@ export function replyEmail(
   });
 }
 
+export function fetchRecipientSuggestions(
+  token: string,
+  query: string,
+): Promise<RecipientSuggestion[]> {
+  const params = new URLSearchParams({ q: query });
+  return request<RecipientSuggestion[]>(`/emails/recipient-suggestions?${params.toString()}`, {
+    token,
+  });
+}
+
 export function exchangeGoogleCode(code: string): Promise<LoginResponse> {
   return request<LoginResponse>('/auth/google/exchange', {
     method: 'POST',
@@ -243,6 +255,9 @@ export interface EmailQuery {
   search?: string;
   limit?: number;
   offset?: number;
+  unread?: boolean;
+  level?: RiskLevel;
+  incomplete?: boolean;
 }
 
 export function fetchEmails(token: string, query: EmailQuery = {}): Promise<EmailListOut> {
@@ -253,6 +268,15 @@ export function fetchEmails(token: string, query: EmailQuery = {}): Promise<Emai
   if (query.search) {
     params.set('search', query.search);
   }
+  if (query.unread !== undefined) {
+    params.set('unread', String(query.unread));
+  }
+  if (query.level) {
+    params.set('level', query.level);
+  }
+  if (query.incomplete !== undefined) {
+    params.set('incomplete', String(query.incomplete));
+  }
   if (query.limit !== undefined) {
     params.set('limit', String(query.limit));
   }
@@ -261,6 +285,20 @@ export function fetchEmails(token: string, query: EmailQuery = {}): Promise<Emai
   }
   const qs = params.toString();
   return request<EmailListOut>(`/emails${qs ? `?${qs}` : ''}`, { token });
+}
+
+export function markEmailRead(token: string, emailId: number): Promise<EmailReadOut> {
+  return request<EmailReadOut>(`/emails/${emailId}/read`, {
+    method: 'POST',
+    token,
+  });
+}
+
+export function markEmailUnread(token: string, emailId: number): Promise<EmailReadOut> {
+  return request<EmailReadOut>(`/emails/${emailId}/unread`, {
+    method: 'POST',
+    token,
+  });
 }
 
 export function fetchEmailDetail(token: string, emailId: number): Promise<EmailDetail> {

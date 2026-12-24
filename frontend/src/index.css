@@ -28,6 +28,21 @@
     outline: none;
     box-shadow: 0 0 0 3px rgba(45, 93, 161, 0.25);
   }
+  @keyframes aetd-refresh-slide {
+    0% {
+      transform: translateX(-100%);
+    }
+    100% {
+      transform: translateX(260%);
+    }
+  }
+
+  .aetd-refresh-bar-inner {
+    width: 38%;
+    height: 100%;
+    background-color: #2d5da1;
+    animation: aetd-refresh-slide 1s ease-in-out infinite;
+  }
 }
 
 .aetd-map-marker span {

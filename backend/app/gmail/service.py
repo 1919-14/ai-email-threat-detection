@@ -352,6 +352,7 @@ class GmailConnectionService:
             "sync_status": account.sync_status,
             "token_expires_at": account.token_expires_at,
             "watch_expires_at": account.watch_expires_at,
+            "last_sync": account.last_sync,
             "last_error": account.last_error,
         }
 

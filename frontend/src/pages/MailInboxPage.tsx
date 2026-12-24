@@ -1,26 +1,35 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { TouchEvent } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
   Clock3,
-  FileText,
+  FilterX,
   RefreshCw,
-  Upload,
 } from 'lucide-react';
-import { ApiError, fetchEmails, uploadEmail } from '../api';
+import { ApiError, fetchEmails } from '../api';
 import { RiskBadge } from '../components/RiskBadge';
 import { WobblyButton } from '../components/WobblyButton';
 import { formatDate } from '../format';
-import { buildInboxRoute, inboxFolder, inboxOffset, inboxSearch } from '../routing';
+import {
+  buildInboxRoute,
+  inboxFolder,
+  inboxIncompleteFilter,
+  inboxLevelFilter,
+  inboxOffset,
+  inboxReadFilter,
+  inboxSearch,
+} from '../routing';
+import type { InboxReadFilter } from '../routing';
 import { wobblyMd, wobblySm } from '../theme/tokens';
-import type { EmailListOut } from '../types';
+import type { EmailListOut, RiskLevel } from '../types';
 
 const PAGE_SIZE = 25;
 
 const FOLDER_TITLES: Record<string, string> = {
   all: 'All mail',
   inbox: 'Inbox',
+  sent: 'Sent',
   special_queue: 'Special Queue',
   verified: 'AI-Verified',
   quarantine: 'AI-Quarantine',
@@ -39,6 +48,7 @@ interface MailInboxPageProps {
   route: string;
   navigate: (next: string) => void;
   onUnauthorized: () => void;
+  onMailboxChanged?: () => void;
 }
 
 interface InboxResult {
@@ -47,36 +57,50 @@ interface InboxResult {
   error: string | null;
 }
 
-/** Gmail-like inbox list in the hand-drawn sketchbook style. */
-export function MailInboxPage({ token, route, navigate, onUnauthorized }: MailInboxPageProps) {
+/** Gmail-like inbox list in the hand-drawn sketchbook style with unread and risk filters. */
+export function MailInboxPage({
+  token,
+  route,
+  navigate,
+  onUnauthorized,
+  onMailboxChanged,
+}: MailInboxPageProps) {
   const folder = inboxFolder(route);
   const search = inboxSearch(route);
   const offset = inboxOffset(route);
-  const [reloadKey, setReloadKey] = useState(0);
+  const readFilter = inboxReadFilter(route);
+  const levelFilter = inboxLevelFilter(route);
+  const incompleteFilter = inboxIncompleteFilter(route);
+  const [autoTick, setAutoTick] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
   const [result, setResult] = useState<InboxResult | null>(null);
-  const [uploadBusy, setUploadBusy] = useState(false);
-  const [uploadNotice, setUploadNotice] = useState<string | null>(null);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const requestKey = `${token}|${folder}|${search}|${offset}|${reloadKey}`;
+  const touchStartY = useRef<number | null>(null);
+  const requestKey = `${token}|${folder}|${search}|${offset}|${readFilter}|${levelFilter}|${incompleteFilter}`;
 
   useEffect(() => {
     let active = true;
     fetchEmails(token, {
       folder: folder === 'all' ? undefined : folder,
       search: search || undefined,
+      unread: readFilter === 'unread' ? true : readFilter === 'read' ? false : undefined,
+      level: levelFilter || undefined,
+      incomplete: incompleteFilter ? true : undefined,
       limit: PAGE_SIZE,
       offset,
     })
       .then((payload) => {
         if (active) {
           setResult({ key: requestKey, data: payload, error: null });
+          setRefreshing(false);
+          // Keep sidebar unread numbers in step after sync/refresh.
+          onMailboxChanged?.();
         }
       })
       .catch((caught: unknown) => {
         if (!active) {
           return;
         }
+        setRefreshing(false);
         if (caught instanceof ApiError && caught.status === 401) {
           onUnauthorized();
           return;
@@ -90,50 +114,64 @@ export function MailInboxPage({ token, route, navigate, onUnauthorized }: MailIn
     return () => {
       active = false;
     };
-  }, [token, folder, search, offset, reloadKey, requestKey, onUnauthorized]);
+  }, [
+    token,
+    folder,
+    search,
+    offset,
+    readFilter,
+    levelFilter,
+    incompleteFilter,
+    autoTick,
+    requestKey,
+    onUnauthorized,
+    onMailboxChanged,
+  ]);
+
+  // Auto-refresh like a real mailbox; new mail/sync results appear without user action.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        setRefreshing(true);
+        setAutoTick((value) => value + 1);
+      }
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [token, folder, search, offset, readFilter, levelFilter, incompleteFilter]);
 
   const current = result?.key === requestKey ? result : null;
   const loading = current === null;
   const data = current?.data ?? null;
   const error = current?.error ?? null;
 
-  const retry = useCallback(() => setReloadKey((value) => value + 1), []);
+  const triggerRefresh = useCallback(() => {
+    setRefreshing(true);
+    setAutoTick((value) => value + 1);
+    onMailboxChanged?.();
+  }, [onMailboxChanged]);
 
-  const handleUpload = useCallback(
-    async (event: FormEvent<HTMLFormElement>) => {
-      event.preventDefault();
-      const file = fileInputRef.current?.files?.[0];
-      if (!file) {
-        setUploadError('Choose an .eml file first.');
-        setUploadNotice(null);
+  const retry = triggerRefresh;
+
+  const handleTouchStart = useCallback((event: TouchEvent<HTMLDivElement>) => {
+    if (window.scrollY <= 0) {
+      touchStartY.current = event.touches[0]?.clientY ?? null;
+    } else {
+      touchStartY.current = null;
+    }
+  }, []);
+
+  const handleTouchMove = useCallback(
+    (event: TouchEvent<HTMLDivElement>) => {
+      if (touchStartY.current === null) {
         return;
       }
-      setUploadBusy(true);
-      setUploadError(null);
-      setUploadNotice(null);
-      try {
-        const payload = await uploadEmail(token, file);
-        const note = payload.parse_error ? ` Parse issue: ${payload.parse_error}.` : '';
-        setUploadNotice(
-          payload.duplicate
-            ? `Already in the casebook as email #${payload.email_id}.${note}`
-            : `Uploaded ${file.name} as email #${payload.email_id}. Analysis is queued - refresh in a moment to see its report.${note}`,
-        );
-        if (fileInputRef.current) {
-          fileInputRef.current.value = '';
-        }
-        setReloadKey((value) => value + 1);
-      } catch (caught) {
-        if (caught instanceof ApiError && caught.status === 401) {
-          onUnauthorized();
-          return;
-        }
-        setUploadError(caught instanceof Error ? caught.message : 'Upload failed');
-      } finally {
-        setUploadBusy(false);
+      const currentY = event.touches[0]?.clientY ?? touchStartY.current;
+      if (currentY - touchStartY.current > 70) {
+        touchStartY.current = null;
+        triggerRefresh();
       }
     },
-    [token, onUnauthorized],
+    [triggerRefresh],
   );
 
   const items = data?.items ?? [];
@@ -141,13 +179,49 @@ export function MailInboxPage({ token, route, navigate, onUnauthorized }: MailIn
   const rangeStart = total === 0 ? 0 : offset + 1;
   const rangeEnd = offset + items.length;
   const title = folderTitle(folder);
+  const hasFilters = readFilter !== '' || levelFilter !== '' || incompleteFilter;
+  const filtersActive = hasFilters || search !== '';
 
-  const goToOffset = (nextOffset: number) => {
-    navigate(buildInboxRoute({ folder, q: search, offset: Math.max(0, nextOffset) }));
+  const go = (overrides: {
+    status?: InboxReadFilter;
+    level?: '' | RiskLevel;
+    incomplete?: boolean;
+    offset?: number;
+  }) => {
+    navigate(
+      buildInboxRoute({
+        folder,
+        q: search,
+        status: overrides.status ?? readFilter,
+        level: overrides.level ?? levelFilter,
+        incomplete: overrides.incomplete ?? incompleteFilter,
+        offset: overrides.offset ?? 0,
+      }),
+    );
   };
 
+  const clearFilters = () => {
+    navigate(
+      buildInboxRoute({
+        folder,
+        q: search,
+        status: '',
+        level: '',
+        incomplete: false,
+        offset: 0,
+      }),
+    );
+  };
+
+  const selectClass =
+    'h-10 border-2 border-pencil bg-white px-3 font-body text-base text-pencil focus:border-ballpoint focus:outline-none focus:ring-2 focus:ring-ballpoint/20';
+
   return (
-    <div data-testid="mail-inbox">
+    <div
+      data-testid="mail-inbox"
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+    >
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="font-body text-base uppercase tracking-wide text-ballpoint">
@@ -155,13 +229,15 @@ export function MailInboxPage({ token, route, navigate, onUnauthorized }: MailIn
           </p>
           <h1 className="font-heading text-4xl leading-tight md:text-5xl">{title}</h1>
           <p className="mt-1 max-w-2xl font-body text-lg text-pencil/75">
-            Scanned mail lands here like a regular inbox. Open any message to see its Forensic
-            Diagnosis X-Ray, move it between folders, or reply safely.
+            AI routes mail automatically: malicious to AI-Quarantine, spam to Spam, clean verified
+            mail to AI-Verified, and trusted senders to Special Queue. Unread messages are bright
+            and bold; opened mail turns muted and its unread count drops. Mail auto-syncs and
+            auto-refreshes; pull down or click Refresh any time.
           </p>
         </div>
         <button
           type="button"
-          onClick={retry}
+          onClick={triggerRefresh}
           className="inline-flex h-12 items-center gap-2 border-[3px] border-pencil bg-white px-5 font-body text-lg shadow-sketch transition-transform duration-100 hover:rotate-1 hover:translate-x-[2px] hover:translate-y-[2px] hover:bg-ballpoint hover:text-white hover:shadow-sketch-sm active:translate-x-[4px] active:translate-y-[4px] active:shadow-none focus-visible:ring-2 focus-visible:ring-ballpoint/40"
           style={{ borderRadius: wobblySm }}
         >
@@ -170,61 +246,86 @@ export function MailInboxPage({ token, route, navigate, onUnauthorized }: MailIn
         </button>
       </div>
 
-      <details
-        className="mt-5 border-2 border-dashed border-pencil/60 bg-white/80 p-4 shadow-sketch-card"
-        style={{ borderRadius: wobblyMd }}
-      >
-        <summary className="flex cursor-pointer items-center gap-2 font-heading text-xl">
-          <FileText size={20} strokeWidth={2.5} aria-hidden="true" />
-          Upload an .eml file
-        </summary>
-        <form
-          className="mt-3 flex flex-wrap items-end gap-4"
-          onSubmit={handleUpload}
-          aria-label="Upload an email"
+      {(loading || refreshing) && (
+        <div
+          data-testid="mail-refresh-bar"
+          role="status"
+          aria-label="Refreshing mail"
+          className="sticky top-0 z-20 mt-4 h-2 w-full overflow-hidden border-2 border-pencil bg-white"
+          style={{ borderRadius: wobblySm }}
         >
-          <div className="min-w-[220px] flex-1">
-            <label htmlFor="eml-upload" className="block font-heading text-lg text-pencil">
-              Upload an email (.eml)
-            </label>
-            <input
-              ref={fileInputRef}
-              id="eml-upload"
-              name="file"
-              type="file"
-              accept=".eml,message/rfc822"
-              className="mt-2 block w-full cursor-pointer border-2 border-pencil bg-paper px-3 py-2 font-body text-base file:mr-3 file:cursor-pointer file:border-2 file:border-pencil file:bg-postit file:px-3 file:py-1 file:font-body file:text-base file:text-pencil focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ballpoint/40"
-              style={{ borderRadius: wobblySm }}
-            />
-          </div>
-          <WobblyButton type="submit" disabled={uploadBusy}>
-            <Upload size={20} strokeWidth={3} aria-hidden="true" />
-            {uploadBusy ? 'Uploading...' : 'Upload & queue analysis'}
-          </WobblyButton>
-        </form>
-        <div className="mt-2" aria-live="polite">
-          {uploadNotice && (
-            <p
-              role="status"
-              className="border-2 border-dashed border-ballpoint bg-paper px-3 py-2 font-body text-base text-ballpoint"
-              style={{ borderRadius: wobblySm }}
-            >
-              {uploadNotice}
-            </p>
-          )}
-          {uploadError && (
-            <p
-              role="alert"
-              className="border-2 border-dashed border-marker bg-white px-3 py-2 font-body text-base text-marker"
-              style={{ borderRadius: wobblySm }}
-            >
-              {uploadError}
-            </p>
-          )}
+          <div className="aetd-refresh-bar-inner" />
         </div>
-      </details>
+      )}
 
-      <div className="mt-6" aria-live="polite">
+      <section
+        className="mt-5 flex flex-wrap items-end gap-3 border-2 border-dashed border-pencil/50 bg-white/80 p-3"
+        style={{ borderRadius: wobblyMd }}
+        aria-label="Inbox filters"
+      >
+        <div className="flex flex-col gap-1">
+          <label htmlFor="inbox-read-filter" className="font-heading text-base">
+            Read state
+          </label>
+          <select
+            id="inbox-read-filter"
+            value={readFilter}
+            onChange={(event) => go({ status: event.target.value as InboxReadFilter })}
+            className={selectClass}
+            style={{ borderRadius: wobblySm }}
+          >
+            <option value="">All mail</option>
+            <option value="unread">Unread only</option>
+            <option value="read">Read only</option>
+          </select>
+        </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor="inbox-level-filter" className="font-heading text-base">
+            Risk level
+          </label>
+          <select
+            id="inbox-level-filter"
+            value={levelFilter}
+            onChange={(event) => go({ level: event.target.value as '' | RiskLevel })}
+            className={selectClass}
+            style={{ borderRadius: wobblySm }}
+          >
+            <option value="">All levels</option>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="critical">Critical</option>
+          </select>
+        </div>
+        <label
+          className="flex h-10 cursor-pointer items-center gap-2 border-2 border-pencil bg-white px-3 font-body text-base"
+          style={{ borderRadius: wobblySm }}
+        >
+          <input
+            type="checkbox"
+            checked={incompleteFilter}
+            onChange={(event) => go({ incomplete: event.target.checked })}
+            className="h-4 w-4 accent-ballpoint"
+          />
+          INCOMPLETE only
+        </label>
+        {hasFilters && (
+          <WobblyButton
+            type="button"
+            variant="secondary"
+            className="h-10 px-3 text-base"
+            onClick={clearFilters}
+          >
+            <FilterX size={18} strokeWidth={2.5} aria-hidden="true" />
+            Clear filters
+          </WobblyButton>
+        )}
+        <span className="ml-auto font-body text-sm text-pencil/65">
+          {total} message{total === 1 ? '' : 's'} match
+        </span>
+      </section>
+
+      <div className="mt-5" aria-live="polite">
         {loading && (
           <p className="font-body text-xl text-pencil/75" role="status">
             Opening the mailbag...
@@ -251,12 +352,12 @@ export function MailInboxPage({ token, route, navigate, onUnauthorized }: MailIn
             style={{ borderRadius: wobblyMd }}
           >
             <p className="font-heading text-2xl">
-              {search ? 'No mail matches this search' : `No mail in ${title} yet`}
+              {filtersActive ? 'No mail matches these filters' : `No mail in ${title} yet`}
             </p>
             <p className="mt-1 text-pencil/75">
-              {search
-                ? 'Try a different sender, subject or phrase.'
-                : 'Connect Gmail to sync your mailbox, or upload an .eml file above.'}
+              {filtersActive
+                ? 'Try clearing a filter or searching for a different sender, subject or phrase.'
+                : 'Connect Gmail to sync your mailbox, or use Analyse custom mail in the sidebar.'}
             </p>
           </div>
         )}
@@ -264,60 +365,104 @@ export function MailInboxPage({ token, route, navigate, onUnauthorized }: MailIn
         {!loading && !error && items.length > 0 && (
           <>
             <ul className="space-y-3">
-              {items.map((item) => (
-                <li key={item.email_id}>
-                  <button
-                    type="button"
-                    data-testid={`mail-row-${item.email_id}`}
-                    data-folder={item.folder ?? 'inbox'}
-                    data-has-report={item.report ? 'true' : 'false'}
-                    onClick={() => navigate(`/emails/${item.email_id}`)}
-                    className="block w-full border-2 border-pencil bg-white p-4 text-left shadow-sketch-card transition-transform duration-100 hover:-rotate-[0.4deg] hover:shadow-sketch focus-visible:ring-2 focus-visible:ring-ballpoint/40"
-                    style={{ borderRadius: wobblyMd }}
-                  >
-                    <span className="flex flex-wrap items-start justify-between gap-2">
-                      <span className="flex min-w-0 flex-wrap items-center gap-2">
-                        {item.report ? (
-                          <RiskBadge level={item.report.risk_level} score={item.report.risk_score} />
-                        ) : (
-                          <span
-                            className="inline-flex items-center gap-1 border-2 border-dashed border-pencil/50 px-2 py-0.5 font-heading text-sm uppercase text-pencil/70"
-                            style={{ borderRadius: wobblySm }}
-                          >
-                            <Clock3 size={14} strokeWidth={2.5} aria-hidden="true" />
-                            {item.status === 'failed' ? 'Parse failed' : 'Analysing'}
-                          </span>
-                        )}
-                        {item.report?.is_incomplete && (
-                          <span
-                            className="inline-block -rotate-2 border-2 border-dashed border-marker bg-white px-2 py-0.5 font-heading text-sm uppercase text-marker"
-                            style={{ borderRadius: wobblySm }}
-                          >
-                            INCOMPLETE
-                          </span>
-                        )}
+              {items.map((item) => {
+                const unread = !item.is_read;
+                return (
+                  <li key={item.email_id}>
+                    <button
+                      type="button"
+                      data-testid={`mail-row-${item.email_id}`}
+                      data-folder={item.folder ?? 'inbox'}
+                      data-has-report={item.report ? 'true' : 'false'}
+                      data-read={unread ? 'false' : 'true'}
+                      onClick={() => navigate(`/emails/${item.email_id}`)}
+                      className={`block w-full border-2 p-4 text-left transition-transform duration-100 hover:-rotate-[0.4deg] focus-visible:ring-2 focus-visible:ring-ballpoint/40 ${
+                        unread
+                          ? 'border-[3px] border-pencil bg-white shadow-sketch'
+                          : 'border-pencil/35 bg-white/55 shadow-none hover:border-pencil hover:bg-white hover:shadow-sketch-card'
+                      }`}
+                      style={{ borderRadius: wobblyMd }}
+                    >
+                      <span className="flex flex-wrap items-start justify-between gap-2">
+                        <span className="flex min-w-0 flex-wrap items-center gap-2">
+                          {unread ? (
+                            <span
+                              className="inline-flex items-center gap-1.5 border-2 border-ballpoint bg-paper px-2 py-0.5 font-heading text-xs uppercase tracking-wide text-ballpoint"
+                              style={{ borderRadius: wobblySm }}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="h-2 w-2 rounded-full bg-ballpoint"
+                              />
+                              UNREAD
+                            </span>
+                          ) : (
+                            <span
+                              className="border border-pencil/35 px-2 py-0.5 font-heading text-xs uppercase tracking-wide text-pencil/50"
+                              style={{ borderRadius: wobblySm }}
+                            >
+                              READ
+                            </span>
+                          )}
+                          {item.report ? (
+                            <RiskBadge
+                              level={item.report.risk_level}
+                              score={item.report.risk_score}
+                            />
+                          ) : (
+                            <span
+                              className="inline-flex items-center gap-1 border-2 border-dashed border-pencil/50 px-2 py-0.5 font-heading text-sm uppercase text-pencil/70"
+                              style={{ borderRadius: wobblySm }}
+                            >
+                              <Clock3 size={14} strokeWidth={2.5} aria-hidden="true" />
+                              {item.status === 'failed' ? 'Parse failed' : 'Analysing'}
+                            </span>
+                          )}
+                          {item.report?.is_incomplete && (
+                            <span
+                              className="inline-block -rotate-2 border-2 border-dashed border-marker bg-white px-2 py-0.5 font-heading text-sm uppercase text-marker"
+                              style={{ borderRadius: wobblySm }}
+                            >
+                              INCOMPLETE
+                            </span>
+                          )}
+                        </span>
+                        <time
+                          className={`font-body text-sm ${unread ? 'font-heading text-pencil/80' : 'text-pencil/55'}`}
+                          dateTime={item.received_at ?? undefined}
+                        >
+                          {item.received_at ? formatDate(item.received_at) : 'time unknown'}
+                        </time>
                       </span>
-                      <time
-                        className="font-body text-sm text-pencil/65"
-                        dateTime={item.received_at ?? undefined}
+                      <span
+                        className={`mt-2 block break-words font-heading text-xl leading-snug ${
+                          unread ? 'text-pencil' : 'text-pencil/65'
+                        }`}
                       >
-                        {item.received_at ? formatDate(item.received_at) : 'time unknown'}
-                      </time>
-                    </span>
-                    <span className="mt-2 block break-words font-heading text-xl leading-snug">
-                      {item.subject || '(no subject)'}
-                    </span>
-                    <span className="mt-0.5 block break-words font-body text-base text-pencil/75">
-                      From: {item.sender || 'unknown sender'}
-                    </span>
-                    {item.snippet && (
-                      <span className="mt-1 line-clamp-2 block break-words font-body text-base text-pencil/65">
-                        {item.snippet}
+                        {item.subject || '(no subject)'}
                       </span>
-                    )}
-                  </button>
-                </li>
-              ))}
+                      <span
+                        className={`mt-0.5 block break-words font-body text-base ${
+                          unread ? 'text-pencil/85' : 'text-pencil/60'
+                        }`}
+                      >
+                        {item.folder === 'sent'
+                          ? `To: ${item.recipients || 'recipient'}`
+                          : `From: ${item.sender || 'unknown sender'}`}
+                      </span>
+                      {item.snippet && (
+                        <span
+                          className={`mt-1 line-clamp-2 block break-words font-body text-base ${
+                            unread ? 'text-pencil/70' : 'text-pencil/50'
+                          }`}
+                        >
+                          {item.snippet}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
@@ -328,7 +473,7 @@ export function MailInboxPage({ token, route, navigate, onUnauthorized }: MailIn
                 <WobblyButton
                   variant="secondary"
                   disabled={offset === 0}
-                  onClick={() => goToOffset(offset - PAGE_SIZE)}
+                  onClick={() => go({ offset: Math.max(0, offset - PAGE_SIZE) })}
                 >
                   <ChevronLeft size={20} strokeWidth={3} aria-hidden="true" />
                   Previous
@@ -336,7 +481,7 @@ export function MailInboxPage({ token, route, navigate, onUnauthorized }: MailIn
                 <WobblyButton
                   variant="secondary"
                   disabled={offset + PAGE_SIZE >= total}
-                  onClick={() => goToOffset(offset + PAGE_SIZE)}
+                  onClick={() => go({ offset: offset + PAGE_SIZE })}
                 >
                   Next
                   <ChevronRight size={20} strokeWidth={3} aria-hidden="true" />

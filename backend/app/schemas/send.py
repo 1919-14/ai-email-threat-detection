@@ -31,6 +31,8 @@ class ReplyRequest(BaseModel):
 
     body: str = Field(min_length=1, max_length=50_000)
     attachments: list[AttachmentIn] = Field(default_factory=list, max_length=5)
+    to: str | None = Field(default=None, min_length=3, max_length=320)
+    subject: str | None = Field(default=None, max_length=998)
     confirmed: bool = False
 
 

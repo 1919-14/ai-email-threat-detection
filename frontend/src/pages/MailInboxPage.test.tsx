@@ -23,6 +23,8 @@ const emailPage = {
       parse_error: null,
       folder: 'quarantine',
       snippet: 'Please verify your account right now...',
+      is_read: false,
+      read_at: null,
       report: { report_id: 7, risk_score: 85, risk_level: 'critical', is_incomplete: true },
     },
     {
@@ -36,6 +38,8 @@ const emailPage = {
       parse_error: null,
       folder: 'quarantine',
       snippet: null,
+      is_read: true,
+      read_at: '2026-12-20T14:03:00',
       report: null,
     },
   ],
@@ -49,7 +53,7 @@ describe('MailInboxPage', () => {
     vi.restoreAllMocks();
   });
 
-  it('loads the selected folder/search/offset and opens a message row', async () => {
+  it('loads the selected folder/search/offset, shows unread vs read styling and opens a row', async () => {
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(jsonResponse(emailPage));
@@ -73,12 +77,20 @@ describe('MailInboxPage', () => {
       }),
     );
     expect(screen.getByRole('heading', { level: 1, name: /ai-quarantine/i })).toBeInTheDocument();
-    expect(screen.getByTestId('mail-row-3')).toHaveTextContent('INCOMPLETE');
-    expect(screen.getByTestId('mail-row-3')).toHaveTextContent('Please verify your account');
-    expect(screen.getByTestId('mail-row-4')).toHaveTextContent(/Analysing/i);
+    const unreadRow = screen.getByTestId('mail-row-3');
+    expect(unreadRow).toHaveAttribute('data-read', 'false');
+    expect(unreadRow).toHaveTextContent('UNREAD');
+    expect(unreadRow).toHaveTextContent('INCOMPLETE');
+    expect(unreadRow).toHaveTextContent('Please verify your account');
+    const readRow = screen.getByTestId('mail-row-4');
+    expect(readRow).toHaveAttribute('data-read', 'true');
+    expect(readRow).toHaveTextContent('READ');
+    expect(readRow).toHaveTextContent(/Analysing/i);
     expect(screen.getByText(/Showing 26–27 of 30/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /previous/i })).toBeEnabled();
     expect(screen.getByRole('button', { name: /next/i })).toBeDisabled();
+    // The upload bar lives in the sidebar modal, not inside the inbox.
+    expect(screen.queryByLabelText(/upload an email/i)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /previous/i }));
     expect(navigate).toHaveBeenCalledWith('/inbox?folder=quarantine&q=invoice');
@@ -87,7 +99,40 @@ describe('MailInboxPage', () => {
     expect(navigate).toHaveBeenCalledWith('/emails/3');
   });
 
-  it('shows an empty search state and retries an API failure', async () => {
+  it('applies unread/risk/INCOMPLETE filters through the route', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(jsonResponse(emailPage));
+    const navigate = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <MailInboxPage
+        token="test-token"
+        route="/inbox?status=unread&level=critical&incomplete=1"
+        navigate={navigate}
+        onUnauthorized={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/emails?folder=inbox&unread=true&level=critical&incomplete=true&limit=25&offset=0',
+      expect.anything(),
+    );
+    expect(screen.getByLabelText(/read state/i)).toHaveValue('unread');
+    expect(screen.getByLabelText(/risk level/i)).toHaveValue('critical');
+    expect(screen.getByLabelText(/incomplete only/i)).toBeChecked();
+
+    await user.selectOptions(screen.getByLabelText(/read state/i), 'read');
+    expect(navigate).toHaveBeenCalledWith('/inbox?status=read&level=critical&incomplete=1');
+    await user.selectOptions(screen.getByLabelText(/risk level/i), '');
+    expect(navigate).toHaveBeenCalledWith('/inbox?status=unread&incomplete=1');
+
+    navigate.mockClear();
+    await user.click(screen.getByRole('button', { name: /clear filters/i }));
+    expect(navigate).toHaveBeenCalledWith('/inbox');
+  });
+
+  it('shows an empty filtered state and retries an API failure', async () => {
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
       .mockRejectedValueOnce(new Error('connection refused'))
@@ -106,8 +151,38 @@ describe('MailInboxPage', () => {
 
     await waitFor(() => expect(screen.getByText('Could not load mail')).toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: /try again/i }));
-    await waitFor(() => expect(screen.getByText(/No mail matches this search/i)).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText(/No mail matches these filters/i)).toBeInTheDocument(),
+    );
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the loader bar while loading/refreshing and refreshes silently', async () => {
+    let release: (value: Response) => void = () => {};
+    const firstLoad = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockReturnValueOnce(firstLoad)
+      .mockResolvedValue(jsonResponse(emailPage));
+    const user = userEvent.setup();
+    render(
+      <MailInboxPage
+        token="test-token"
+        route="/inbox?folder=quarantine"
+        navigate={vi.fn()}
+        onUnauthorized={vi.fn()}
+        onMailboxChanged={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('mail-refresh-bar')).toBeInTheDocument();
+    release(jsonResponse(emailPage));
+    await waitFor(() => expect(screen.getByTestId('mail-row-3')).toBeInTheDocument());
+    expect(screen.queryByTestId('mail-refresh-bar')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^refresh$/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId('mail-row-3')).toBeInTheDocument();
   });
 
   it('redirects to login on 401', async () => {
@@ -124,50 +199,5 @@ describe('MailInboxPage', () => {
       />,
     );
     await waitFor(() => expect(onUnauthorized).toHaveBeenCalledTimes(1));
-  });
-
-  it('uploads an .eml file and refreshes the inbox', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      if (String(input) === '/api/v1/emails/upload') {
-        return jsonResponse(
-          {
-            email_id: 9,
-            account_id: 1,
-            message_id: '<clean@example.org>',
-            message_hash: 'abc123',
-            status: 'parsed',
-            duplicate: false,
-            parse_error: null,
-          },
-          201,
-        );
-      }
-      return jsonResponse({ items: [], total: 0, limit: 25, offset: 0 });
-    });
-    const user = userEvent.setup();
-    render(
-      <MailInboxPage
-        token="test-token"
-        route="/inbox"
-        navigate={vi.fn()}
-        onUnauthorized={vi.fn()}
-      />,
-    );
-    await waitFor(() => expect(screen.getByText(/No mail in Inbox yet/i)).toBeInTheDocument());
-    const file = new File(['Subject: Hi\r\n\r\nHello'], 'clean.eml', {
-      type: 'message/rfc822',
-    });
-    await user.upload(screen.getByLabelText(/upload an email \(\.eml\)/i), file);
-    await user.click(screen.getByRole('button', { name: /upload & queue analysis/i }));
-    await waitFor(() =>
-      expect(screen.getByText(/Uploaded clean\.eml as email #9/)).toBeInTheDocument(),
-    );
-    const uploadCall = fetchMock.mock.calls.find(([url]) => String(url) === '/api/v1/emails/upload');
-    expect(uploadCall?.[1]).toEqual(
-      expect.objectContaining({
-        method: 'POST',
-        headers: expect.objectContaining({ Authorization: 'Bearer test-token' }),
-      }),
-    );
   });
 });

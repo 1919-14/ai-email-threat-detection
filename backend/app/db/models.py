@@ -127,6 +127,13 @@ class Email(Base):
     folder: Mapped[str] = mapped_column(
         String(32), nullable=False, default="inbox", server_default="inbox"
     )
+    # Phase 9.9 consumer read state: drives unread counts and Inbox filters.
+    is_read: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="0"
+    )
+    read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Phase 9.9 Sent mailbox copy recipients (To/Cc display).
+    recipients: Mapped[str | None] = mapped_column(String(2048), nullable=True)
 
     account: Mapped[MailAccount] = relationship(back_populates="emails")
     sender_geo: Mapped[SenderGeo | None] = relationship(

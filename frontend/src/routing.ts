@@ -22,10 +22,31 @@ export function inboxOffset(route: string): number {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 0;
 }
 
+export type InboxReadFilter = '' | 'unread' | 'read';
+
+export function inboxReadFilter(route: string): InboxReadFilter {
+  const value = parseHashRoute(route).params.get('status');
+  return value === 'unread' || value === 'read' ? value : '';
+}
+
+export function inboxLevelFilter(route: string): '' | 'low' | 'medium' | 'high' | 'critical' {
+  const value = parseHashRoute(route).params.get('level');
+  return value === 'low' || value === 'medium' || value === 'high' || value === 'critical'
+    ? value
+    : '';
+}
+
+export function inboxIncompleteFilter(route: string): boolean {
+  return parseHashRoute(route).params.get('incomplete') === '1';
+}
+
 export function buildInboxRoute(options: {
   folder?: string;
   q?: string;
   offset?: number;
+  status?: InboxReadFilter;
+  level?: '' | 'low' | 'medium' | 'high' | 'critical';
+  incomplete?: boolean;
 }): string {
   const params = new URLSearchParams();
   if (options.folder && options.folder !== 'inbox') {
@@ -33,6 +54,15 @@ export function buildInboxRoute(options: {
   }
   if (options.q && options.q.trim() !== '') {
     params.set('q', options.q.trim());
+  }
+  if (options.status) {
+    params.set('status', options.status);
+  }
+  if (options.level) {
+    params.set('level', options.level);
+  }
+  if (options.incomplete) {
+    params.set('incomplete', '1');
   }
   if (options.offset && options.offset > 0) {
     params.set('offset', String(options.offset));

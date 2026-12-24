@@ -10,3 +10,4 @@
 - ML eval: `ml/eval` scripts write metrics to ml/reports/; never evaluate on training data.
 - Fixtures in samples/: clean, spam, phishing text, cloned login page (served locally, allowlisted only
   in test mode), appended-data image, EICAR (generate at test time), PDF with harmless JS, forged headers.
+- Phase 9 offline ecosystem e2e: `docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build --wait mysql redis api worker beat frontend mock-groq mock-google`; Playwright covers upload/reader/XSS, admin SOC toggle and Google mock sign-in -> auto Gmail sync/auto-refresh -> auto-routing -> collapsed Forensic Diagnosis -> always-allow -> quarantine -> editable reply/compose attachment -> Sent folder -> unread filters -> settings theme -> SOC audit. Simulator endpoints: `http://127.0.0.1:18081/health`, `/__sim/state`, `/__sim/reset`.

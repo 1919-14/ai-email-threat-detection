@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_user
@@ -14,6 +16,7 @@ from app.gmail.routing import (
     FOLDER_DISPLAY_NAMES,
     FOLDER_INBOX,
     FOLDER_QUARANTINE,
+    FOLDER_SENT,
     FOLDER_SPAM,
     FOLDER_SPECIAL_QUEUE,
     FOLDER_VERIFIED,
@@ -21,7 +24,7 @@ from app.gmail.routing import (
     RoutingActionError,
     apply_folder,
 )
-from app.schemas.report import FolderOut, MailboxActionOut, MoveRequest
+from app.schemas.report import EmailReadOut, FolderOut, MailboxActionOut, MoveRequest
 
 router = APIRouter(tags=["mailbox-actions"])
 
@@ -81,13 +84,20 @@ def list_folders(
     current_user: Analyst = Depends(require_user),
     db: Session = Depends(get_db),
 ) -> list[FolderOut]:
-    statement = select(Email.folder, func.count()).join(
-        MailAccount, MailAccount.account_id == Email.account_id
-    )
+    statement = select(
+        Email.folder,
+        func.count(),
+        func.sum(case((Email.is_read.is_(False), 1), else_=0)),
+    ).join(MailAccount, MailAccount.account_id == Email.account_id)
     if current_user.role != "admin":
         statement = statement.where(MailAccount.owner_user_id == current_user.analyst_id)
     grouped = db.execute(statement.group_by(Email.folder)).all()
-    counts: dict[str, int] = {str(folder or "inbox"): int(count) for folder, count in grouped}
+    counts: dict[str, int] = {}
+    unread_counts: dict[str, int] = {}
+    for folder, count, unread in grouped:
+        key = str(folder or "inbox")
+        counts[key] = int(count or 0)
+        unread_counts[key] = int(unread or 0)
     folders: list[FolderOut] = []
     for key in STANDARD_FOLDERS:
         label_name = {
@@ -95,6 +105,7 @@ def list_folders(
             FOLDER_VERIFIED: "AI-Verified",
             FOLDER_QUARANTINE: "AI-Quarantine",
             FOLDER_SPAM: "Spam",
+            FOLDER_SENT: "SENT",
             FOLDER_INBOX: None,
         }[key]
         folders.append(
@@ -103,6 +114,7 @@ def list_folders(
                 name=FOLDER_DISPLAY_NAMES[key],
                 label_name=label_name,
                 count=counts.get(key, 0),
+                unread_count=unread_counts.get(key, 0),
             )
         )
     for key, count in sorted(counts.items()):
@@ -114,9 +126,42 @@ def list_folders(
                     name=label_name.removeprefix("AI-Folder-"),
                     label_name=label_name,
                     count=count,
+                    unread_count=unread_counts.get(key, 0),
                 )
             )
     return folders
+
+
+@router.post("/emails/{email_id}/read", response_model=EmailReadOut)
+def mark_email_read(
+    email_id: int,
+    current_user: Analyst = Depends(require_user),
+    db: Session = Depends(get_db),
+) -> EmailReadOut:
+    email_row = _owned_email(db, email_id, current_user)
+    if not email_row.is_read:
+        email_row.is_read = True
+        email_row.read_at = datetime.now(UTC).replace(tzinfo=None)
+        db.commit()
+    return EmailReadOut(
+        email_id=email_row.email_id,
+        is_read=True,
+        read_at=email_row.read_at,
+    )
+
+
+@router.post("/emails/{email_id}/unread", response_model=EmailReadOut)
+def mark_email_unread(
+    email_id: int,
+    current_user: Analyst = Depends(require_user),
+    db: Session = Depends(get_db),
+) -> EmailReadOut:
+    email_row = _owned_email(db, email_id, current_user)
+    if email_row.is_read or email_row.read_at is not None:
+        email_row.is_read = False
+        email_row.read_at = None
+        db.commit()
+    return EmailReadOut(email_id=email_row.email_id, is_read=False, read_at=None)
 
 
 @router.post("/emails/{email_id}/quarantine", response_model=MailboxActionOut)

@@ -10,15 +10,17 @@ the user id; the old `analyst` role is invalid and migrates to `user`.
 | GET | /gmail/status, POST /gmail/connect, POST /gmail/disconnect | admin, user (own accounts) |
 | POST | /gmail/accounts/{id}/sync | owner/admin (queues Gmail sync) |
 | GET | /allowlist (own entries; admin oversight all), POST /allowlist ({kind?: email\|domain, value, note?}), DELETE /allowlist/{id} (own only) | admin, user |
-| POST | /emails/compose ({to, cc?, bcc?, subject?, body, attachments?, confirmed:true}); /emails/{id}/reply ({body, attachments?, confirmed:true}) — explicit user action only, audited | admin, user (own Gmail) |
+| POST | /emails/compose ({to, cc?, bcc?, subject?, body, attachments?, confirmed:true}); /emails/{id}/reply ({body, attachments?, to?, subject?, confirmed:true} — `to`/`subject` prefilled but editable; explicit user action only, audited; successful sends save a local Sent copy) | admin, user (own Gmail) |
 | GET | /soc/overview (global aggregate metrics), /soc/threats (global threat queue filters level/date/folder/label/incomplete/search/owner_email, pagination), /soc/allowlist (read-only oversight all users), /soc/accounts-health (owner/sync/watch/error metadata, never tokens), /soc/audit (mailbox actions audit action/result filters, pagination) | admin (SOC) only; regular users get 403 |
-| GET | /folders (standard + custom folder counts; scoped) | admin, user |
+| GET | /folders (standard Inbox/Sent/Special Queue/AI-Verified/AI-Quarantine/Spam + custom folders with total `count` and `unread_count`; scoped) | admin, user |
 | POST | /emails/{id}/quarantine, /verify, /unquarantine, /mark-spam, /move ({folder}) | owner/admin (approved Gmail modify + audit; 503 retryable on failure) |
 | POST | /gmail/pubsub (shared secret or OIDC JWT verified; Google Pub/Sub push) | public with verification |
 | GET/POST | /accounts, POST /accounts/{id}/sync | admin (Gmail create rejected 400: connect via Google OAuth; IMAP/EML remain read-only) |
 | GET | /status (queue, services, last sync) | admin |
 | POST | /emails/upload (.eml; per-user upload account) | admin, user |
-| GET | /emails, /emails/{id} (pagination `limit` 1..100, `offset`; `folder` incl. `custom:*`; `search` subject/sender/body; `snippet`; own rows for users, all for admin) | admin, user |
+| GET | /emails, /emails/{id} (pagination `limit` 1..100, `offset`; `folder` incl. `custom:*`; `search` subject/sender/body; `unread=true\|false`; `level=low..critical`; `incomplete=true\|false`; `snippet`, `is_read`, `read_at`; own rows for users, all for admin) | admin, user |
+| POST | /emails/{id}/read, /emails/{id}/unread (owner-scoped read state; drives folder `unread_count`; local app state) | owner/admin |
+| GET | /emails/recipient-suggestions?q= (owner-scoped known sender/allowlist email suggestions for compose/reply To field) | admin, user |
 | GET | /reports, /reports/{id} (filters level/date/folder/search; own rows for users, all for admin) | admin, user |
 | POST | /reports/{id}/explain (first click calls Groq with redacted structured evidence and saves; later clicks return saved copy; owner/admin only) | admin, user |
 | POST | /reports/{id}/feedback (label `correct\|false_positive\|false_negative`, optional comment; owner/admin only) | admin, user |
@@ -26,16 +28,23 @@ the user id; the old `analyst` role is invalid and migrates to `user`.
 | GET/POST | /reference-pages | admin |
 | GET | /health | public |
 
-Consumer UI (`#/inbox` Gmail-like sketch layout): Google OAuth login button + owner/SOC password fallback
-(`#/oauth?code=...` single-use exchange), sidebar Compose + folders All mail/Inbox/Special Queue/
-AI-Verified/AI-Quarantine/Spam/custom + Trusted senders, top mail search, inbox list with risk/INCOMPLETE
-badges, reader (`#/emails/{id}`) with plain-text body, non-clickable links, attachment metadata, auth/geo
-summary, mailbox actions (quarantine/verify/mark spam/move/reply/always allow sender/domain), Forensic
-Diagnosis X-Ray (plain-English findings, INCOMPLETE clearly NOT fully verified, expandable technical
-details), explanation and feedback. Legacy `#/reports` routes remain. Admin workspace (`#/admin`): Gmail
-OAuth connect button (no raw token/password fields), read-only IMAP/EML accounts, reference pages, system
-status. SOC view (`#/soc`, admin-only header toggle "SOC view"/"Back to inbox"): aggregate metrics
-(emails processed, quarantined, verified, allowlisted, failed modules, incomplete reports, high/critical,
-Gmail connected, sync errors, active watches, audit events), global filterable threat queue with
-quarantine/verify/mark-spam/move overrides and report drill-down, account/sync/watch health, trusted
-senders oversight, recent mailbox action audit. Regular users see no toggle and get a blocked route/403. Never render email HTML raw; suspicious links are non-clickable spans.
+Consumer UI (`#/inbox` Gmail-like sketch layout, themes in `#/settings`): Google OAuth login button +
+owner/SOC password fallback (`#/oauth?code=...` single-use exchange), sidebar Compose + folders All mail/
+Inbox/Sent/Special Queue/AI-Verified/AI-Quarantine/Spam/custom with unread numbers (Sent shows total) +
+Trusted senders + Analyse custom mail (upload `.eml` dialog) + Settings, top mail search, inbox filters
+(read state, risk level, INCOMPLETE), auto-sync + auto-refresh every 5s with top loader bar and pull-down
+refresh, bright unread vs muted read rows, Sent folder showing local copies of sent/replied mail with
+`To:` and editable reply To/`Re:` subject, reader (`#/emails/{id}`) shows sanitised plain-text content
+first with a collapsed Forensic Diagnosis X-Ray (score/category/logo, expands to full findings + technical
+details), non-clickable links, attachment metadata, auth/geo summary, mailbox actions
+(quarantine/verify/mark spam/move/mark read-unread/reply/always allow sender/domain), compose with
+attachments and recipient suggestions, explanation and feedback only on AI spam/quarantine mail. AI
+auto-routing: low -> AI-Verified, high/critical phishing -> AI-Quarantine, spam-style -> Spam, trusted
+sender -> Special Queue; user mark-spam -> Spam. Legacy `#/reports` routes remain. Admin workspace
+(`#/admin`): Gmail OAuth connect button (no raw token/password fields), read-only IMAP/EML accounts,
+reference pages, system status. SOC view (`#/soc`, admin-only header toggle "SOC view"/"Back to inbox"):
+aggregate metrics (emails processed, quarantined, verified, allowlisted, failed modules, incomplete
+reports, high/critical, Gmail connected, sync errors, active watches, audit events), global filterable
+threat queue with quarantine/verify/mark-spam/move overrides and report drill-down, account/sync/watch
+health, trusted senders oversight, recent mailbox action audit. Regular users see no toggle and get a
+blocked route/403. Never render email HTML raw; suspicious links are non-clickable spans.

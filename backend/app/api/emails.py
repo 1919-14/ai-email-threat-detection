@@ -14,9 +14,9 @@ from app.db.base import get_db
 from app.db.models import Analyst, ThreatReport
 from app.extraction.service import parse_and_extract_email
 from app.ingest.service import get_or_create_upload_account, ingest_raw_email
-from app.reports.read import get_email_detail, list_emails
+from app.reports.read import get_email_detail, list_emails, recipient_suggestions
 from app.schemas.email import EmailUploadOut
-from app.schemas.report import EmailDetailOut, EmailListOut
+from app.schemas.report import EmailDetailOut, EmailListOut, RecipientSuggestionOut
 from app.workers.tasks import enqueue_email_analysis
 
 logger = logging.getLogger(__name__)
@@ -32,6 +32,9 @@ def list_emails_endpoint(
     offset: int = Query(default=0, ge=0),
     folder: str | None = Query(default=None, max_length=64),
     search: str | None = Query(default=None, max_length=200),
+    unread: bool | None = Query(default=None),
+    level: str | None = Query(default=None, pattern="^(low|medium|high|critical)$"),
+    incomplete: bool | None = Query(default=None),
     current_user: Analyst = Depends(require_user),
     db: Session = Depends(get_db),
 ) -> EmailListOut:
@@ -42,8 +45,24 @@ def list_emails_endpoint(
         owner_user_id=owned_scope_user_id(current_user),
         folder=folder,
         search=search,
+        unread=unread,
+        level=level,
+        incomplete=incomplete,
     )
     return EmailListOut(items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get("/recipient-suggestions", response_model=list[RecipientSuggestionOut])
+def recipient_suggestions_endpoint(
+    q: str = Query(default="", max_length=200),
+    current_user: Analyst = Depends(require_user),
+    db: Session = Depends(get_db),
+) -> list[RecipientSuggestionOut]:
+    return recipient_suggestions(
+        db,
+        owner_user_id=owned_scope_user_id(current_user),
+        query=q,
+    )
 
 
 @router.get("/{email_id}", response_model=EmailDetailOut)

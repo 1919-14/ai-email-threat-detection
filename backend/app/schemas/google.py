@@ -38,6 +38,7 @@ class GmailAccountStatusOut(BaseModel):
     sync_status: str
     token_expires_at: datetime | None = None
     watch_expires_at: datetime | None = None
+    last_sync: datetime | None = None
     last_error: str | None = None
 
 

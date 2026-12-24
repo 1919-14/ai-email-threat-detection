@@ -69,6 +69,18 @@ def test_login_is_case_insensitive_for_email(api_client: TestClient, db_session:
     assert response.json()["user"]["email"] == "analyst@example.com"
 
 
+def test_login_accepts_local_demo_domain(api_client: TestClient, db_session: Session) -> None:
+    make_user(db_session, "analyst@aetd.local", "demo-password", "user", name="Demo User")
+
+    response = api_client.post(
+        "/api/v1/auth/login",
+        json={"email": "Analyst@AETD.local", "password": "demo-password"},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["user"]["email"] == "analyst@aetd.local"
+
+
 def test_login_rejects_wrong_password_and_unknown_user(
     api_client: TestClient, db_session: Session
 ) -> None:

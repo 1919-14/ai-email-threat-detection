@@ -19,14 +19,17 @@ describe('ComposeModal', () => {
     const user = userEvent.setup();
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(
-        jsonResponse({
+      .mockImplementation(async (input) => {
+        if (String(input).startsWith('/api/v1/emails/recipient-suggestions')) {
+          return jsonResponse([]);
+        }
+        return jsonResponse({
           message_id: 'sent-42',
           thread_id: 'thread-9',
           status: 'sent',
           audit_id: 3,
-        }),
-      );
+        });
+      });
     const onSent = vi.fn();
     const onClose = vi.fn();
     render(
@@ -51,7 +54,9 @@ describe('ComposeModal', () => {
     const sendButton = screen.getByRole('button', { name: /^send$/i });
     expect(sendButton).toBeDisabled();
     await user.click(sendButton);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.some(([url]) => String(url) === '/api/v1/emails/compose')).toBe(
+      false,
+    );
 
     await user.click(screen.getByRole('checkbox', { name: /confirm i want to send/i }));
     expect(sendButton).toBeEnabled();
@@ -60,7 +65,10 @@ describe('ComposeModal', () => {
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent(/Message sent to Gmail \(id sent-42\)/i),
     );
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const composeCalls = fetchMock.mock.calls.filter(
+      ([url]) => String(url) === '/api/v1/emails/compose',
+    );
+    expect(composeCalls).toHaveLength(1);
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/v1/emails/compose',
       expect.objectContaining({
@@ -68,7 +76,7 @@ describe('ComposeModal', () => {
         headers: expect.objectContaining({ Authorization: 'Bearer test-token' }),
       }),
     );
-    const call = fetchMock.mock.calls[0];
+    const call = composeCalls[0];
     expect(JSON.parse(String(call[1]?.body))).toEqual({
       to: ['bob@example.com', 'carol@example.com'],
       subject: 'Hello team',
@@ -76,6 +84,73 @@ describe('ComposeModal', () => {
       confirmed: true,
     });
     expect(onSent).toHaveBeenCalledWith(expect.objectContaining({ message_id: 'sent-42' }));
+  });
+
+  it('suggests known recipients while typing and sends attachments', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input, init) => {
+        const url = String(input);
+        if (url.startsWith('/api/v1/emails/recipient-suggestions')) {
+          return jsonResponse([{ email: 'alice@example.org', name: 'Alice' }]);
+        }
+        if (url === '/api/v1/emails/compose' && init?.method === 'POST') {
+          return jsonResponse({
+            message_id: 'sent-att',
+            thread_id: null,
+            status: 'sent',
+            audit_id: 9,
+          });
+        }
+        return jsonResponse({ detail: 'Not found' }, 404);
+      });
+    render(
+      <ComposeModal
+        token="test-token"
+        mode="compose"
+        onClose={vi.fn()}
+        onUnauthorized={vi.fn()}
+      />,
+    );
+    await user.type(screen.getByLabelText(/^to$/i), 'ali');
+    await waitFor(() =>
+      expect(screen.getByTestId('recipient-suggestions')).toHaveTextContent('alice@example.org'),
+    );
+    await user.click(screen.getByRole('button', { name: /alice@example\.org/i }));
+    expect(screen.getByLabelText(/^to$/i)).toHaveValue('alice@example.org');
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/emails/recipient-suggestions?q=ali',
+      expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: 'Bearer test-token' }),
+      }),
+    );
+    await user.type(screen.getByLabelText(/^message$/i), 'See attached.');
+    const file = new File(['hello attachment'], 'note.txt', { type: 'text/plain' });
+    await user.upload(screen.getByLabelText(/attachments \(optional\)/i), file);
+    await waitFor(() =>
+      expect(screen.getByRole('list', { name: /selected attachments/i })).toHaveTextContent(
+        'note.txt',
+      ),
+    );
+    await user.click(screen.getByRole('checkbox', { name: /confirm i want to send/i }));
+    await user.click(screen.getByRole('button', { name: /^send$/i }));
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(/Message sent to Gmail \(id sent-att\)/i),
+    );
+    const composeCall = fetchMock.mock.calls.find(
+      ([url]) => String(url) === '/api/v1/emails/compose',
+    );
+    const body = JSON.parse(String(composeCall?.[1]?.body)) as {
+      attachments?: Array<{ filename: string; content_type: string; data_base64: string }>;
+    };
+    expect(body.attachments).toHaveLength(1);
+    expect(body.attachments?.[0]).toEqual({
+      filename: 'note.txt',
+      content_type: 'text/plain',
+      data_base64: expect.any(String),
+    });
+    expect(body.attachments?.[0].data_base64).not.toBe('');
   });
 
   it('sends replies through the reply endpoint and surfaces errors for retry', async () => {
@@ -102,7 +177,11 @@ describe('ComposeModal', () => {
         onUnauthorized={vi.fn()}
       />,
     );
-    expect(screen.getByText(/To: sender@example.test/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^to$/i)).toHaveValue('sender@example.test');
+    const replySubject = screen.getByLabelText(/^subject$/i);
+    expect(replySubject).toHaveValue('Re: Invoice question');
+    await user.clear(replySubject);
+    await user.type(replySubject, 'Re: Updated invoice question');
     await user.type(screen.getByLabelText(/^message$/i), 'Thanks for the update.');
     await user.click(screen.getByRole('checkbox', { name: /confirm i want to send/i }));
     await user.click(screen.getByRole('button', { name: /^send$/i }));
@@ -122,6 +201,8 @@ describe('ComposeModal', () => {
     );
     expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({
       body: 'Thanks for the update.',
+      to: 'sender@example.test',
+      subject: 'Re: Updated invoice question',
       confirmed: true,
     });
   });

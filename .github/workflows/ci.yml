@@ -120,6 +120,7 @@ jobs:
       E2E_ADMIN_PASSWORD: e2e-admin-password
       E2E_BASE_URL: http://127.0.0.1:3000
       E2E_MOCK_GROQ_URL: http://127.0.0.1:18080
+      E2E_MOCK_GOOGLE_URL: http://127.0.0.1:18081
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v4
@@ -157,7 +158,7 @@ jobs:
           sed -i "s|^LINK_AGENT_ENABLED=.*|LINK_AGENT_ENABLED=false|" .env
           sed -i "s|^LIVE_LINK_RENDERING=.*|LIVE_LINK_RENDERING=false|" .env
           docker compose -f docker-compose.yml -f docker-compose.e2e.yml config -q
-          docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build --wait mysql redis api worker beat frontend mock-groq
+          docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build --wait mysql redis api worker beat frontend mock-groq mock-google
       - name: Run Playwright e2e
         working-directory: frontend
         run: npx playwright test

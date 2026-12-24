@@ -76,3 +76,18 @@ Evidence:
 
 ## Pending final audit entries
 - A1-A13, A16, A17 are completed in P8.2/P8.3 with exact commands and observed outputs.
+
+## Phase 9 ecosystem acceptance (A18–A26)
+
+Date: 2026-12-24. Branch `p9-9/simulator-docs` (local verification + CI; live Google blocked on owner credentials).
+
+- A18 Roles/tenant isolation: `test_migrations.py` role migration analytics→user; `test_mail_state.py`, `test_soc_api.py`, `test_allowlist.py`, `test_gmail_send.py`, `test_gmail_routing.py`, `test_tenant_isolation.py` (404 cross-tenant, 403 SOC for user, 401 anonymous).
+- A19 Google OAuth: `test_google_oauth.py` (PKCE/state single-use, exchange code, auto-connect, encrypted vault, no secrets in responses, gmail raw-create 400, status probe); simulator contract `SIMULATOR_OK`; Playwright Google mock login.
+- A20 Gmail sync/PubSub: `test_gmail_client.py`, `test_gmail_sync.py`, `test_gmail_pubsub.py`, `test_sync_tasks.py`; fresh compose e2e auto-sync + history sync + watch active.
+- A21 Labels/folders/routing: `test_gmail_routing.py` (label cache/diff modify/failure retryable/no DB change/tenant), new auto-spam vs phishing test; Playwright shows AI-Quarantine/Spam/Verified/Special Queue routing.
+- A22 Allowlist: `test_allowlist.py` (normalization/matching CRUD/409/audit/tenant/bypass/removal/Gmail label failure).
+- A23 Explicit send: `test_gmail_send.py` (confirmation/scope/rate limit/MIME/threading/attachments/audit/failure/no auto-send scan, editable reply To/subject, Sent copy), frontend ComposeModal tests (confirmation, attachments, suggestions, reply retry/401).
+- A24 Consumer inbox/reader: Vitest 81 passed/16 files (read filters/count refresh/loader bar, collapsed forensic then expand, feedback only quarantine/spam, reply editable fields, Sent reader, settings theme/prefs, compose attachments/suggestions, XSS inert); Playwright 3/3 passed on fresh compose stack.
+- A25 SOC dashboard: `test_soc_api.py` RBAC/overview/threat filters/overrides drill-down/health no secrets/allowlist/audit; `SocDashboardPage.test.tsx`; App toggle/block tests; Playwright admin SOC toggle and audit filter.
+- A26 Simulator/docs/verification: `e2e/mock_google.py` + `docker-compose.e2e.yml` + CI mock-google; `docs/12_google_integration.md`; README rewritten with 9 screenshots captured by `frontend/scripts/capture_screenshots.mjs`; fresh compose Playwright 3 passed (19.9s); backend ruff/format/mypy clean, selected fresh-MySQL DB tests 41 passed (CI runs full suite + coverage >=70%); frontend lint/typecheck/vitest 81/build OK.
+- Blocked/honest notes: live Google OAuth/Gmail/PubSub not exercised in CI (needs owner GCP project + client credentials in `.env`); VirusTotal key absent; local full Docker run succeeded on Windows Docker Desktop; CI authoritative for all services/sandbox/coverage.
