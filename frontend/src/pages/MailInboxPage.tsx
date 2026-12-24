@@ -45,6 +45,66 @@ function folderTitle(folder: string): string {
   return FOLDER_TITLES[folder] ?? 'Inbox';
 }
 
+function emptyStateCopy(
+  folder: string,
+  filtersActive: boolean,
+  folderLabel: string,
+): { title: string; hint: string } {
+  if (filtersActive) {
+    return {
+      title: 'No mail matches these filters',
+      hint: 'Try clearing a filter or searching for a different sender, subject or phrase.',
+    };
+  }
+  switch (folder) {
+    case 'all':
+      return {
+        title: 'Your mailbox is empty',
+        hint: 'Synced Gmail mail and uploaded .eml files will appear here after analysis.',
+      };
+    case 'inbox':
+      return {
+        title: 'Inbox zero ? you are all caught up',
+        hint: 'New Gmail mail appears here automatically; suspicious mail is routed to AI-Quarantine or Spam.',
+      };
+    case 'unverified':
+      return {
+        title: 'No mail waiting for verification',
+        hint: 'Newly synced Gmail messages appear here while they are being analysed, then move to their routed folder.',
+      };
+    case 'verified':
+      return {
+        title: 'No AI-Verified mail yet',
+        hint: 'Complete, low-risk checks land here automatically when they pass analysis.',
+      };
+    case 'quarantine':
+      return {
+        title: 'AI-Quarantine is empty',
+        hint: 'Phishing-style or high-risk mail caught by the analyzers will be held here for review.',
+      };
+    case 'spam':
+      return {
+        title: 'No mail in Spam yet',
+        hint: 'Spam-style mail detected by the analyzers will appear here automatically.',
+      };
+    case 'special_queue':
+      return {
+        title: 'No trusted mail yet',
+        hint: 'Messages from senders or domains you always allow appear here without deep scanning.',
+      };
+    case 'sent':
+      return {
+        title: 'No sent mail yet',
+        hint: 'Mail you send from Compose or Reply appears here as a read copy.',
+      };
+    default:
+      return {
+        title: `No mail in ${folderLabel} yet`,
+        hint: 'Messages routed to this folder will appear here automatically.',
+      };
+  }
+}
+
 interface MailInboxPageProps {
   token: string;
   route: string;
@@ -337,12 +397,10 @@ export function MailInboxPage({
             style={{ borderRadius: wobblyMd }}
           >
             <p className="font-heading text-2xl">
-              {filtersActive ? 'No mail matches these filters' : `No mail in ${title} yet`}
+              {emptyStateCopy(folder, filtersActive, title).title}
             </p>
             <p className="mt-1 text-pencil/75">
-              {filtersActive
-                ? 'Try clearing a filter or searching for a different sender, subject or phrase.'
-                : 'Connect Gmail to sync your mailbox, or use Analyse custom mail in the sidebar.'}
+              {emptyStateCopy(folder, filtersActive, title).hint}
             </p>
           </div>
         )}

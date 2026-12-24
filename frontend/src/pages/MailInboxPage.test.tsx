@@ -318,4 +318,25 @@ describe('MailInboxPage', () => {
     );
     await waitFor(() => expect(onUnauthorized).toHaveBeenCalledTimes(1));
   });
+
+
+  it('shows a helpful folder-specific empty state without a stale Connect Gmail prompt', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse({ items: [], total: 0, limit: 25, offset: 0 }),
+    );
+    render(
+      <MailInboxPage
+        token="test-token"
+        route="/inbox?folder=spam"
+        navigate={vi.fn()}
+        onUnauthorized={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(screen.getByText('No mail in Spam yet')).toBeInTheDocument());
+    expect(
+      screen.getByText('Spam-style mail detected by the analyzers will appear here automatically.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Connect Gmail to sync your mailbox/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Analyse custom mail in the sidebar/i)).not.toBeInTheDocument();
+  });
 });
