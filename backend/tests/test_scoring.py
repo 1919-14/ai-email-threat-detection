@@ -325,6 +325,89 @@ def test_override_thresholds_and_floors_are_configurable() -> None:
     assert floors_are_clamped.brand_clone_floor == Decimal("0.00")
 
 
+def test_high_confidence_credential_phishing_override() -> None:
+    scorer = RiskScorer()
+    evidence = [
+        EvidenceItem(code="text_credential_request", severity="high", detail="asks password"),
+        EvidenceItem(code="text_urgency_language", severity="medium", detail="immediate action"),
+        EvidenceItem(code="text_model_score", severity="info", detail="p=0.9998"),
+    ]
+    result = scorer.score(
+        _all(text=_verdict("text", score=0.99, evidence=evidence)),
+    )
+    assert result.risk_score == Decimal("65.00")
+    assert result.risk_level == "high"
+    assert result.overrides_applied == ("credential_phishing_text",)
+
+    # Credential wording without reinforcing urgency/threat/financial wording stays
+    # in the normal weighted score (no automatic high-confidence override).
+    weak = scorer.score(
+        _all(
+            text=_verdict(
+                "text",
+                score=0.99,
+                evidence=[EvidenceItem(code="text_credential_request", severity="high", detail="")],
+            )
+        )
+    )
+    assert weak.risk_score == Decimal("59.40")
+    assert weak.overrides_applied == ()
+
+    # A lower-confidence model score also does not fire the floor.
+    low_score = scorer.score(
+        _all(text=_verdict("text", score=0.5, evidence=evidence)),
+    )
+    assert low_score.overrides_applied == ()
+
+
+def test_high_confidence_malicious_attachment_override() -> None:
+    scorer = RiskScorer()
+    result = scorer.score(
+        _all(
+            image=_verdict(
+                "image",
+                score=0.6,
+                evidence=[
+                    EvidenceItem(
+                        code="image_svg_active_content",
+                        severity="high",
+                        detail="banner.svg: contains active content",
+                    )
+                ],
+            )
+        )
+    )
+    assert result.risk_score == Decimal("65.00")
+    assert result.risk_level == "high"
+    assert result.overrides_applied == ("malicious_attachment_indicator",)
+
+    # A content-type/extension mismatch alone is suspicious but not a definitive
+    # malicious indicator, so it remains in the normal weighted band.
+    mismatch = scorer.score(
+        _all(
+            image=_verdict(
+                "image",
+                score=0.6,
+                evidence=[
+                    EvidenceItem(
+                        code="image_extension_mismatch",
+                        severity="high",
+                        detail="photo.jpg: bytes are image/png",
+                    )
+                ],
+            )
+        )
+    )
+    assert mismatch.risk_score == Decimal("30.00")
+    assert mismatch.overrides_applied == ()
+    assert mismatch.risk_level == "medium"
+
+    floor = RiskScorer(high_confidence_floor=70.0)
+    assert floor.score(
+        _all(), overrides=RiskOverrides(malicious_attachment_indicator=True)
+    ).risk_score == Decimal("70.00")
+
+
 def test_extract_overrides_merges_explicit_and_evidence_taking_the_max() -> None:
     verdicts = _all(
         document=_verdict(

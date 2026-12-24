@@ -43,6 +43,10 @@ MALICIOUS_SCORE = 0.75
 # this context-aware cap prevents a high score when the password is only for a
 # locally attached protected document and no credential solicitation is present.
 BENIGN_ATTACHMENT_SCORE_CAP = 0.25
+# Daily transactional acknowledgements (receipts, shipping and itinerary notices)
+# score high on the historical corpus because of words like order/payment. They
+# stay low only when no risky wording/account-action pattern is present.
+BENIGN_TRANSACTIONAL_SCORE_CAP = 0.25
 
 _PASSWORD_OPEN_RE = re.compile(
     r"\b(?:use|enter|type|provide|supply)\s+(?:your\s+|the\s+)?password\s+"
@@ -81,6 +85,26 @@ _CREDENTIAL_SOLICITATION_RE = re.compile(
 )
 
 
+_TRANSACTIONAL_ACK_RE = re.compile(
+    r"\b(?:thank(?:s| you) for (?:your )?(?:recent )?(?:order|purchase|payment|booking)|"
+    r"order confirmation|receipt for your payment|"
+    r"your order\b[^.\n]{0,60}\b(?:has (?:been )?shipped|was shipped|is confirmed|confirmed)\b|"
+    r"your (?:flight |travel )?itinerary (?:is )?confirm(?:ed|ation)\b|"
+    r"your booking (?:is )?confirm(?:ed|ation)\b|"
+    r"your (?:package|parcel) (?:was|has been) shipped)\b",
+    re.IGNORECASE,
+)
+_ACCOUNT_ACTION_RE = re.compile(
+    r"\b(?:verify (?:your )?(?:account|identity|email)|"
+    r"confirm (?:your )?(?:account|identity|password)|"
+    r"update (?:your )?(?:account|payment|billing|details)|"
+    r"account (?:locked|suspended|closed|restricted)|"
+    r"payment failed|could not be delivered|failed delivery|on hold|unusual activity|"
+    r"sign[- ]?in|log[- ]?in|click here|act now|immediately)\b",
+    re.IGNORECASE,
+)
+
+
 def _has_document_attachment(email: EmailContext) -> bool:
     for attachment in email.attachments:
         if attachment.is_inline_image:
@@ -108,6 +132,15 @@ def _password_protected_attachment_context(email: EmailContext, text: str) -> bo
     if "password" not in text.lower():
         return False
     return bool(_ATTACHMENT_REFERENCE_RE.search(text) or _has_document_attachment(email))
+
+
+def _transactional_acknowledgement_context(text: str, *, has_risk_rule: bool) -> bool:
+    """True for benign receipts/shipping/booking confirmations with no risky wording."""
+    if has_risk_rule:
+        return False
+    if _CREDENTIAL_SOLICITATION_RE.search(text) or _ACCOUNT_ACTION_RE.search(text):
+        return False
+    return bool(_TRANSACTIONAL_ACK_RE.search(text))
 
 
 @dataclass(frozen=True)
@@ -386,13 +419,28 @@ class TextAnalyzer(Analyzer):
 
         raw_score = clamp_score(prediction.p_malicious)
         benign_attachment = _password_protected_attachment_context(email, text)
+        rule_matches: list[tuple[_TextRule, list[str]]] = []
+        for rule in _TEXT_RULES:
+            if benign_attachment and rule.code == "text_credential_request":
+                continue
+            matched = _match_rule(rule, text)
+            if matched:
+                rule_matches.append((rule, matched))
+        benign_transactional = _transactional_acknowledgement_context(
+            text, has_risk_rule=bool(rule_matches)
+        )
         score = raw_score
+        contexts: list[str] = []
         if benign_attachment and score > BENIGN_ATTACHMENT_SCORE_CAP:
             score = BENIGN_ATTACHMENT_SCORE_CAP
+            contexts.append("password_protected_attachment")
+        if benign_transactional and score > BENIGN_TRANSACTIONAL_SCORE_CAP:
+            score = BENIGN_TRANSACTIONAL_SCORE_CAP
+            contexts.append("transactional_acknowledgement")
         version = prediction.model_version or model_version
         detail = f"P(malicious)={score:.4f} model={version} chunks={prediction.chunks}"
-        if score != raw_score:
-            detail += f" raw_p={raw_score:.4f} context=password_protected_attachment"
+        if score != raw_score and contexts:
+            detail += f" raw_p={raw_score:.4f} context={'+'.join(contexts)}"
         findings: list[Finding] = [
             Finding(
                 code="text_model_score",
@@ -413,18 +461,25 @@ class TextAnalyzer(Analyzer):
                     weight=0.0,
                 )
             )
+        if benign_transactional:
+            findings.append(
+                Finding(
+                    code="text_transactional_acknowledgement",
+                    severity="info",
+                    detail=(
+                        "Transactional confirmation wording with no credential, "
+                        "urgency, threat or financial-lure signals"
+                    ),
+                    weight=0.0,
+                )
+            )
         findings.extend(_signal_findings(prediction))
 
         # SPF/DKIM/DMARC results and suspicious Received chains stay zero-weight evidence.
         findings.extend(_header_findings(email.raw_headers))
 
         # Heuristic rules stay as zero-weight supporting evidence only.
-        for rule in _TEXT_RULES:
-            if benign_attachment and rule.code == "text_credential_request":
-                continue
-            matched = _match_rule(rule, text)
-            if not matched:
-                continue
+        for rule, matched in rule_matches:
             detail = "matched: " + ", ".join(matched)
             if len(matched) >= MAX_MATCHES_PER_RULE:
                 detail += " (first matches shown)"

@@ -1,9 +1,10 @@
 # Model card: text threat classifiers (TF-IDF baseline and Laya)
 
-Status: **Phase 4.2 complete** - the packaged default is still the offline TF-IDF baseline
-(`tfidf-logreg-v1`). Laya (`laya==0.6.0`, stock and fine-tuned `laya-email-ft-v1`) implements the
-same `TextModel` interface behind `TEXT_MODEL_BACKEND=laya`; its held-out metrics are reported below
-and in `ml/reports/laya_metrics.md` / `laya_metrics.json`.
+Status: **Phase 4.2 complete; Phase 8.3 calibration and mixed-set audit complete (2026-12-24)** - the
+packaged default is still the offline TF-IDF baseline (`tfidf-logreg-v1`). Laya (`laya==0.6.0`,
+stock and fine-tuned `laya-email-ft-v1`) implements the same `TextModel` interface behind
+`TEXT_MODEL_BACKEND=laya`; its held-out metrics are reported below and in
+`ml/reports/laya_metrics.md` / `laya_metrics.json`.
 
 ## Intended use
 
@@ -139,6 +140,50 @@ validation-selected operating threshold. `laya_training.json` summary shows two 
 (0.0643, 0.0027); `rl_agent_config.json` records 7,313 updates over 1.96 h. Kaggle GPU quota after
 the batch kernel finished: 2.30 h used / 27.70 h remaining of the 30 h allowance (the T4 batch kernel
 auto-stopped at script exit; no session left running).
+
+## End-to-end mixed-set evaluation and calibration (Phase 8.3)
+
+`python -m ml.eval.evaluate_e2e` runs 57 deterministic synthetic EML fixtures
+(`ml/fixtures/mixed/fixtures.py` + `labels.jsonl`: 24 benign / 33 threat across benign, spam,
+phishing, malicious_attachment and html_xss) through the real offline pipeline
+(`EmailParser` → extraction/`build_context` → four analyzers → `RiskScorer`), with Groq, VirusTotal,
+live link checks, browser rendering and sandbox disabled. Reports are written to
+`ml/reports/e2e_eval.json` / `e2e_eval.md`.
+
+Final metrics (2026-12-24):
+
+| Rule | Accuracy | Precision | Recall | F1 | FPR | TN | FP | FN | TP |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Flagged (medium+ / INCOMPLETE) | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 0.0000 | 24 | 0 | 0 | 33 |
+| High-risk (high/critical band) | 0.7895 | 1.0000 | 0.6364 | 0.7778 | 0.0000 | 24 | 0 | 12 | 21 |
+
+- Severity expectations met: 57/57 (1.0000); INCOMPLETE 0; parse failures 0; latency mean 50.5 ms,
+  max 2158.6 ms (cold model load), all ≤ 30 s.
+- By category: benign 24/24 expected risk met (avg 9.4); spam 9/9 flagged (avg 59.4); phishing
+  11/11 high/critical (avg 82.0); malicious_attachment 11/11 flagged / 9 high-risk (avg 71.4);
+  html_xss 2/2 flagged (avg 62.5).
+
+Calibration changes made during the audit (regression-tested in `backend/tests/test_analyzers.py`,
+`test_ml_pipeline.py`, `test_scoring.py`):
+
+1. **Benign transactional acknowledgement cap** in `TextAnalyzer`
+   (`BENIGN_TRANSACTIONAL_SCORE_CAP = 0.25`, evidence `text_transactional_acknowledgement`): ordinary
+   receipts/shipping/itinerary acknowledgements are capped only when no risk, credential or
+   account-action wording is present, preventing medium scores on benign transactional mail without
+   hiding real threats.
+2. **Image extension mismatch weight** raised `0.4 → 0.6` (`image_extension_mismatch`): a suspicious
+   indicator, but not definitive alone (fixture expectations for a JPEG extension mismatch and a PDF
+   with embedded file remain `medium`).
+3. **High-confidence risk floors** (`Settings.risk_high_confidence_floor = 65.0`, `RiskScorer`
+   overrides `credential_phishing_text` and `malicious_attachment_indicator`):
+   - credential phishing text override requires text module `ok/partial`, score ≥ 0.9, evidence
+     `text_credential_request` and at least one of urgency/threat/financial-lure evidence;
+   - malicious attachment override requires `ok/partial` and evidence such as
+     `image_embedded_payload`, `image_svg_active_content`, `document_executable`,
+     `document_eicar_signature`, `office_macro_project`, `pdf_javascript`, `pdf_launch_action` or
+     `document_yara_match`.
+   These floors raise high-confidence threats into the `high` band without inflating ambiguous
+   low-signal findings.
 
 ## Limitations
 

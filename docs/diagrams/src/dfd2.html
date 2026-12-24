@@ -1,0 +1,239 @@
+<!doctype html><html><head><meta charset='utf-8'><style>html,body{margin:0;padding:0;background:#ffffff;}svg{display:block;width:2200px;height:2300px;}</style></head><body><svg xmlns="http://www.w3.org/2000/svg" width="2200" height="2300" viewBox="0 0 2200 2300" font-family='"Segoe UI", "Inter", "Helvetica Neue", Arial, "Noto Sans", sans-serif'>
+
+<defs>
+  <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+    <feDropShadow dx="3" dy="4" stdDeviation="0" flood-color="#0f172a" flood-opacity="0.16"/>
+  </filter>
+  <filter id="softshadow" x="-20%" y="-20%" width="140%" height="140%">
+    <feDropShadow dx="0" dy="5" stdDeviation="7" flood-color="#0f172a" flood-opacity="0.18"/>
+  </filter>
+  <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse">
+    <circle cx="2" cy="2" r="1.2" fill="#cbd5e1" opacity="0.55"/>
+  </pattern>
+
+  <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker>
+  <marker id="arrow-navy" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/></marker>
+  <marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0f766e"/></marker>
+  <marker id="arrow-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#15803d"/></marker>
+  <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b45309"/></marker>
+  <marker id="arrow-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b91c1c"/></marker>
+  <marker id="arrow-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6d28d9"/></marker>
+  <marker id="arrow-cyan" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0e7490"/></marker>
+  <marker id="arrow-pink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#be185d"/></marker>
+</defs>
+<rect x="0" y="0" width="2200" height="2300" fill="#ffffff"/>
+<rect x="0" y="0" width="2200" height="118" fill="#f8fafc"/>
+<rect x="0" y="0" width="2200" height="8" fill="#0f172a"/>
+<line x1="0" y1="118" x2="2200" y2="118" stroke="#cbd5e1" stroke-width="2"/>
+<text x="40" y="57" font-size="34" font-weight="800" fill="#0f172a">Data Flow Diagram - Level 2 (detection, scoring, reporting and actions)</text>
+<text x="40" y="92" font-size="18" fill="#475569">Sub-processes of the four analyzers, risk scorer, report pipeline, consumer actions and SOC oversight</text>
+<rect x="1936" y="30" width="230" height="34" rx="17" fill="#0f172a"/>
+<text x="2051.0" y="53" text-anchor="middle" font-size="15" font-weight="700" fill="#f8fafc">DFD Level 2 current</text>
+<rect x="0" y="118" width="2200" height="2142" fill="url(#dots)" opacity="0.55"/>
+<rect x="30" y="145" width="2140" height="660" rx="22" fill="#eff6ff" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="8 7" opacity="0.82"/>
+<text x="52" y="177" font-size="19" font-weight="800" fill="#334155">Detection lane A - Text (4.0) and Link (5.0)</text>
+<rect x="30" y="825" width="2140" height="720" rx="22" fill="#fef2f2" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="8 7" opacity="0.82"/>
+<text x="52" y="857" font-size="19" font-weight="800" fill="#334155">Detection lane B - Image (6.0) and Document (7.0)</text>
+<rect x="30" y="1570" width="2140" height="690" rx="22" fill="#f5f3ff" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="8 7" opacity="0.82"/>
+<text x="52" y="1602" font-size="19" font-weight="800" fill="#334155">Scoring, reporting, routing and action lane</text>
+<path d="M 375.0 320.0 C 402.5 320.0 402.5 320.0 430.0 320.0" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-navy)"/>
+<path d="M 750.0 320.0 C 777.5 320.0 777.5 320.0 805.0 320.0" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-navy)"/>
+<path d="M 1125.0 320.0 C 1152.5 320.0 1152.5 320.0 1180.0 320.0" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-navy)"/>
+<path d="M 355.0 635.0 C 372.5 635.0 372.5 635.0 390.0 635.0" fill="none" stroke="#0f766e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-teal)"/>
+<path d="M 690.0 635.0 C 707.5 635.0 707.5 635.0 725.0 635.0" fill="none" stroke="#0f766e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-teal)"/>
+<path d="M 1025.0 635.0 C 1042.5 635.0 1042.5 635.0 1060.0 635.0" fill="none" stroke="#0f766e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-teal)"/>
+<path d="M 1360.0 635.0 C 1377.5 635.0 1377.5 635.0 1395.0 635.0" fill="none" stroke="#0f766e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-teal)"/>
+<path d="M 1695.0 635.0 C 1712.5 635.0 1712.5 635.0 1730.0 635.0" fill="none" stroke="#0f766e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-teal)"/>
+<path d="M 425.0 1010.0 C 450.0 1010.0 450.0 1010.0 475.0 1010.0" fill="none" stroke="#6d28d9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-violet)"/>
+<path d="M 845.0 1010.0 C 870.0 1010.0 870.0 1010.0 895.0 1010.0" fill="none" stroke="#6d28d9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-violet)"/>
+<path d="M 1265.0 1010.0 C 1290.0 1010.0 1290.0 1010.0 1315.0 1010.0" fill="none" stroke="#6d28d9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-violet)"/>
+<path d="M 1685.0 1010.0 C 1710.0 1010.0 1710.0 1010.0 1735.0 1010.0" fill="none" stroke="#6d28d9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-violet)"/>
+<path d="M 355.0 1357.5 C 372.5 1357.5 372.5 1357.5 390.0 1357.5" fill="none" stroke="#b91c1c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-red)"/>
+<path d="M 690.0 1357.5 C 707.5 1357.5 707.5 1357.5 725.0 1357.5" fill="none" stroke="#b91c1c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-red)"/>
+<path d="M 1025.0 1357.5 C 1042.5 1357.5 1042.5 1357.5 1060.0 1357.5" fill="none" stroke="#b91c1c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-red)"/>
+<path d="M 1360.0 1357.5 C 1377.5 1357.5 1377.5 1357.5 1395.0 1357.5" fill="none" stroke="#b91c1c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-red)"/>
+<path d="M 1695.0 1357.5 C 1712.5 1357.5 1712.5 1357.5 1730.0 1357.5" fill="none" stroke="#b91c1c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-red)"/>
+<path d="M 410.0 1760.0 C 430.0 1760.0 430.0 1760.0 450.0 1760.0" fill="none" stroke="#6d28d9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-violet)"/>
+<path d="M 805.0 1760.0 C 825.0 1760.0 825.0 1760.0 845.0 1760.0" fill="none" stroke="#6d28d9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-violet)"/>
+<path d="M 1200.0 1760.0 C 1220.0 1760.0 1220.0 1760.0 1240.0 1760.0" fill="none" stroke="#6d28d9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-violet)"/>
+<path d="M 1595.0 1760.0 C 1615.0 1760.0 1615.0 1760.0 1635.0 1760.0" fill="none" stroke="#6d28d9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-violet)"/>
+<path d="M 1240.0 1760.0 C 825.0 1760.0 825.0 2020.0 410.0 2020.0" fill="none" stroke="#b45309" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-amber)"/>
+<rect x="797.8" y="1860.0" width="54.5" height="24" rx="7" fill="#ffffff" opacity="0.92" stroke="#e2e8f0"/>
+<text x="825.0" y="1878.0" text-anchor="middle" font-size="14" font-weight="600" fill="#b45309">click</text>
+<path d="M 1240.0 1760.0 C 1022.5 1760.0 1022.5 2020.0 805.0 2020.0" fill="none" stroke="#475569" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)"/>
+<path d="M 1240.0 1760.0 C 1220.0 1760.0 1220.0 2020.0 1200.0 2020.0" fill="none" stroke="#0f766e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-teal)"/>
+<path d="M 1417.5 1860.0 C 1417.5 1890.0 1417.5 1890.0 1417.5 1920.0" fill="none" stroke="#15803d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-green)"/>
+<rect x="1378.7" y="1860.0" width="77.6" height="24" rx="7" fill="#ffffff" opacity="0.92" stroke="#e2e8f0"/>
+<text x="1417.5" y="1878.0" text-anchor="middle" font-size="14" font-weight="600" fill="#15803d">explicit</text>
+<path d="M 1595.0 2020.0 C 1615.0 2020.0 1615.0 2020.0 1635.0 2020.0" fill="none" stroke="#475569" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)"/>
+<path d="M 1200.0 1760.0 C 1417.5 1760.0 1417.5 2020.0 1635.0 2020.0" fill="none" stroke="#475569" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="9 7" marker-end="url(#arrow-slate)"/>
+<rect x="1359.5" y="1860.0" width="116.1" height="24" rx="7" fill="#ffffff" opacity="0.92" stroke="#e2e8f0"/>
+<text x="1417.5" y="1878.0" text-anchor="middle" font-size="14" font-weight="600" fill="#475569">audit routing</text>
+<path d="M 1812.5 1860.0 C 1812.5 1890.0 1812.5 1890.0 1812.5 1920.0" fill="none" stroke="#475569" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="9 7" marker-end="url(#arrow-slate)"/>
+<rect x="1762.2" y="1860.0" width="100.7" height="24" rx="7" fill="#ffffff" opacity="0.92" stroke="#e2e8f0"/>
+<text x="1812.5" y="1878.0" text-anchor="middle" font-size="14" font-weight="600" fill="#475569">reads audit</text>
+<rect x="55" y="230" width="320" height="180" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="215.0" y="294.5" text-anchor="middle" font-size="19" font-weight="800" fill="#1e3a8a">4.1 Header + sender geo</text>
+<text x="215.0" y="321.5" text-anchor="middle" font-size="14" fill="#1e3a8a" opacity="0.94">SPF/DKIM/DMARC</text>
+<text x="215.0" y="340.5" text-anchor="middle" font-size="14" fill="#1e3a8a" opacity="0.94">Received IP chain</text>
+<text x="215.0" y="359.5" text-anchor="middle" font-size="14" fill="#1e3a8a" opacity="0.94">GeoIP unavailable when absent</text>
+<rect x="430" y="230" width="320" height="180" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="590.0" y="294.5" text-anchor="middle" font-size="19" font-weight="800" fill="#1e3a8a">4.2 Lexical rules</text>
+<text x="590.0" y="321.5" text-anchor="middle" font-size="14" fill="#1e3a8a" opacity="0.94">credential/urgency/threat</text>
+<text x="590.0" y="340.5" text-anchor="middle" font-size="14" fill="#1e3a8a" opacity="0.94">financial lure</text>
+<text x="590.0" y="359.5" text-anchor="middle" font-size="14" fill="#1e3a8a" opacity="0.94">transactional/password caps</text>
+<rect x="805" y="230" width="320" height="180" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="965.0" y="294.5" text-anchor="middle" font-size="19" font-weight="800" fill="#1e3a8a">4.3 Text model</text>
+<text x="965.0" y="321.5" text-anchor="middle" font-size="14" fill="#1e3a8a" opacity="0.94">TF-IDF baseline committed</text>
+<text x="965.0" y="340.5" text-anchor="middle" font-size="14" fill="#1e3a8a" opacity="0.94">optional Laya backend</text>
+<text x="965.0" y="359.5" text-anchor="middle" font-size="14" fill="#1e3a8a" opacity="0.94">calibrated probability</text>
+<rect x="1180" y="230" width="320" height="180" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="1340.0" y="294.5" text-anchor="middle" font-size="19" font-weight="800" fill="#1e3a8a">4.4 Merge text verdict</text>
+<text x="1340.0" y="321.5" text-anchor="middle" font-size="14" fill="#1e3a8a" opacity="0.94">evidence codes + weights</text>
+<text x="1340.0" y="340.5" text-anchor="middle" font-size="14" fill="#1e3a8a" opacity="0.94">label clean/suspicious/malicious</text>
+<text x="1340.0" y="359.5" text-anchor="middle" font-size="14" fill="#1e3a8a" opacity="0.94">failed -&gt; INCOMPLETE</text>
+<rect x="55" y="520" width="300" height="230" rx="14" fill="#ecfdf5" stroke="#0f766e" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="205.0" y="599.0" text-anchor="middle" font-size="18" font-weight="800" fill="#065f46">5.1 Extract + validate</text>
+<text x="205.0" y="622.0" text-anchor="middle" font-size="18" font-weight="800" fill="#065f46">URLs</text>
+<text x="205.0" y="648.0" text-anchor="middle" font-size="13" fill="#065f46" opacity="0.94">HTML anchors, plain URLs</text>
+<text x="205.0" y="666.0" text-anchor="middle" font-size="13" fill="#065f46" opacity="0.94">normalize IDN/punycode</text>
+<text x="205.0" y="684.0" text-anchor="middle" font-size="13" fill="#065f46" opacity="0.94">anchor vs target mismatch</text>
+<rect x="390" y="520" width="300" height="230" rx="14" fill="#ecfdf5" stroke="#0f766e" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="540.0" y="610.5" text-anchor="middle" font-size="18" font-weight="800" fill="#065f46">5.2 SSRF-safe fast checks</text>
+<text x="540.0" y="636.5" text-anchor="middle" font-size="13" fill="#065f46" opacity="0.94">public IP only; every redirect</text>
+<text x="540.0" y="654.5" text-anchor="middle" font-size="13" fill="#065f46" opacity="0.94">DNS / RDAP / TLS / HTTP</text>
+<text x="540.0" y="672.5" text-anchor="middle" font-size="13" fill="#065f46" opacity="0.94">shortener + excessive subdomains</text>
+<rect x="725" y="520" width="300" height="230" rx="14" fill="#ecfdf5" stroke="#0f766e" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="875.0" y="610.5" text-anchor="middle" font-size="18" font-weight="800" fill="#065f46">5.3 Sandboxed render</text>
+<text x="875.0" y="636.5" text-anchor="middle" font-size="13" fill="#065f46" opacity="0.94">Playwright Chromium service</text>
+<text x="875.0" y="654.5" text-anchor="middle" font-size="13" fill="#065f46" opacity="0.94">final URL + screenshot + HTML</text>
+<text x="875.0" y="672.5" text-anchor="middle" font-size="13" fill="#065f46" opacity="0.94">no host network access</text>
+<rect x="1060" y="520" width="300" height="230" rx="14" fill="#ecfdf5" stroke="#0f766e" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="1210.0" y="599.0" text-anchor="middle" font-size="18" font-weight="800" fill="#065f46">5.4 Brand visual + look-</text>
+<text x="1210.0" y="622.0" text-anchor="middle" font-size="18" font-weight="800" fill="#065f46">alike</text>
+<text x="1210.0" y="648.0" text-anchor="middle" font-size="13" fill="#065f46" opacity="0.94">reference-page screenshot</text>
+<text x="1210.0" y="666.0" text-anchor="middle" font-size="13" fill="#065f46" opacity="0.94">perceptual / visual match</text>
+<text x="1210.0" y="684.0" text-anchor="middle" font-size="13" fill="#065f46" opacity="0.94">wrong domain =&gt; floor 85</text>
+<rect x="1395" y="520" width="300" height="230" rx="14" fill="#ecfdf5" stroke="#0f766e" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="1545.0" y="610.5" text-anchor="middle" font-size="18" font-weight="800" fill="#065f46">5.5 Optional Groq agent</text>
+<text x="1545.0" y="636.5" text-anchor="middle" font-size="13" fill="#065f46" opacity="0.94">bounded steps + time</text>
+<text x="1545.0" y="654.5" text-anchor="middle" font-size="13" fill="#065f46" opacity="0.94">prompt-injection resistant</text>
+<text x="1545.0" y="672.5" text-anchor="middle" font-size="13" fill="#065f46" opacity="0.94">down =&gt; deterministic fallback</text>
+<rect x="1730" y="520" width="300" height="230" rx="14" fill="#ecfdf5" stroke="#0f766e" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="1880.0" y="610.5" text-anchor="middle" font-size="18" font-weight="800" fill="#065f46">5.6 Merge link verdict</text>
+<text x="1880.0" y="636.5" text-anchor="middle" font-size="13" fill="#065f46" opacity="0.94">evidence + score</text>
+<text x="1880.0" y="654.5" text-anchor="middle" font-size="13" fill="#065f46" opacity="0.94">brand clone / punycode / IP</text>
+<text x="1880.0" y="672.5" text-anchor="middle" font-size="13" fill="#065f46" opacity="0.94">skipped when no links</text>
+<rect x="55" y="900" width="370" height="220" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="240.0" y="985.5" text-anchor="middle" font-size="18" font-weight="800" fill="#5b21b6">6.1 Signature / extension</text>
+<text x="240.0" y="1011.5" text-anchor="middle" font-size="13" fill="#5b21b6" opacity="0.94">magic bytes vs declared type</text>
+<text x="240.0" y="1029.5" text-anchor="middle" font-size="13" fill="#5b21b6" opacity="0.94">PNG/JPEG/GIF/BMP/WebP/SVG</text>
+<text x="240.0" y="1047.5" text-anchor="middle" font-size="13" fill="#5b21b6" opacity="0.94">extension mismatch = suspicious</text>
+<rect x="475" y="900" width="370" height="220" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="660.0" y="985.5" text-anchor="middle" font-size="18" font-weight="800" fill="#5b21b6">6.2 Trailing / embedded data</text>
+<text x="660.0" y="1011.5" text-anchor="middle" font-size="13" fill="#5b21b6" opacity="0.94">data after IEND/EOI/;</text>
+<text x="660.0" y="1029.5" text-anchor="middle" font-size="13" fill="#5b21b6" opacity="0.94">embedded ZIP/ELF/PDF sigs</text>
+<text x="660.0" y="1047.5" text-anchor="middle" font-size="13" fill="#5b21b6" opacity="0.94">metadata active payload</text>
+<rect x="895" y="900" width="370" height="220" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="1080.0" y="985.5" text-anchor="middle" font-size="18" font-weight="800" fill="#5b21b6">6.3 Pixel / structure checks</text>
+<text x="1080.0" y="1011.5" text-anchor="middle" font-size="13" fill="#5b21b6" opacity="0.94">dimensions + bomb guard</text>
+<text x="1080.0" y="1029.5" text-anchor="middle" font-size="13" fill="#5b21b6" opacity="0.94">small-image entropy/LSB</text>
+<text x="1080.0" y="1047.5" text-anchor="middle" font-size="13" fill="#5b21b6" opacity="0.94">malformed headers</text>
+<rect x="1315" y="900" width="370" height="220" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="1500.0" y="985.5" text-anchor="middle" font-size="18" font-weight="800" fill="#5b21b6">6.4 SVG active content</text>
+<text x="1500.0" y="1011.5" text-anchor="middle" font-size="13" fill="#5b21b6" opacity="0.94">script/on*/javascript:</text>
+<text x="1500.0" y="1029.5" text-anchor="middle" font-size="13" fill="#5b21b6" opacity="0.94">foreignObject</text>
+<text x="1500.0" y="1047.5" text-anchor="middle" font-size="13" fill="#5b21b6" opacity="0.94">flags active SVG</text>
+<rect x="1735" y="900" width="370" height="220" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="1920.0" y="985.5" text-anchor="middle" font-size="18" font-weight="800" fill="#5b21b6">6.5 Merge image verdict</text>
+<text x="1920.0" y="1011.5" text-anchor="middle" font-size="13" fill="#5b21b6" opacity="0.94">findings + weights</text>
+<text x="1920.0" y="1029.5" text-anchor="middle" font-size="13" fill="#5b21b6" opacity="0.94">unreadable =&gt; failed</text>
+<text x="1920.0" y="1047.5" text-anchor="middle" font-size="13" fill="#5b21b6" opacity="0.94">no images =&gt; skipped</text>
+<rect x="55" y="1235" width="300" height="245" rx="14" fill="#fef2f2" stroke="#dc2626" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="205.0" y="1321.5" text-anchor="middle" font-size="18" font-weight="800" fill="#991b1b">7.1 Static</text>
+<text x="205.0" y="1344.5" text-anchor="middle" font-size="18" font-weight="800" fill="#991b1b">PDF/Office/EICAR</text>
+<text x="205.0" y="1370.5" text-anchor="middle" font-size="13" fill="#991b1b" opacity="0.94">EICAR signature</text>
+<text x="205.0" y="1388.5" text-anchor="middle" font-size="13" fill="#991b1b" opacity="0.94">extension/signature mismatch</text>
+<text x="205.0" y="1406.5" text-anchor="middle" font-size="13" fill="#991b1b" opacity="0.94">executable &amp; archive checks</text>
+<rect x="390" y="1235" width="300" height="245" rx="14" fill="#fef2f2" stroke="#dc2626" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="540.0" y="1333.0" text-anchor="middle" font-size="18" font-weight="800" fill="#991b1b">7.2 PDF deep scan</text>
+<text x="540.0" y="1359.0" text-anchor="middle" font-size="13" fill="#991b1b" opacity="0.94">/JavaScript, /Launch, /AA</text>
+<text x="540.0" y="1377.0" text-anchor="middle" font-size="13" fill="#991b1b" opacity="0.94">embedded files / OpenAction</text>
+<text x="540.0" y="1395.0" text-anchor="middle" font-size="13" fill="#991b1b" opacity="0.94">encrypted PDF = info only</text>
+<rect x="725" y="1235" width="300" height="245" rx="14" fill="#fef2f2" stroke="#dc2626" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="875.0" y="1333.0" text-anchor="middle" font-size="18" font-weight="800" fill="#991b1b">7.3 OOXML/VBA + YARA</text>
+<text x="875.0" y="1359.0" text-anchor="middle" font-size="13" fill="#991b1b" opacity="0.94">macro project / OLE VBA</text>
+<text x="875.0" y="1377.0" text-anchor="middle" font-size="13" fill="#991b1b" opacity="0.94">YARA rule scan</text>
+<text x="875.0" y="1395.0" text-anchor="middle" font-size="13" fill="#991b1b" opacity="0.94">entropy + zip-bomb guard</text>
+<rect x="1060" y="1235" width="300" height="245" rx="14" fill="#fef2f2" stroke="#dc2626" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="1210.0" y="1324.0" text-anchor="middle" font-size="18" font-weight="800" fill="#991b1b">7.4 VirusTotal hash-only</text>
+<text x="1210.0" y="1350.0" text-anchor="middle" font-size="13" fill="#991b1b" opacity="0.94">SHA-256 lookup only</text>
+<text x="1210.0" y="1368.0" text-anchor="middle" font-size="13" fill="#991b1b" opacity="0.94">rate-limited + cached</text>
+<text x="1210.0" y="1386.0" text-anchor="middle" font-size="13" fill="#991b1b" opacity="0.94">&gt;=3 engines =&gt; floor 90</text>
+<text x="1210.0" y="1404.0" text-anchor="middle" font-size="13" fill="#991b1b" opacity="0.94">unknown/missing != clean</text>
+<rect x="1395" y="1235" width="300" height="245" rx="14" fill="#fef2f2" stroke="#dc2626" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="1545.0" y="1333.0" text-anchor="middle" font-size="18" font-weight="800" fill="#991b1b">7.5 No-network sandbox</text>
+<text x="1545.0" y="1359.0" text-anchor="middle" font-size="13" fill="#991b1b" opacity="0.94">static handler, 5s cap</text>
+<text x="1545.0" y="1377.0" text-anchor="middle" font-size="13" fill="#991b1b" opacity="0.94">tmpfs, caps, read-only</text>
+<text x="1545.0" y="1395.0" text-anchor="middle" font-size="13" fill="#991b1b" opacity="0.94">never runs host attachment</text>
+<rect x="1730" y="1235" width="300" height="245" rx="14" fill="#fef2f2" stroke="#dc2626" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="1880.0" y="1333.0" text-anchor="middle" font-size="18" font-weight="800" fill="#991b1b">7.6 Merge doc verdict</text>
+<text x="1880.0" y="1359.0" text-anchor="middle" font-size="13" fill="#991b1b" opacity="0.94">findings + score</text>
+<text x="1880.0" y="1377.0" text-anchor="middle" font-size="13" fill="#991b1b" opacity="0.94">unreadable =&gt; failed</text>
+<text x="1880.0" y="1395.0" text-anchor="middle" font-size="13" fill="#991b1b" opacity="0.94">no documents =&gt; skipped</text>
+<rect x="55" y="1660" width="355" height="200" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="232.5" y="1735.5" text-anchor="middle" font-size="18" font-weight="800" fill="#1e3a8a">8.0 RiskScorer</text>
+<text x="232.5" y="1761.5" text-anchor="middle" font-size="13" fill="#1e3a8a" opacity="0.94">four verdicts + weights</text>
+<text x="232.5" y="1779.5" text-anchor="middle" font-size="13" fill="#1e3a8a" opacity="0.94">overrides VT/brand/high-confidence</text>
+<text x="232.5" y="1797.5" text-anchor="middle" font-size="13" fill="#1e3a8a" opacity="0.94">failed =&gt; INCOMPLETE</text>
+<rect x="450" y="1660" width="355" height="200" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="627.5" y="1735.5" text-anchor="middle" font-size="18" font-weight="800" fill="#1e3a8a">9.0 ThreatReport</text>
+<text x="627.5" y="1761.5" text-anchor="middle" font-size="13" fill="#1e3a8a" opacity="0.94">one report per email</text>
+<text x="627.5" y="1779.5" text-anchor="middle" font-size="13" fill="#1e3a8a" opacity="0.94">1:N analysis_result rows</text>
+<text x="627.5" y="1797.5" text-anchor="middle" font-size="13" fill="#1e3a8a" opacity="0.94">evidence + model version</text>
+<rect x="845" y="1660" width="355" height="200" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="1022.5" y="1726.5" text-anchor="middle" font-size="18" font-weight="800" fill="#1e3a8a">10.0 Auto-router</text>
+<text x="1022.5" y="1752.5" text-anchor="middle" font-size="13" fill="#1e3a8a" opacity="0.94">low -&gt; AI-Verified</text>
+<text x="1022.5" y="1770.5" text-anchor="middle" font-size="13" fill="#1e3a8a" opacity="0.94">high/critical phishing -&gt; quarantine</text>
+<text x="1022.5" y="1788.5" text-anchor="middle" font-size="13" fill="#1e3a8a" opacity="0.94">high/critical spam-style -&gt; Spam</text>
+<text x="1022.5" y="1806.5" text-anchor="middle" font-size="13" fill="#1e3a8a" opacity="0.94">medium -&gt; Inbox</text>
+<rect x="1240" y="1660" width="355" height="200" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="1417.5" y="1735.5" text-anchor="middle" font-size="18" font-weight="800" fill="#5b21b6">11.0 Consumer reader</text>
+<text x="1417.5" y="1761.5" text-anchor="middle" font-size="13" fill="#5b21b6" opacity="0.94">content first + forensic X-ray</text>
+<text x="1417.5" y="1779.5" text-anchor="middle" font-size="13" fill="#5b21b6" opacity="0.94">read/unread local state + filters</text>
+<text x="1417.5" y="1797.5" text-anchor="middle" font-size="13" fill="#5b21b6" opacity="0.94">reply/compose explicit confirm</text>
+<rect x="1635" y="1660" width="355" height="200" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="1812.5" y="1735.5" text-anchor="middle" font-size="18" font-weight="800" fill="#5b21b6">12.0 SOC dashboard</text>
+<text x="1812.5" y="1761.5" text-anchor="middle" font-size="13" fill="#5b21b6" opacity="0.94">admin only: global queue</text>
+<text x="1812.5" y="1779.5" text-anchor="middle" font-size="13" fill="#5b21b6" opacity="0.94">account/sync/watch health</text>
+<text x="1812.5" y="1797.5" text-anchor="middle" font-size="13" fill="#5b21b6" opacity="0.94">allowlist + audit oversight</text>
+<rect x="55" y="1920" width="355" height="200" rx="14" fill="#fffbeb" stroke="#d97706" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="232.5" y="1995.5" text-anchor="middle" font-size="18" font-weight="800" fill="#92400e">13.0 Explain on click</text>
+<text x="232.5" y="2021.5" text-anchor="middle" font-size="13" fill="#92400e" opacity="0.94">Groq receives redacted evidence</text>
+<text x="232.5" y="2039.5" text-anchor="middle" font-size="13" fill="#92400e" opacity="0.94">saved once; second click cached</text>
+<text x="232.5" y="2057.5" text-anchor="middle" font-size="13" fill="#92400e" opacity="0.94">template fallback</text>
+<rect x="450" y="1920" width="355" height="200" rx="14" fill="#f8fafc" stroke="#64748b" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="627.5" y="1995.5" text-anchor="middle" font-size="18" font-weight="800" fill="#0f172a">14.0 Feedback capture</text>
+<text x="627.5" y="2021.5" text-anchor="middle" font-size="13" fill="#0f172a" opacity="0.94">spam/quarantine mail only</text>
+<text x="627.5" y="2039.5" text-anchor="middle" font-size="13" fill="#0f172a" opacity="0.94">correct/false positive/negative</text>
+<text x="627.5" y="2057.5" text-anchor="middle" font-size="13" fill="#0f172a" opacity="0.94">CSV/JSON export admin only</text>
+<rect x="845" y="1920" width="355" height="200" rx="14" fill="#f8fafc" stroke="#64748b" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="1022.5" y="1995.5" text-anchor="middle" font-size="18" font-weight="800" fill="#0f172a">15.0 Allowlist CRUD</text>
+<text x="1022.5" y="2021.5" text-anchor="middle" font-size="13" fill="#0f172a" opacity="0.94">per-user email/domain</text>
+<text x="1022.5" y="2039.5" text-anchor="middle" font-size="13" fill="#0f172a" opacity="0.94">409 duplicates; audit</text>
+<text x="1022.5" y="2057.5" text-anchor="middle" font-size="13" fill="#0f172a" opacity="0.94">pre-inference bypass</text>
+<rect x="1240" y="1920" width="355" height="200" rx="14" fill="#fffbeb" stroke="#d97706" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="1417.5" y="1995.5" text-anchor="middle" font-size="18" font-weight="800" fill="#92400e">16.0 Gmail actions/send</text>
+<text x="1417.5" y="2021.5" text-anchor="middle" font-size="13" fill="#92400e" opacity="0.94">diff-only messages.modify</text>
+<text x="1417.5" y="2039.5" text-anchor="middle" font-size="13" fill="#92400e" opacity="0.94">gmail.send only explicit confirm</text>
+<text x="1417.5" y="2057.5" text-anchor="middle" font-size="13" fill="#92400e" opacity="0.94">failure 502/503 no fake success</text>
+<rect x="1635" y="1920" width="355" height="200" rx="14" fill="#f8fafc" stroke="#64748b" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="1812.5" y="1995.5" text-anchor="middle" font-size="18" font-weight="800" fill="#0f172a">17.0 Audit + Sent copies</text>
+<text x="1812.5" y="2021.5" text-anchor="middle" font-size="13" fill="#0f172a" opacity="0.94">mailbox_action_audit every action</text>
+<text x="1812.5" y="2039.5" text-anchor="middle" font-size="13" fill="#0f172a" opacity="0.94">local Sent folder read copy</text>
+<text x="1812.5" y="2057.5" text-anchor="middle" font-size="13" fill="#0f172a" opacity="0.94">label before/after JSON</text>
+<rect x="0" y="2260" width="2200" height="40" fill="#f8fafc"/>
+<line x1="0" y1="2260" x2="2200" y2="2260" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="38" y="2286" font-size="14" fill="#64748b">MailSketch - AI-Powered Email Threat Detection, Geolocation &amp; Forensic Intelligence  |  current implementation (Phases 0-9)</text>
+<text x="2162" y="2286" text-anchor="end" font-size="14" fill="#64748b">minor project - IIST Indore</text>
+</svg></body></html>

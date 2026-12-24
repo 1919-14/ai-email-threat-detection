@@ -320,6 +320,59 @@ def test_text_analyzer_does_not_cap_password_when_login_is_requested() -> None:
     assert "text_password_protected_attachment" not in _codes(verdict)
 
 
+@pytest.mark.parametrize(
+    "subject,body",
+    [
+        (
+            "Your order #A1042 has shipped",
+            "Hello, Thank you for your recent order. Your package was shipped today. "
+            "Order total: $42.50 Track your delivery at https://shop.example.org/orders/A1042 "
+            "Thanks for shopping with us.",
+        ),
+        (
+            "Receipt for your payment",
+            "You sent a payment of $18.00 to Example Store. "
+            "View the transaction at https://www.paypal.com/activity",
+        ),
+        (
+            "Your flight itinerary confirmation",
+            "Thank you for booking with Example Travel. Your itinerary is confirmed. "
+            "View details at https://travel.example.org/itinerary/7781",
+        ),
+        (
+            "Order confirmation",
+            "Order confirmed. Thank you for your order. View order at "
+            "https://shop.example.org/orders/A1043",
+        ),
+    ],
+)
+def test_text_analyzer_keeps_transactional_acknowledgements_low(subject: str, body: str) -> None:
+    verdict = TextAnalyzer().analyze(_email(subject=subject, body=body))
+    _assert_valid(verdict)
+    assert verdict.status == "ok"
+    assert verdict.score <= 0.25
+    assert verdict.label == "clean"
+    assert "text_transactional_acknowledgement" in _codes(verdict)
+    assert "text_financial_lure" not in _codes(verdict)
+
+
+def test_text_analyzer_does_not_cap_transactional_words_when_phishing_wording_present() -> None:
+    email = _email(
+        subject="Order confirmation: urgent action needed",
+        body=(
+            "Thank you for your order. Your payment failed. Verify your account immediately "
+            "and confirm your password to keep your order confirmed."
+        ),
+    )
+    verdict = TextAnalyzer().analyze(email)
+    assert verdict.score >= 0.75
+    assert verdict.label == "malicious"
+    assert "text_transactional_acknowledgement" not in _codes(verdict)
+    assert {"text_credential_request", "text_financial_lure", "text_urgency_language"} <= _codes(
+        verdict
+    )
+
+
 def test_text_analyzer_skips_empty_mail() -> None:
     verdict = TextAnalyzer().analyze(_email())
     _assert_valid(verdict)
@@ -600,6 +653,26 @@ def test_image_analyzer_flags_appended_fake_extension_embedded_and_bomb() -> Non
     appended = [item for item in verdict.evidence if item.code == "image_appended_data"]
     assert len(appended) == 1
     assert "2 item(s)" in appended[0].detail
+
+
+def test_image_analyzer_extension_mismatch_alone_is_flagged() -> None:
+    # Declared JPEG + .jpg filename but PNG bytes trigger both the declared-type
+    # mismatch and the extension mismatch; either way the module is not clean.
+    mismatch = _attachment("photo.jpg", "image/jpeg", _png())
+    verdict = ImageAnalyzer().analyze(_email(attachments=(mismatch,)))
+    _assert_valid(verdict)
+    assert verdict.status == "ok"
+    assert verdict.score >= 0.55
+    assert verdict.label == "malicious"
+    assert {"image_extension_mismatch", "image_signature_mismatch"} <= _codes(verdict)
+
+    # Extension-only mismatch (declared type matches the real PNG bytes) is still
+    # suspicious on its own.
+    declared_png = _attachment("photo.jpg", "image/png", _png())
+    only_extension = ImageAnalyzer().analyze(_email(attachments=(declared_png,)))
+    assert only_extension.score == pytest.approx(0.6)
+    assert only_extension.label == "suspicious"
+    assert _codes(only_extension) == {"image_extension_mismatch"}
 
 
 def test_image_analyzer_flags_active_svg_and_malformed_header() -> None:

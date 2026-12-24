@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MailInboxPage } from './MailInboxPage';
@@ -183,6 +183,124 @@ describe('MailInboxPage', () => {
     await user.click(screen.getByRole('button', { name: /^refresh$/i }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     expect(screen.getByTestId('mail-row-3')).toBeInTheDocument();
+  });
+
+  it('pulls to refresh from a desktop trackpad overscroll while at the top', async () => {
+    let release: (value: Response) => void = () => {};
+    const secondLoad = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(jsonResponse(emailPage))
+      .mockReturnValueOnce(secondLoad);
+    render(
+      <MailInboxPage
+        token="test-token"
+        route="/inbox?folder=quarantine"
+        navigate={vi.fn()}
+        onUnauthorized={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(screen.getByTestId('mail-row-3')).toBeInTheDocument());
+    const inbox = screen.getByTestId('mail-inbox');
+
+    // Small overscroll shows the pulling state without firing a request yet.
+    fireEvent.wheel(inbox, { deltaY: -40 });
+    expect(screen.getByTestId('pull-refresh-indicator')).toHaveAttribute('data-phase', 'pull');
+    expect(screen.getByRole('status', { name: /pull to refresh/i })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Crossing the threshold triggers the same refresh path as the Refresh button.
+    // The wheel release waits briefly before firing so the gesture cannot misfire.
+    fireEvent.wheel(inbox, { deltaY: -160 });
+    expect(screen.getByTestId('pull-refresh-indicator')).toHaveAttribute('data-phase', 'release');
+    expect(screen.getByRole('status', { name: /release to refresh/i })).toBeInTheDocument();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(screen.getByTestId('pull-refresh-indicator')).toHaveAttribute(
+        'data-phase',
+        'refreshing',
+      ),
+    );
+    expect(screen.getByRole('status', { name: /refreshing mail/i })).toBeInTheDocument();
+    expect(screen.getByTestId('pull-refresh-spinner')).toBeInTheDocument();
+
+    // Even after the API responds instantly, the spinner stays up for a beat.
+    await act(async () => {
+      release(jsonResponse(emailPage));
+      await Promise.resolve();
+    });
+    expect(screen.getByTestId('pull-refresh-indicator')).toHaveAttribute(
+      'data-phase',
+      'refreshing',
+    );
+    await waitFor(
+      () =>
+        expect(screen.getByTestId('pull-refresh-indicator')).toHaveAttribute('data-phase', 'idle'),
+      { timeout: 3000 },
+    );
+    expect(screen.queryByRole('status', { name: /refreshing mail/i })).not.toBeInTheDocument();
+  });
+
+  it('ignores pull gestures when the mailbox is scrolled down', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(jsonResponse(emailPage));
+    render(
+      <MailInboxPage
+        token="test-token"
+        route="/inbox?folder=quarantine"
+        navigate={vi.fn()}
+        onUnauthorized={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(screen.getByTestId('mail-row-3')).toBeInTheDocument());
+    const scrollSpy = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(240);
+    fireEvent.wheel(screen.getByTestId('mail-inbox'), { deltaY: -300 });
+    scrollSpy.mockRestore();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('pull-refresh-indicator')).toHaveAttribute('data-phase', 'idle');
+  });
+
+  it('supports touch pull-to-refresh with release feedback', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(jsonResponse(emailPage));
+    render(
+      <MailInboxPage
+        token="test-token"
+        route="/inbox?folder=quarantine"
+        navigate={vi.fn()}
+        onUnauthorized={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(screen.getByTestId('mail-row-3')).toBeInTheDocument());
+    const inbox = screen.getByTestId('mail-inbox');
+
+    // Below threshold: no refresh, snap back on release.
+    fireEvent.touchStart(inbox, { touches: [{ clientX: 40, clientY: 100 }] });
+    fireEvent.touchMove(inbox, { touches: [{ clientX: 40, clientY: 160 }] });
+    expect(screen.getByTestId('pull-refresh-indicator')).toHaveAttribute('data-phase', 'pull');
+    fireEvent.touchEnd(inbox);
+    expect(screen.getByTestId('pull-refresh-indicator')).toHaveAttribute('data-phase', 'idle');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Past threshold: "Release to refresh" then refresh on release.
+    fireEvent.touchStart(inbox, { touches: [{ clientX: 40, clientY: 100 }] });
+    fireEvent.touchMove(inbox, { touches: [{ clientX: 40, clientY: 260 }] });
+    expect(screen.getByTestId('pull-refresh-indicator')).toHaveAttribute('data-phase', 'release');
+    expect(screen.getByRole('status', { name: /release to refresh/i })).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.touchEnd(inbox);
+    });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId('pull-refresh-indicator')).toHaveAttribute('data-phase', 'refreshing');
+    await waitFor(
+      () =>
+        expect(screen.getByTestId('pull-refresh-indicator')).toHaveAttribute('data-phase', 'idle'),
+      { timeout: 3000 },
+    );
   });
 
   it('redirects to login on 401', async () => {

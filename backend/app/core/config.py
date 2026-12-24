@@ -155,6 +155,7 @@ class Settings(BaseSettings):
     risk_vt_min_engines: int = 3
     risk_vt_floor: float = 90.0
     risk_brand_clone_floor: float = 85.0
+    risk_high_confidence_floor: float = 65.0
     analyzer_timeout_seconds: int = 30
     analyzer_max_retries: int = 2
 

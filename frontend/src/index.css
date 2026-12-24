@@ -43,6 +43,22 @@
     background-color: #2d5da1;
     animation: aetd-refresh-slide 1s ease-in-out infinite;
   }
+
+  @keyframes aetd-pull-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .aetd-pull-spin {
+    animation: aetd-pull-spin 0.9s linear infinite;
+  }
+
+  html,
+  body {
+    /* Keep mobile/desktop overscroll inside the app; inbox handles pull-to-refresh. */
+    overscroll-behavior-y: contain;
+  }
 }
 
 .aetd-map-marker span {
