@@ -43,6 +43,142 @@ CAPTURE_ADMIN_EMAIL=owner@example.com CAPTURE_ADMIN_PASSWORD=<password> \
 |---|
 | ![SOC dashboard](docs/screenshots/soc-dashboard.png) |
 
+## Architecture & design diagrams (updated for Phase 9)
+
+All architecture, ER, DFD, UML and activity diagrams were regenerated from the current
+implementation (`scripts/generate_diagrams.py` → HTML sources in `docs/diagrams/src/` → PNG/JPEG
+renders) in the hand-drawn sketch style. Every image below is committed in `docs/diagrams/`; the
+slide-sized copies live in `docs/diagrams/slides/` and are embedded in both PowerPoint decks.
+Regenerate all diagrams with:
+
+```bash
+backend/.venv/Scripts/python.exe scripts/generate_diagrams.py
+```
+
+### Architecture overview
+
+![Current architecture](docs/diagrams/15_architecture.png)
+
+End-to-end deployed view: React SPA (consumer inbox/reader, Google sign-in, compose/reply, trusted
+senders, settings, admin SOC view), FastAPI application core (auth + Google OAuth/PKCE, tenant-scoped
+mail/folders/actions, allowlist, explicit send, reports/explain/feedback, admin + SOC APIs), Celery
+worker/beat (Gmail sync, parsing, four analyzers, scoring, auto-routing, watch renewal), MySQL 8.4 +
+Redis, the isolated browser renderer and no-network document sandbox, and the external boundaries
+(Google OAuth/Gmail/PubSub or local mock-google, optional Groq, optional VirusTotal, GeoLite2).
+
+### Flowcharts
+
+| System flowchart — end-to-end pipeline | System flowchart (1 of 2) — ingest, parse, analyzers |
+|---|---|
+| ![Flowchart](docs/diagrams/01_flowchart.png) | ![Flowchart 1](docs/diagrams/slides/slide08_flowchart_1.png) |
+
+- `01_flowchart.png`: full flow from Gmail sync/.eml upload/read-only IMAP through parsing, the
+  Special Queue allowlist shortcut, four independent analyzers, risk scoring, saved report and
+  auto-routing to AI-Verified / AI-Quarantine / Spam / Inbox / Special Queue.
+- `slide08_flowchart_1.png` / `slide09_flowchart_2.png`: the same pipeline split across two slides
+  for the presentation decks (ingest → verdicts; scoring → routing → consumer/SOC actions).
+
+### Data Flow Diagrams (DFD)
+
+| Level 0 — context | Level 1 — processes and stores |
+|---|---|
+| ![DFD level 0](docs/diagrams/07_dfd_level0.jpeg) | ![DFD level 1](docs/diagrams/08_dfd_level1.jpeg) |
+
+| Level 1 actions — scoring, reporting, consumer/SOC | Level 2 — all sub-processes |
+|---|---|
+| ![DFD level 1 actions](docs/diagrams/slides/slide12_dfd1_actions.png) | ![DFD level 2](docs/diagrams/02_dfd_level2.png) |
+
+- **Level 0 context (`07_dfd_level0.jpeg`)**: MailSketch exchanges mail, identity, evidence and
+  actions with four external groups — the user (browser), Google OAuth/Gmail/PubSub, optional AI/DNS
+  services (Groq, VirusTotal, DNS/RDAP/TLS) and the owner/SOC admin.
+- **Level 1 (`08_dfd_level1.jpeg`)**: concrete processes and data stores — OAuth/Gmail sync, parse
+  and context extraction, trusted-sender check, four analyzers (text/link/image/document),
+  risk scoring, report persistence and auto-routing; stores are MySQL (`mail_account`, `email`,
+  `link`, `attachment`, `sender_geo`, `threat_report`, `analysis_result`, `allowed_sender`,
+  `mailbox_action_audit`, `gmail_label`, `gmail_push_event`, `oauth_state`), the raw MIME volume and
+  Redis.
+- **Level 1 actions (`slide12_dfd1_actions.png`)**: the output half — score → save report → route →
+  reader/actions → audit.
+- **Level 2 overview (`02_dfd_level2.png`)**: sub-processes of the four analyzers, scorer, report
+  pipeline, consumer actions and SOC oversight. Slide strips split it into detection 1/3
+  (text + link), detection 2/3 (image + document) and scoring/reporting/actions 3/3.
+
+### Use cases
+
+| Use case diagram — consumer + admin/SOC roles | Use case details — implemented end-to-end goals |
+|---|---|
+| ![Use cases](docs/diagrams/03_use_case.png) | ![Use case details](docs/diagrams/04_use_case_detail.png) |
+
+- `03_use_case.png`: `user` (customer) use cases (Google sign-in, Gmail sync/.eml upload, inbox,
+  reader, Forensic Diagnosis, allowlist, compose/reply) versus `admin` (owner/SOC) use cases
+  (accounts, reference pages, global SOC queue, audit, feedback export), with Google OAuth/Gmail
+  and optional AI/DNS supporting actors.
+- `04_use_case_detail.png`: four goal columns — auth & Gmail sync, analyze & route, consumer inbox,
+  admin/SOC — with the implemented call/decision path for each step.
+
+### Entity-Relationship diagrams
+
+| Conceptual ER — current ecosystem | Canonical ER + Phase 9 tables (migrations 0001–0008) |
+|---|---|
+| ![ER conceptual](docs/diagrams/05_er_conceptual.png) | ![ER canonical](docs/diagrams/06_er_canonical.png) |
+
+- `05_er_conceptual.png`: high-level entities — USER (`analyst` table), MAIL_ACCOUNT, EMAIL,
+  THREAT_REPORT, ALLOWED_SENDER, OAuth/label/push state, sender geo/link/attachment,
+  analysis results, explanation/feedback/reference pages and mailbox action audit.
+- `06_er_canonical.png`: physical MySQL 8.4 schema — the 11 canonical tables plus Phase 9 tables
+  `allowed_sender`, `mailbox_action_audit`, `gmail_label`, `gmail_push_event`, `oauth_state`, with
+  keys, ownership chains (`user → mail_account → email → report`) and documented additions
+  (`google_sub`, encrypted Gmail tokens, folder/labels, read state, sent recipients).
+  `db/schema.sql` matches this schema and migrations `0001`–`0008`.
+
+### UML class diagrams
+
+| Class diagram (1 of 2) — ingest, parsing, analyzers, verdict contract | Class diagram (2 of 2) — scoring, reporting, services, storage |
+|---|---|
+| ![Class diagram 1](docs/diagrams/09_class_1.png) | ![Class diagram 2](docs/diagrams/10_class_2.png) |
+
+- `09_class_1.png`: `Analyzer` abstract contract and the four concrete analyzers plus `EmailParser`,
+  `EmailContext`, `Verdict`/`EvidenceItem`, `RiskScorer`, ingest connectors,
+  `OAuthState`/token vault, `GmailSyncService` and intel clients.
+- `10_class_2.png`: `RiskScorer`, `ThreatReport`/`AnalysisResult`, `ExplanationService`,
+  `FeedbackService`, `SocService`, `GmailSyncService`, routing/label service, `GmailSendService`,
+  `AllowlistService`, `GoogleOAuthService`, FastAPI layer, Celery tasks, SQLAlchemy/Alembic,
+  React SPA and the offline simulator/evaluation harness.
+
+### UML sequence diagrams
+
+| Sequence (1 of 2) — Google sign-in and Gmail ingestion | Sequence (2 of 2) — reader, explicit actions and SOC |
+|---|---|
+| ![Sequence 1](docs/diagrams/11_sequence_1.png) | ![Sequence 2](docs/diagrams/12_sequence_2.png) |
+
+- `11_sequence_1.png`: OAuth/PKCE + single-use state → callback/token vault → SPA exchange code →
+  Gmail full/incremental sync or Pub/Sub push → Celery parse/context/analyzers → persisted report
+  and auto-routing.
+- `12_sequence_2.png`: opening the reader (content first, local read state), Forensic Diagnosis
+  expansion, click-only cached Explain, explicit mailbox actions with diff-only Gmail modify and
+  audit, confirmed Compose/Reply send + Sent copy, feedback and admin SOC views.
+
+### UML activity diagrams
+
+| Activity (1 of 2) — ingest to verdicts and risk score | Activity (2 of 2) — routing, reader actions, feedback, SOC |
+|---|---|
+| ![Activity 1](docs/diagrams/13_activity_1.png) | ![Activity 2](docs/diagrams/14_activity_2.png) |
+
+- `13_activity_1.png`: flow with the trusted-sender shortcut and four parallel analyzer branches
+  joining into risk scoring and a persisted report with four module rows; any failed module marks
+  the report INCOMPLETE.
+- `14_activity_2.png`: auto-routing to AI-Verified, AI-Quarantine, Spam, Inbox or Special Queue,
+  Gmail label modification + audit, consumer reader actions (Forensic Diagnosis, Explain, feedback,
+  explicit actions, settings/local read state), explicit Compose/Reply send and the admin-only SOC
+  dashboard/audit trail.
+
+### Original sketch
+
+![Original hand-drawn sketch](docs/diagrams/00_original_sketch.jpeg)
+
+The original hand-drawn sketch that established the visual language, retained as background; the
+canonical schema is `06_er_canonical.png` + `db/schema.sql`.
+
 ## Architecture
 
 ```
@@ -66,7 +202,7 @@ CAPTURE_ADMIN_EMAIL=owner@example.com CAPTURE_ADMIN_PASSWORD=<password> \
             ┌──────────────▼─┐  ┌──────▼──────┐  ┌─────▼──────────────┐
             │ MySQL 8.4      │  │ Redis 7     │  │ Celery worker+beat │
             │ (Alembic 0001- │  │ broker/     │  │ Gmail sync/history │
-            │  0007)         │  │ cache       │  │ parse, analyze,    │
+            │  0008)         │  │ cache       │  │ parse, analyze,    │
             │ mail_store     │  └─────────────┘  │ score, auto-route, │
             │ volume raw MIME│                   │ watch renewal,     │
             └────────────────┘                   │ mailbox sync       │
@@ -121,6 +257,7 @@ and the migrations in `backend/alembic/versions/`:
 | `0005_p9_google_identity` | `analyst.google_sub` unique link to Google account |
 | `0006_p9_gmail_sync` | `email.gmail_message_id`/`gmail_thread_id`/`gmail_label_ids`/`folder`; `gmail_label` cache; `gmail_push_event` replay dedupe |
 | `0007_p9_read_state` | `email.is_read`/`read_at` (unread counts, Inbox filters; local app state only) |
+| `0008_p9_sent_mail` | `email.recipients` (To/Cc summary for direct-access Sent folder copies) |
 
 Relations: account 1–N email; email 1–1 sender_geo/threat_report; email 1–N link/attachment; link N–1
 reference_page; report 1–N analysis_result/feedback; report 1–0..1 explanation. Ownership is derived
@@ -163,8 +300,10 @@ Ingest (Gmail sync / .eml upload / IMAP / EML folder)
 - **Unread / read & auto-sync:** bright UNREAD rows vs muted READ rows; sidebar unread numbers drop
   when a message is opened (or use Mark read / Mark unread; setting can disable auto-read on open);
   Inbox filters for read state, risk level, INCOMPLETE plus search. Gmail accounts auto-sync on load
-  when stale, the inbox auto-refreshes every 5 seconds, and manual Refresh or pull-down shows a
-  Gmail-style top loader bar while keeping existing rows visible.
+  when stale, the inbox auto-refreshes every 5 seconds, and manual Refresh, a pull-down swipe on a
+  touchscreen or a downward trackpad/mouse overscroll at the top shows a smooth Gmail-style pull
+  spinner (circular rotating sketch ring, held at least ~1.1 s so it never flashes or looks like an
+  error/reset) while keeping existing rows visible.
 - **Sent folder:** every successful compose/reply saves a read local copy in the sidebar **Sent**
   folder with `To:` recipients and the subject actually sent (including edited `Re:` subjects);
   sent copies are excluded from unread counts and open content-first without analysis pending cards.
@@ -205,7 +344,7 @@ Vite 8 + Tailwind 3 + Leaflet · Docker Compose · GitHub Actions (backend, fron
 | `design/design.md` | Hand-drawn design system followed by the frontend |
 | `db/schema.sql` | Canonical MySQL schema |
 | `tasks/`, `AGENTS.md`, `TASKS.md`, `PROGRESS.md`, `DECISIONS.md` | Phase checklists and live project state |
-| `backend/` | FastAPI app, Alembic migrations `0001`–`0007`, tests |
+| `backend/` | FastAPI app, Alembic migrations `0001`–`0008`, tests |
 | `browser/`, `sandbox/` | Isolated render service and no-network document worker |
 | `frontend/` | React UI, Vitest tests, Playwright e2e, `scripts/capture_screenshots.mjs` |
 | `e2e/` | `mock_groq.py`, `mock_google.py` local test simulators |
@@ -272,7 +411,7 @@ curl http://127.0.0.1:8000/health
 ```
 
 The `api` container runs `alembic upgrade head` and `python -m app.db.seed` automatically, so MySQL is
-migrated to `0007_p9_read_state` and the owner admin account is seeded from `ADMIN_EMAIL`/`ADMIN_PASSWORD`.
+migrated to `0008_p9_sent_mail` and the owner admin account is seeded from `ADMIN_EMAIL`/`ADMIN_PASSWORD`.
 
 Optional offline demo data (5 synthetic samples + demo customer; safe to re-run):
 
@@ -510,10 +649,21 @@ env/ports); CI is the authoritative e2e run.
   <https://www.kaggle.com/models/vssksainarayana/laya-email-threat-classifier> and demo notebook
   <https://www.kaggle.com/code/vssksainarayana/aetd-laya-email-threat-classifier-demo>. Evaluation and
   held-out metrics are in `ml/reports/`; the dataset scripts enforce train/held-out separation.
-- **Limitations:** Gmail-provided mail often hides the true sender IP (location shows unavailable);
-  headers can be forged; brand visual matching needs a reference page/screenshot; live Google/PubSub
-  and VirusTotal need owner keys; read state is local (Gmail UNREAD unchanged); no permanent delete or
-  automatic send; public app GMail addresses are personal email content — keep `.env` and volumes private.
+- **Limitations:** full honest list in [`docs/13_limitations.md`](docs/13_limitations.md) — Gmail-provided
+  mail often hides the true sender IP (location shows unavailable); headers can be forged; brand visual
+  matching needs a reference page/screenshot; live Google/PubSub and VirusTotal need owner keys; read
+  state is local (Gmail UNREAD unchanged); no permanent delete or automatic send; public app Gmail
+  addresses are personal email content — keep `.env` and volumes private.
+- **Mixed-set end-to-end evaluation:** 57 deterministic synthetic fixtures (`ml/fixtures/mixed/`)
+  through the real offline parser → four analyzers → `RiskScorer` path
+  (`python -m ml.eval.evaluate_e2e` → `ml/reports/e2e_eval.{json,md}`): flagged accuracy/precision/
+  recall/F1 1.0, FPR 0.0 (24 benign / 33 threat), severity expectations 57/57, 0 INCOMPLETE;
+  high-risk quarantine band precision 1.0 / recall 0.6364. Calibration added a benign transactional
+  acknowledgement cap, image extension-mismatch weight 0.6, and high-confidence credential-phishing /
+  malicious-attachment overrides at floor 65; see `ml/reports/model_card.md`.
+- **VirusTotal live check (2026-12-24):** local key verified with EICAR SHA-256 lookup
+  (`status=analyzed`, 66 malicious engines, reputation 3809); hash-only lookup, no file upload, key
+  never committed. CI/offline tests stay offline.
 - **Offline simulator:** synthetic sample emails only; resets on container restart or `POST /__sim/reset`.
 
 ## Detailed documentation
@@ -529,6 +679,9 @@ env/ports); CI is the authoritative e2e run.
 - [`docs/11_testing.md`](docs/11_testing.md) – test strategy and offline e2e
 - [`docs/12_google_integration.md`](docs/12_google_integration.md) – GCP OAuth/Gmail/PubSub setup, scopes,
   privacy/retention/disconnect, limitations and viva demo script
+- [`docs/13_limitations.md`](docs/13_limitations.md) – consolidated honest limitations and verification scope
+- [`docs/diagrams/`](docs/diagrams/) – current architecture, ER, DFD, UML, activity diagrams (all in gallery above)
+- [`ml/reports/model_card.md`](ml/reports/model_card.md) – text model card; [`ml/reports/e2e_eval.md`](ml/reports/e2e_eval.md) – mixed-set evaluation
 - [`design/design.md`](design/design.md) – sketch design system
 - [`ml/README.md`](ml/README.md) – dataset/fine-tune/evaluation instructions
 

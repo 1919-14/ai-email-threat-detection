@@ -1,0 +1,105 @@
+<!doctype html><html><head><meta charset='utf-8'><style>html,body{margin:0;padding:0;background:#ffffff;}svg{display:block;width:1600px;height:1045px;}</style></head><body><svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1045" viewBox="0 0 1600 1045" font-family='"Segoe UI", "Inter", "Helvetica Neue", Arial, "Noto Sans", sans-serif'>
+
+<defs>
+  <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+    <feDropShadow dx="3" dy="4" stdDeviation="0" flood-color="#0f172a" flood-opacity="0.16"/>
+  </filter>
+  <filter id="softshadow" x="-20%" y="-20%" width="140%" height="140%">
+    <feDropShadow dx="0" dy="5" stdDeviation="7" flood-color="#0f172a" flood-opacity="0.18"/>
+  </filter>
+  <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse">
+    <circle cx="2" cy="2" r="1.2" fill="#cbd5e1" opacity="0.55"/>
+  </pattern>
+
+  <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker>
+  <marker id="arrow-navy" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/></marker>
+  <marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0f766e"/></marker>
+  <marker id="arrow-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#15803d"/></marker>
+  <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b45309"/></marker>
+  <marker id="arrow-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b91c1c"/></marker>
+  <marker id="arrow-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6d28d9"/></marker>
+  <marker id="arrow-cyan" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0e7490"/></marker>
+  <marker id="arrow-pink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#be185d"/></marker>
+</defs>
+<rect x="0" y="0" width="1600" height="1045" fill="#ffffff"/>
+<rect x="0" y="0" width="1600" height="118" fill="#f8fafc"/>
+<rect x="0" y="0" width="1600" height="8" fill="#0f172a"/>
+<line x1="0" y1="118" x2="1600" y2="118" stroke="#cbd5e1" stroke-width="2"/>
+<text x="40" y="57" font-size="34" font-weight="800" fill="#0f172a">Sequence Diagram (1 of 2) - Google sign-in and Gmail ingestion</text>
+<text x="40" y="92" font-size="18" fill="#475569">OAuth/PKCE + single-use code -&gt; Celery sync -&gt; parser/context -&gt; four analyzers -&gt; persisted report</text>
+<rect x="1336" y="30" width="230" height="34" rx="17" fill="#0f172a"/>
+<text x="1451.0" y="53" text-anchor="middle" font-size="15" font-weight="700" fill="#f8fafc">Sequence 1 of 2</text>
+<rect x="0" y="118" width="1600" height="887" fill="url(#dots)" opacity="0.55"/>
+<path d="M 137.5 255.0 L 137.5 970.0" fill="none" stroke="#475569" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="9 7"/>
+<path d="M 397.5 255.0 L 397.5 970.0" fill="none" stroke="#475569" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="9 7"/>
+<path d="M 672.5 255.0 L 672.5 970.0" fill="none" stroke="#475569" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="9 7"/>
+<path d="M 947.5 255.0 L 947.5 970.0" fill="none" stroke="#475569" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="9 7"/>
+<path d="M 1205.0 255.0 L 1205.0 970.0" fill="none" stroke="#475569" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="9 7"/>
+<path d="M 1460.0 255.0 L 1460.0 970.0" fill="none" stroke="#475569" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="9 7"/>
+<path d="M 137.5 295.0 L 397.5 295.0" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-navy)"/>
+<rect x="70.0" y="268.0" width="395.0" height="23" rx="7" fill="#ffffff" opacity="0.92" stroke="#e2e8f0"/>
+<text x="267.5" y="285.0" text-anchor="middle" font-size="13" font-weight="600" fill="#2563eb">GET /auth/google/start (PKCE S256 + single-use state)</text>
+<path d="M 397.5 355.0 L 672.5 355.0" fill="none" stroke="#15803d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-green)"/>
+<rect x="401.9" y="328.0" width="266.2" height="23" rx="7" fill="#ffffff" opacity="0.92" stroke="#e2e8f0"/>
+<text x="535.0" y="345.0" text-anchor="middle" font-size="13" font-weight="600" fill="#15803d">authorization-code redirect + state</text>
+<path d="M 672.5 415.0 L 397.5 415.0" fill="none" stroke="#15803d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-green)"/>
+<rect x="405.4" y="388.0" width="259.1" height="23" rx="7" fill="#ffffff" opacity="0.92" stroke="#e2e8f0"/>
+<text x="535.0" y="405.0" text-anchor="middle" font-size="13" font-weight="600" fill="#15803d">code + verified userinfo -&gt; tokens</text>
+<path d="M 397.5 475.0 L 1460.0 475.0" fill="none" stroke="#0e7490" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-cyan)"/>
+<rect x="720.5" y="448.0" width="416.4" height="23" rx="7" fill="#ffffff" opacity="0.92" stroke="#e2e8f0"/>
+<text x="928.8" y="465.0" text-anchor="middle" font-size="13" font-weight="600" fill="#0e7490">upsert user(role=user), encrypted tokens, account, watch</text>
+<path d="M 397.5 535.0 L 137.5 535.0" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="9 7" marker-end="url(#arrow-navy)"/>
+<rect x="105.8" y="508.0" width="323.5" height="23" rx="7" fill="#ffffff" opacity="0.92" stroke="#e2e8f0"/>
+<text x="267.5" y="525.0" text-anchor="middle" font-size="13" font-weight="600" fill="#2563eb">302 #/oauth?code=single-use (no JWT in URL)</text>
+<path d="M 137.5 595.0 L 397.5 595.0" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-navy)"/>
+<rect x="141.5" y="568.0" width="252.0" height="23" rx="7" fill="#ffffff" opacity="0.92" stroke="#e2e8f0"/>
+<text x="267.5" y="585.0" text-anchor="middle" font-size="13" font-weight="600" fill="#2563eb">POST /auth/google/exchange -&gt; JWT</text>
+<path d="M 137.5 655.0 L 397.5 655.0" fill="none" stroke="#b45309" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-amber)"/>
+<rect x="80.7" y="628.0" width="373.5" height="23" rx="7" fill="#ffffff" opacity="0.92" stroke="#e2e8f0"/>
+<text x="267.5" y="645.0" text-anchor="middle" font-size="13" font-weight="600" fill="#b45309">POST sync or Pub/Sub push -&gt; dedupe + enqueue sync</text>
+<path d="M 397.5 715.0 L 672.5 715.0" fill="none" stroke="#15803d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-green)"/>
+<rect x="387.6" y="688.0" width="294.9" height="23" rx="7" fill="#ffffff" opacity="0.92" stroke="#e2e8f0"/>
+<text x="535.0" y="705.0" text-anchor="middle" font-size="13" font-weight="600" fill="#15803d">messages.list / get(raw) / history.list</text>
+<path d="M 672.5 775.0 L 947.5 775.0" fill="none" stroke="#15803d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-green)"/>
+<rect x="712.6" y="748.0" width="194.8" height="23" rx="7" fill="#ffffff" opacity="0.92" stroke="#e2e8f0"/>
+<text x="810.0" y="765.0" text-anchor="middle" font-size="13" font-weight="600" fill="#15803d">raw MIME / history events</text>
+<path d="M 947.5 835.0 L 1205.0 835.0" fill="none" stroke="#6d28d9" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-violet)"/>
+<rect x="907.4" y="808.0" width="337.8" height="23" rx="7" fill="#ffffff" opacity="0.92" stroke="#e2e8f0"/>
+<text x="1076.2" y="825.0" text-anchor="middle" font-size="13" font-weight="600" fill="#6d28d9">parse -&gt; context -&gt; allowlist? -&gt; 4 analyzers</text>
+<path d="M 1205.0 895.0 L 1460.0 895.0" fill="none" stroke="#0e7490" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-cyan)"/>
+<rect x="1160.0" y="868.0" width="344.9" height="23" rx="7" fill="#ffffff" opacity="0.92" stroke="#e2e8f0"/>
+<text x="1332.5" y="885.0" text-anchor="middle" font-size="13" font-weight="600" fill="#0e7490">verdicts + risk score + report + route + audit</text>
+<path d="M 947.5 955.0 L 397.5 955.0" fill="none" stroke="#b45309" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="9 7" marker-end="url(#arrow-amber)"/>
+<rect x="528.6" y="928.0" width="287.7" height="23" rx="7" fill="#ffffff" opacity="0.92" stroke="#e2e8f0"/>
+<text x="672.5" y="945.0" text-anchor="middle" font-size="13" font-weight="600" fill="#b45309">task status / sync_status / last_error</text>
+<rect x="25" y="150" width="225" height="105" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="137.5" y="187.5" text-anchor="middle" font-size="17" font-weight="800" fill="#1e3a8a">Browser SPA</text>
+<text x="137.5" y="212.5" text-anchor="middle" font-size="12" fill="#1e3a8a" opacity="0.94">React hash routes</text>
+<text x="137.5" y="229.5" text-anchor="middle" font-size="12" fill="#1e3a8a" opacity="0.94">sketch UI</text>
+<rect x="285" y="150" width="225" height="105" rx="14" fill="#ecfdf5" stroke="#0f766e" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="397.5" y="187.5" text-anchor="middle" font-size="17" font-weight="800" fill="#065f46">FastAPI API</text>
+<text x="397.5" y="212.5" text-anchor="middle" font-size="12" fill="#065f46" opacity="0.94">JWT admin|user</text>
+<text x="397.5" y="229.5" text-anchor="middle" font-size="12" fill="#065f46" opacity="0.94">/api/v1</text>
+<rect x="545" y="150" width="255" height="105" rx="14" fill="#f0fdf4" stroke="#16a34a" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="672.5" y="179.0" text-anchor="middle" font-size="17" font-weight="800" fill="#166534">Google OAuth / Gmail /</text>
+<text x="672.5" y="201.0" text-anchor="middle" font-size="17" font-weight="800" fill="#166534">PubSub</text>
+<text x="672.5" y="226.0" text-anchor="middle" font-size="12" fill="#166534" opacity="0.94">OAuth + Gmail API</text>
+<text x="672.5" y="243.0" text-anchor="middle" font-size="12" fill="#166534" opacity="0.94">optional Pub/Sub</text>
+<rect x="830" y="150" width="235" height="105" rx="14" fill="#fffbeb" stroke="#d97706" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="947.5" y="187.5" text-anchor="middle" font-size="17" font-weight="800" fill="#92400e">Celery worker + beat</text>
+<text x="947.5" y="212.5" text-anchor="middle" font-size="12" fill="#92400e" opacity="0.94">sync + parse + analyzers</text>
+<text x="947.5" y="229.5" text-anchor="middle" font-size="12" fill="#92400e" opacity="0.94">watch renewal</text>
+<rect x="1095" y="150" width="220" height="105" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="1205.0" y="187.5" text-anchor="middle" font-size="17" font-weight="800" fill="#5b21b6">Analyzer pipeline</text>
+<text x="1205.0" y="212.5" text-anchor="middle" font-size="12" fill="#5b21b6" opacity="0.94">4 analyzers + scorer</text>
+<text x="1205.0" y="229.5" text-anchor="middle" font-size="12" fill="#5b21b6" opacity="0.94">auto-router</text>
+<rect x="1345" y="150" width="230" height="105" rx="14" fill="#ecfeff" stroke="#0891b2" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="1460.0" y="179.0" text-anchor="middle" font-size="17" font-weight="800" fill="#155e75">MySQL / Redis /</text>
+<text x="1460.0" y="201.0" text-anchor="middle" font-size="17" font-weight="800" fill="#155e75">audit</text>
+<text x="1460.0" y="226.0" text-anchor="middle" font-size="12" fill="#155e75" opacity="0.94">reports + folders</text>
+<text x="1460.0" y="243.0" text-anchor="middle" font-size="12" fill="#155e75" opacity="0.94">tokens + audit</text>
+<rect x="0" y="1005" width="1600" height="40" fill="#f8fafc"/>
+<line x1="0" y1="1005" x2="1600" y2="1005" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="38" y="1031" font-size="14" fill="#64748b">MailSketch - AI-Powered Email Threat Detection, Geolocation &amp; Forensic Intelligence  |  current implementation (Phases 0-9)</text>
+<text x="1562" y="1031" text-anchor="end" font-size="14" fill="#64748b">minor project - IIST Indore</text>
+</svg></body></html>

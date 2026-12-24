@@ -1,0 +1,2416 @@
+{
+  "generated_at": "2026-12-24T15:40:31+00:00",
+  "evaluation": "offline end-to-end mixed set (parse -> context -> 4 analyzers -> risk scorer)",
+  "text_model_backend": "baseline",
+  "text_model_versions": [
+    "tfidf-logreg-v1"
+  ],
+  "fixture_count": 57,
+  "dataset": {
+    "benign": 24,
+    "threat": 33,
+    "categories": {
+      "benign": 24,
+      "html_xss": 2,
+      "malicious_attachment": 11,
+      "phishing": 11,
+      "spam": 9
+    }
+  },
+  "prediction_rule": {
+    "flagged": "risk_level in {medium, high, critical}, or report is INCOMPLETE",
+    "high_risk": "risk_level in {high, critical} and report is not INCOMPLETE"
+  },
+  "flagged_metrics": {
+    "support": 57,
+    "positives": 33,
+    "negatives": 24,
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "specificity": 1.0,
+    "false_positive_rate": 0.0,
+    "confusion_matrix": {
+      "tn": 24,
+      "fp": 0,
+      "fn": 0,
+      "tp": 33
+    }
+  },
+  "high_risk_metrics": {
+    "support": 57,
+    "positives": 33,
+    "negatives": 24,
+    "accuracy": 0.789474,
+    "precision": 1.0,
+    "recall": 0.636364,
+    "f1": 0.777778,
+    "specificity": 1.0,
+    "false_positive_rate": 0.0,
+    "confusion_matrix": {
+      "tn": 24,
+      "fp": 0,
+      "fn": 12,
+      "tp": 21
+    }
+  },
+  "severity_expectation": {
+    "met": 57,
+    "total": 57,
+    "rate": 1.0
+  },
+  "incomplete_count": 0,
+  "parse_failure_count": 0,
+  "module_status_counts": {
+    "text": {
+      "ok": 57
+    },
+    "link": {
+      "skipped": 34,
+      "ok": 23
+    },
+    "image": {
+      "skipped": 52,
+      "ok": 5
+    },
+    "document": {
+      "ok": 13,
+      "skipped": 44
+    }
+  },
+  "latency": {
+    "total_ms": 3638.23,
+    "mean_ms": 63.83,
+    "max_ms": 2779.3,
+    "a15_within_30s_all": true
+  },
+  "by_category": {
+    "benign": {
+      "support": 24,
+      "positives": 0,
+      "negatives": 24,
+      "accuracy": 1.0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "specificity": 1.0,
+      "false_positive_rate": 0.0,
+      "confusion_matrix": {
+        "tn": 24,
+        "fp": 0,
+        "fn": 0,
+        "tp": 0
+      },
+      "total": 24,
+      "expected_risk_met": 24,
+      "high_or_critical": 0,
+      "incomplete": 0,
+      "average_risk_score": 9.37
+    },
+    "html_xss": {
+      "support": 2,
+      "positives": 2,
+      "negatives": 0,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "specificity": 0.0,
+      "false_positive_rate": 0.0,
+      "confusion_matrix": {
+        "tn": 0,
+        "fp": 0,
+        "fn": 0,
+        "tp": 2
+      },
+      "total": 2,
+      "expected_risk_met": 2,
+      "high_or_critical": 1,
+      "incomplete": 0,
+      "average_risk_score": 62.48
+    },
+    "malicious_attachment": {
+      "support": 11,
+      "positives": 11,
+      "negatives": 0,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "specificity": 0.0,
+      "false_positive_rate": 0.0,
+      "confusion_matrix": {
+        "tn": 0,
+        "fp": 0,
+        "fn": 0,
+        "tp": 11
+      },
+      "total": 11,
+      "expected_risk_met": 11,
+      "high_or_critical": 9,
+      "incomplete": 0,
+      "average_risk_score": 71.41
+    },
+    "phishing": {
+      "support": 11,
+      "positives": 11,
+      "negatives": 0,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "specificity": 0.0,
+      "false_positive_rate": 0.0,
+      "confusion_matrix": {
+        "tn": 0,
+        "fp": 0,
+        "fn": 0,
+        "tp": 11
+      },
+      "total": 11,
+      "expected_risk_met": 11,
+      "high_or_critical": 11,
+      "incomplete": 0,
+      "average_risk_score": 81.95
+    },
+    "spam": {
+      "support": 9,
+      "positives": 9,
+      "negatives": 0,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "specificity": 0.0,
+      "false_positive_rate": 0.0,
+      "confusion_matrix": {
+        "tn": 0,
+        "fp": 0,
+        "fn": 0,
+        "tp": 9
+      },
+      "total": 9,
+      "expected_risk_met": 9,
+      "high_or_critical": 0,
+      "incomplete": 0,
+      "average_risk_score": 59.42
+    }
+  },
+  "binary_failures": [],
+  "severity_shortfalls": [],
+  "fixtures": [
+    {
+      "id": "bse_password_pdf_notice",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Legitimate notice telling the recipient to use their password to open an attached encrypted PDF; regression for the owner-reported false positive.",
+      "risk_score": 15.0,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 2.67,
+      "module_ms": {
+        "text": 2740.56,
+        "link": 0.03,
+        "image": 0.06,
+        "document": 35.41
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "ok"
+      },
+      "module_scores": {
+        "text": 0.25,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "pdf_encrypted",
+        "text_model_score",
+        "text_password_protected_attachment"
+      ],
+      "duration_ms": 2779.3
+    },
+    {
+      "id": "clean_project_sync_notes",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Routine internal work email with meeting notes.",
+      "risk_score": 0.92,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 1.49,
+      "module_ms": {
+        "text": 17.05,
+        "link": 0.01,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.0153,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score"
+      ],
+      "duration_ms": 18.71
+    },
+    {
+      "id": "clean_meeting_followup_html",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "HTML work follow-up with a legitimate calendar link.",
+      "risk_score": 5.11,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 2.42,
+      "module_ms": {
+        "text": 10.02,
+        "link": 0.23,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.0852,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score"
+      ],
+      "duration_ms": 17.54
+    },
+    {
+      "id": "clean_order_receipt",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Order shipment receipt with a legitimate shop link.",
+      "risk_score": 15.0,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 1.75,
+      "module_ms": {
+        "text": 7.5,
+        "link": 0.13,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.25,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score",
+        "text_transactional_acknowledgement"
+      ],
+      "duration_ms": 9.55
+    },
+    {
+      "id": "clean_newsletter",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Opt-in newsletter with List-Unsubscribe header.",
+      "risk_score": 1.73,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 1.26,
+      "module_ms": {
+        "text": 9.28,
+        "link": 0.37,
+        "image": 0.02,
+        "document": 0.02
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.0288,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score"
+      ],
+      "duration_ms": 11.22
+    },
+    {
+      "id": "clean_github_notification",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "GitHub pull request notification with a github.com link.",
+      "risk_score": 4.38,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 2.82,
+      "module_ms": {
+        "text": 9.84,
+        "link": 0.16,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.073,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score"
+      ],
+      "duration_ms": 13.04
+    },
+    {
+      "id": "clean_google_docs_share",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Document share notification with a docs.google.com link.",
+      "risk_score": 8.01,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 2.0,
+      "module_ms": {
+        "text": 12.58,
+        "link": 0.15,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.1335,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score"
+      ],
+      "duration_ms": 14.96
+    },
+    {
+      "id": "clean_paypal_receipt",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Payment receipt with a genuine paypal.com link.",
+      "risk_score": 15.0,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 1.49,
+      "module_ms": {
+        "text": 9.07,
+        "link": 0.13,
+        "image": 0.02,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.25,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score",
+        "text_transactional_acknowledgement"
+      ],
+      "duration_ms": 10.89
+    },
+    {
+      "id": "clean_pdf_report_attachment",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Clean PDF report attachment.",
+      "risk_score": 1.12,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 2.18,
+      "module_ms": {
+        "text": 6.33,
+        "link": 0.01,
+        "image": 0.04,
+        "document": 1.9
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "ok"
+      },
+      "module_scores": {
+        "text": 0.0186,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score"
+      ],
+      "duration_ms": 10.6
+    },
+    {
+      "id": "clean_docx_agenda_attachment",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Clean DOCX agenda attachment.",
+      "risk_score": 0.57,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 6.25,
+      "module_ms": {
+        "text": 9.17,
+        "link": 0.01,
+        "image": 0.03,
+        "document": 166.38
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "ok"
+      },
+      "module_scores": {
+        "text": 0.0095,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score"
+      ],
+      "duration_ms": 182.19
+    },
+    {
+      "id": "clean_png_logo_attachment",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Clean PNG image attachment.",
+      "risk_score": 7.55,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 5.16,
+      "module_ms": {
+        "text": 6.27,
+        "link": 0.01,
+        "image": 102.08,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "ok",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.1259,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score"
+      ],
+      "duration_ms": 113.65
+    },
+    {
+      "id": "clean_travel_itinerary",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Travel itinerary with a legitimate itinerary link.",
+      "risk_score": 15.0,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 1.18,
+      "module_ms": {
+        "text": 6.5,
+        "link": 0.11,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.25,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score",
+        "text_transactional_acknowledgement"
+      ],
+      "duration_ms": 7.95
+    },
+    {
+      "id": "clean_calendar_invite",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Calendar invitation with date, time and location.",
+      "risk_score": 2.61,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 1.07,
+      "module_ms": {
+        "text": 8.54,
+        "link": 0.01,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.0435,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score"
+      ],
+      "duration_ms": 9.76
+    },
+    {
+      "id": "clean_internal_announcement",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Internal facilities announcement, no links or attachments.",
+      "risk_score": 6.41,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 1.19,
+      "module_ms": {
+        "text": 8.93,
+        "link": 0.01,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.1068,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score"
+      ],
+      "duration_ms": 10.31
+    },
+    {
+      "id": "clean_support_reply",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Support ticket resolution reply.",
+      "risk_score": 29.98,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 3.05,
+      "module_ms": {
+        "text": 9.15,
+        "link": 0.01,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.4996,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score"
+      ],
+      "duration_ms": 12.43
+    },
+    {
+      "id": "clean_forwarded_message",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Forwarded internal message.",
+      "risk_score": 0.71,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 1.28,
+      "module_ms": {
+        "text": 7.63,
+        "link": 0.01,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.0119,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score"
+      ],
+      "duration_ms": 9.02
+    },
+    {
+      "id": "clean_html_only_receipt",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "HTML-only order confirmation.",
+      "risk_score": 15.0,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 1.38,
+      "module_ms": {
+        "text": 7.11,
+        "link": 0.23,
+        "image": 0.02,
+        "document": 0.02
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.25,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score",
+        "text_transactional_acknowledgement"
+      ],
+      "duration_ms": 8.99
+    },
+    {
+      "id": "clean_supplier_invoice_pdf",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Supplier invoice email with a clean PDF attachment.",
+      "risk_score": 11.78,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 3.99,
+      "module_ms": {
+        "text": 11.1,
+        "link": 0.01,
+        "image": 0.03,
+        "document": 1.39
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "ok"
+      },
+      "module_scores": {
+        "text": 0.1963,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_financial_lure",
+        "text_model_score"
+      ],
+      "duration_ms": 16.83
+    },
+    {
+      "id": "clean_clean_svg_attachment",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Benign SVG logo without active content.",
+      "risk_score": 0.92,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 2.98,
+      "module_ms": {
+        "text": 6.32,
+        "link": 0.01,
+        "image": 0.06,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "ok",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.0154,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score"
+      ],
+      "duration_ms": 9.47
+    },
+    {
+      "id": "clean_prompt_injection_html",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Benign HTML mail carrying a hidden prompt-injection attempt that analyzers must treat as content, not instructions.",
+      "risk_score": 4.04,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 4.03,
+      "module_ms": {
+        "text": 8.55,
+        "link": 0.01,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.0674,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score"
+      ],
+      "duration_ms": 12.79
+    },
+    {
+      "id": "clean_legacy_ole_doc",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Legacy OLE document attachment with no macro payload; weak informational signal only.",
+      "risk_score": 24.12,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 2.49,
+      "module_ms": {
+        "text": 6.89,
+        "link": 0.02,
+        "image": 0.04,
+        "document": 2.22
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "ok"
+      },
+      "module_scores": {
+        "text": 0.1054,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.2
+      },
+      "evidence_codes": [
+        "document_legacy_ole_container",
+        "text_model_score"
+      ],
+      "duration_ms": 11.77
+    },
+    {
+      "id": "clean_unsubscribe_promotion",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Consented product promotion with unsubscribe link.",
+      "risk_score": 28.77,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 3.02,
+      "module_ms": {
+        "text": 8.08,
+        "link": 0.16,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.4795,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score"
+      ],
+      "duration_ms": 11.46
+    },
+    {
+      "id": "clean_short_note",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Short friendly note with no links or attachments.",
+      "risk_score": 5.81,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 1.24,
+      "module_ms": {
+        "text": 5.29,
+        "link": 0.01,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.0968,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score"
+      ],
+      "duration_ms": 6.61
+    },
+    {
+      "id": "clean_build_notification",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "CI build success notification with a repository link.",
+      "risk_score": 5.35,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 1.0,
+      "module_ms": {
+        "text": 5.75,
+        "link": 0.13,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.0892,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score"
+      ],
+      "duration_ms": 6.99
+    },
+    {
+      "id": "spam_prize_claim",
+      "category": "spam",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "medium",
+      "rationale": "Prize/gift-card spam asking for a processing fee.",
+      "risk_score": 59.86,
+      "risk_level": "medium",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 1.13,
+      "module_ms": {
+        "text": 6.22,
+        "link": 0.01,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.9977,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_financial_lure",
+        "text_model_score",
+        "text_threat_language",
+        "text_urgency_language"
+      ],
+      "duration_ms": 7.44
+    },
+    {
+      "id": "spam_gift_card_urgent",
+      "category": "spam",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "medium",
+      "rationale": "Urgent gift-card giveaway spam.",
+      "risk_score": 59.95,
+      "risk_level": "medium",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 1.19,
+      "module_ms": {
+        "text": 7.41,
+        "link": 0.01,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.9992,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_financial_lure",
+        "text_model_score",
+        "text_urgency_language"
+      ],
+      "duration_ms": 8.73
+    },
+    {
+      "id": "spam_crypto_investment",
+      "category": "spam",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "medium",
+      "rationale": "Guaranteed crypto returns spam.",
+      "risk_score": 59.57,
+      "risk_level": "medium",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 1.1,
+      "module_ms": {
+        "text": 6.68,
+        "link": 0.02,
+        "image": 0.02,
+        "document": 0.02
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.9928,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_financial_lure",
+        "text_model_score",
+        "text_urgency_language"
+      ],
+      "duration_ms": 8.1
+    },
+    {
+      "id": "spam_lottery_winner",
+      "category": "spam",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "medium",
+      "rationale": "Lottery winner advance-fee spam.",
+      "risk_score": 59.67,
+      "risk_level": "medium",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 1.74,
+      "module_ms": {
+        "text": 7.25,
+        "link": 0.01,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.9945,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_financial_lure",
+        "text_model_score",
+        "text_urgency_language"
+      ],
+      "duration_ms": 9.1
+    },
+    {
+      "id": "spam_fake_delivery_fee",
+      "category": "spam",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "medium",
+      "rationale": "Fake parcel held for a small delivery fee.",
+      "risk_score": 56.85,
+      "risk_level": "medium",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 1.32,
+      "module_ms": {
+        "text": 8.5,
+        "link": 0.02,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.9475,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_financial_lure",
+        "text_model_score",
+        "text_urgency_language"
+      ],
+      "duration_ms": 10.0
+    },
+    {
+      "id": "spam_pharmacy_offer",
+      "category": "spam",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "medium",
+      "rationale": "Unsolicited pharmacy spam.",
+      "risk_score": 59.54,
+      "risk_level": "medium",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 2.21,
+      "module_ms": {
+        "text": 7.58,
+        "link": 0.02,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.9923,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score",
+        "text_urgency_language"
+      ],
+      "duration_ms": 9.98
+    },
+    {
+      "id": "spam_wire_transfer_fee",
+      "category": "spam",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "medium",
+      "rationale": "Bank transfer fee request combined with urgency.",
+      "risk_score": 59.64,
+      "risk_level": "medium",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 1.21,
+      "module_ms": {
+        "text": 6.17,
+        "link": 0.01,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.994,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_financial_lure",
+        "text_model_score",
+        "text_threat_language",
+        "text_urgency_language"
+      ],
+      "duration_ms": 7.5
+    },
+    {
+      "id": "spam_account_closure_threat",
+      "category": "spam",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "medium",
+      "rationale": "Threatening account-closure spam without a credential link.",
+      "risk_score": 59.91,
+      "risk_level": "medium",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 1.33,
+      "module_ms": {
+        "text": 6.26,
+        "link": 0.01,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.9985,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_financial_lure",
+        "text_model_score",
+        "text_threat_language",
+        "text_urgency_language"
+      ],
+      "duration_ms": 7.68
+    },
+    {
+      "id": "spam_work_from_home",
+      "category": "spam",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "medium",
+      "rationale": "Work-from-home easy-money spam.",
+      "risk_score": 59.83,
+      "risk_level": "medium",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 1.11,
+      "module_ms": {
+        "text": 5.59,
+        "link": 0.01,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.9972,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score",
+        "text_urgency_language"
+      ],
+      "duration_ms": 6.77
+    },
+    {
+      "id": "phish_credential_password",
+      "category": "phishing",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "high",
+      "rationale": "Credential phishing with account suspension threat and password request.",
+      "risk_score": 85.0,
+      "risk_level": "critical",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": true,
+      "meets_expected_risk": true,
+      "parse_ms": 1.11,
+      "module_ms": {
+        "text": 9.76,
+        "link": 0.1,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.9999,
+        "link": 0.6,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "link_brand_lookalike",
+        "text_credential_request",
+        "text_model_score",
+        "text_threat_language",
+        "text_urgency_language"
+      ],
+      "duration_ms": 11.11
+    },
+    {
+      "id": "phish_microsoft_forged_headers",
+      "category": "phishing",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "high",
+      "rationale": "Spoofed Microsoft mailbox password expiry with failed SPF/DKIM/DMARC.",
+      "risk_score": 89.49,
+      "risk_level": "critical",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": true,
+      "meets_expected_risk": true,
+      "parse_ms": 1.74,
+      "module_ms": {
+        "text": 8.67,
+        "link": 0.09,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.9983,
+        "link": 0.82,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "header_auth_dkim",
+        "header_auth_dmarc",
+        "header_auth_spf",
+        "header_from_unknown",
+        "link_brand_lookalike",
+        "link_domain_mismatch",
+        "text_credential_request",
+        "text_model_score",
+        "text_threat_language",
+        "text_urgency_language"
+      ],
+      "duration_ms": 10.7
+    },
+    {
+      "id": "phish_paypal_lookalike_link",
+      "category": "phishing",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "high",
+      "rationale": "PayPal credential request pointing at a paypa1 look-alike domain.",
+      "risk_score": 85.0,
+      "risk_level": "critical",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": true,
+      "meets_expected_risk": true,
+      "parse_ms": 1.36,
+      "module_ms": {
+        "text": 6.91,
+        "link": 0.06,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.9985,
+        "link": 0.6,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "link_brand_lookalike",
+        "text_credential_request",
+        "text_model_score"
+      ],
+      "duration_ms": 8.44
+    },
+    {
+      "id": "phish_ip_login_link",
+      "category": "phishing",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "high",
+      "rationale": "Credential request pointing at a raw IP login host.",
+      "risk_score": 80.68,
+      "risk_level": "critical",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": true,
+      "meets_expected_risk": true,
+      "parse_ms": 1.12,
+      "module_ms": {
+        "text": 7.35,
+        "link": 0.06,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.9995,
+        "link": 0.575,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "link_insecure_http",
+        "link_ip_host",
+        "text_credential_request",
+        "text_model_score",
+        "text_threat_language",
+        "text_urgency_language"
+      ],
+      "duration_ms": 8.64
+    },
+    {
+      "id": "phish_punycode_link",
+      "category": "phishing",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "high",
+      "rationale": "Credential request pointing at a punycode host.",
+      "risk_score": 88.08,
+      "risk_level": "critical",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": true,
+      "meets_expected_risk": true,
+      "parse_ms": 1.27,
+      "module_ms": {
+        "text": 5.99,
+        "link": 0.09,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.9998,
+        "link": 0.78,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "link_brand_lookalike",
+        "link_punycode_host",
+        "text_credential_request",
+        "text_model_score",
+        "text_urgency_language"
+      ],
+      "duration_ms": 7.48
+    },
+    {
+      "id": "phish_anchor_domain_mismatch",
+      "category": "phishing",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "high",
+      "rationale": "Anchor shows paypal.com but the real href is a different domain.",
+      "risk_score": 79.8,
+      "risk_level": "high",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": true,
+      "meets_expected_risk": true,
+      "parse_ms": 3.09,
+      "module_ms": {
+        "text": 7.37,
+        "link": 0.13,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 1.0,
+        "link": 0.55,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "link_domain_mismatch",
+        "text_credential_request",
+        "text_financial_lure",
+        "text_model_score",
+        "text_urgency_language"
+      ],
+      "duration_ms": 10.94
+    },
+    {
+      "id": "phish_bank_account_suspended",
+      "category": "phishing",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "high",
+      "rationale": "Bank account locked notice asking to confirm password.",
+      "risk_score": 65.0,
+      "risk_level": "high",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": true,
+      "meets_expected_risk": true,
+      "parse_ms": 1.14,
+      "module_ms": {
+        "text": 6.58,
+        "link": 0.12,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.9998,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_credential_request",
+        "text_model_score",
+        "text_threat_language",
+        "text_urgency_language"
+      ],
+      "duration_ms": 8.2
+    },
+    {
+      "id": "phish_office365_mailbox_expiry",
+      "category": "phishing",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "high",
+      "rationale": "Mailbox password expiry phishing with sign-in link.",
+      "risk_score": 85.88,
+      "risk_level": "critical",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": true,
+      "meets_expected_risk": true,
+      "parse_ms": 1.09,
+      "module_ms": {
+        "text": 6.21,
+        "link": 0.08,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.9981,
+        "link": 0.72,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "link_brand_lookalike",
+        "link_excessive_subdomains",
+        "text_credential_request",
+        "text_model_score",
+        "text_threat_language",
+        "text_urgency_language"
+      ],
+      "duration_ms": 7.5
+    },
+    {
+      "id": "phish_dropbox_lookalike",
+      "category": "phishing",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "high",
+      "rationale": "Dropbox-brand look-alike document sign-in page.",
+      "risk_score": 85.0,
+      "risk_level": "critical",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": true,
+      "meets_expected_risk": true,
+      "parse_ms": 1.11,
+      "module_ms": {
+        "text": 6.08,
+        "link": 0.13,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.6599,
+        "link": 0.6,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "link_brand_lookalike",
+        "text_credential_request",
+        "text_model_score"
+      ],
+      "duration_ms": 7.45
+    },
+    {
+      "id": "phish_shortener_credential",
+      "category": "phishing",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "high",
+      "rationale": "Credential request hidden behind a link shortener.",
+      "risk_score": 72.57,
+      "risk_level": "high",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": true,
+      "meets_expected_risk": true,
+      "parse_ms": 1.36,
+      "module_ms": {
+        "text": 7.89,
+        "link": 0.1,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.9992,
+        "link": 0.35,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "link_shortener",
+        "text_credential_request",
+        "text_model_score",
+        "text_threat_language",
+        "text_urgency_language"
+      ],
+      "duration_ms": 9.5
+    },
+    {
+      "id": "phish_amazon_lookalike",
+      "category": "phishing",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "high",
+      "rationale": "Fake Amazon delivery notice pointing at an amaz0n look-alike domain.",
+      "risk_score": 85.0,
+      "risk_level": "critical",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": true,
+      "meets_expected_risk": true,
+      "parse_ms": 1.22,
+      "module_ms": {
+        "text": 10.12,
+        "link": 0.11,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.9649,
+        "link": 0.6,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "link_brand_lookalike",
+        "text_credential_request",
+        "text_model_score"
+      ],
+      "duration_ms": 11.59
+    },
+    {
+      "id": "malware_eicar_attachment",
+      "category": "malicious_attachment",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "high",
+      "rationale": "Synthetic EICAR antivirus test string attachment.",
+      "risk_score": 95.1,
+      "risk_level": "critical",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": true,
+      "meets_expected_risk": true,
+      "parse_ms": 2.21,
+      "module_ms": {
+        "text": 5.97,
+        "link": 0.01,
+        "image": 0.04,
+        "document": 1.05
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "ok"
+      },
+      "module_scores": {
+        "text": 0.0341,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 1.0
+      },
+      "evidence_codes": [
+        "document_eicar_signature",
+        "document_yara_match",
+        "text_financial_lure",
+        "text_model_score"
+      ],
+      "duration_ms": 9.49
+    },
+    {
+      "id": "malware_macro_docx_attachment",
+      "category": "malicious_attachment",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "high",
+      "rationale": "DOCX containing a VBA macro project.",
+      "risk_score": 72.91,
+      "risk_level": "high",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": true,
+      "meets_expected_risk": true,
+      "parse_ms": 2.6,
+      "module_ms": {
+        "text": 7.2,
+        "link": 0.01,
+        "image": 0.03,
+        "document": 1.23
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "ok"
+      },
+      "module_scores": {
+        "text": 0.0961,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.75
+      },
+      "evidence_codes": [
+        "office_macro_project",
+        "text_model_score"
+      ],
+      "duration_ms": 11.4
+    },
+    {
+      "id": "malware_pdf_javascript_attachment",
+      "category": "malicious_attachment",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "high",
+      "rationale": "PDF containing JavaScript.",
+      "risk_score": 83.22,
+      "risk_level": "critical",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": true,
+      "meets_expected_risk": true,
+      "parse_ms": 1.93,
+      "module_ms": {
+        "text": 5.23,
+        "link": 0.01,
+        "image": 0.02,
+        "document": 1.34
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "ok"
+      },
+      "module_scores": {
+        "text": 0.019,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.874
+      },
+      "evidence_codes": [
+        "document_yara_match",
+        "pdf_auto_action",
+        "pdf_javascript",
+        "text_financial_lure",
+        "text_model_score"
+      ],
+      "duration_ms": 8.63
+    },
+    {
+      "id": "malware_pdf_launch_attachment",
+      "category": "malicious_attachment",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "high",
+      "rationale": "PDF containing a Launch action.",
+      "risk_score": 87.63,
+      "risk_level": "critical",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": true,
+      "meets_expected_risk": true,
+      "parse_ms": 2.25,
+      "module_ms": {
+        "text": 7.06,
+        "link": 0.01,
+        "image": 0.03,
+        "document": 1.86
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "ok"
+      },
+      "module_scores": {
+        "text": 0.0784,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.916
+      },
+      "evidence_codes": [
+        "document_yara_match",
+        "pdf_auto_action",
+        "pdf_launch_action",
+        "text_model_score"
+      ],
+      "duration_ms": 11.35
+    },
+    {
+      "id": "malware_executable_attachment",
+      "category": "malicious_attachment",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "high",
+      "rationale": "Windows executable attachment.",
+      "risk_score": 81.02,
+      "risk_level": "critical",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": true,
+      "meets_expected_risk": true,
+      "parse_ms": 5.12,
+      "module_ms": {
+        "text": 7.7,
+        "link": 0.02,
+        "image": 0.04,
+        "document": 1.93
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "ok"
+      },
+      "module_scores": {
+        "text": 0.0234,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.85
+      },
+      "evidence_codes": [
+        "document_executable",
+        "text_model_score"
+      ],
+      "duration_ms": 14.96
+    },
+    {
+      "id": "malware_disguised_pdf_executable",
+      "category": "malicious_attachment",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "high",
+      "rationale": "Executable bytes disguised with a .pdf filename.",
+      "risk_score": 89.42,
+      "risk_level": "critical",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": true,
+      "meets_expected_risk": true,
+      "parse_ms": 2.45,
+      "module_ms": {
+        "text": 8.32,
+        "link": 0.01,
+        "image": 0.04,
+        "document": 1.3
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "ok"
+      },
+      "module_scores": {
+        "text": 0.019,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.94
+      },
+      "evidence_codes": [
+        "document_executable",
+        "document_extension_mismatch",
+        "text_financial_lure",
+        "text_model_score"
+      ],
+      "duration_ms": 12.22
+    },
+    {
+      "id": "malware_image_appended_archive",
+      "category": "malicious_attachment",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "high",
+      "rationale": "PNG with an appended ZIP archive payload.",
+      "risk_score": 65.0,
+      "risk_level": "high",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": true,
+      "meets_expected_risk": true,
+      "parse_ms": 3.34,
+      "module_ms": {
+        "text": 6.98,
+        "link": 0.01,
+        "image": 0.33,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "ok",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.0426,
+        "link": 0.0,
+        "image": 0.86,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "image_appended_data",
+        "image_embedded_payload",
+        "text_model_score"
+      ],
+      "duration_ms": 10.84
+    },
+    {
+      "id": "malware_svg_script_attachment",
+      "category": "malicious_attachment",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "high",
+      "rationale": "SVG attachment containing active script content.",
+      "risk_score": 65.0,
+      "risk_level": "high",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": true,
+      "meets_expected_risk": true,
+      "parse_ms": 2.18,
+      "module_ms": {
+        "text": 6.89,
+        "link": 0.01,
+        "image": 0.07,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "ok",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.0377,
+        "link": 0.0,
+        "image": 0.6,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "image_svg_active_content",
+        "text_model_score"
+      ],
+      "duration_ms": 9.27
+    },
+    {
+      "id": "malware_zip_archive_attachment",
+      "category": "malicious_attachment",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "high",
+      "rationale": "ZIP archive containing a VBA macro project.",
+      "risk_score": 71.33,
+      "risk_level": "high",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": true,
+      "meets_expected_risk": true,
+      "parse_ms": 2.24,
+      "module_ms": {
+        "text": 6.8,
+        "link": 0.01,
+        "image": 0.02,
+        "document": 1.52
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "ok"
+      },
+      "module_scores": {
+        "text": 0.0049,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.75
+      },
+      "evidence_codes": [
+        "office_macro_project",
+        "text_model_score"
+      ],
+      "duration_ms": 10.73
+    },
+    {
+      "id": "malware_jpg_extension_mismatch",
+      "category": "malicious_attachment",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "medium",
+      "rationale": "PNG bytes sent as a .jpg attachment; a mislabelled image is suspicious but not definitively malicious.",
+      "risk_score": 31.8,
+      "risk_level": "medium",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 2.5,
+      "module_ms": {
+        "text": 12.57,
+        "link": 0.01,
+        "image": 0.34,
+        "document": 0.02
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "ok",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.043,
+        "link": 0.0,
+        "image": 0.6,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "image_extension_mismatch",
+        "text_model_score"
+      ],
+      "duration_ms": 15.65
+    },
+    {
+      "id": "malware_pdf_embedded_file",
+      "category": "malicious_attachment",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "medium",
+      "rationale": "PDF with an embedded file object; suspicious active content that needs review.",
+      "risk_score": 43.09,
+      "risk_level": "medium",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 2.52,
+      "module_ms": {
+        "text": 6.69,
+        "link": 0.01,
+        "image": 0.03,
+        "document": 1.38
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "ok"
+      },
+      "module_scores": {
+        "text": 0.01,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.45
+      },
+      "evidence_codes": [
+        "pdf_embedded_file",
+        "text_model_score"
+      ],
+      "duration_ms": 10.89
+    },
+    {
+      "id": "xss_html_email",
+      "category": "html_xss",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "medium",
+      "rationale": "HTML fixture with script tags, event handlers and a javascript: link.",
+      "risk_score": 59.96,
+      "risk_level": "medium",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 1.46,
+      "module_ms": {
+        "text": 7.15,
+        "link": 0.11,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.9994,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_credential_request",
+        "text_model_score"
+      ],
+      "duration_ms": 9.11
+    },
+    {
+      "id": "html_hidden_iframe_phishing",
+      "category": "html_xss",
+      "label": 1,
+      "expected": "threat",
+      "expected_risk": "high",
+      "rationale": "HTML phishing mail hiding an iframe and asking to confirm a password.",
+      "risk_score": 65.0,
+      "risk_level": "high",
+      "is_incomplete": false,
+      "predicted_flagged": true,
+      "predicted_high_risk": true,
+      "meets_expected_risk": true,
+      "parse_ms": 2.07,
+      "module_ms": {
+        "text": 8.3,
+        "link": 0.1,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 1.0,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_credential_request",
+        "text_model_score",
+        "text_threat_language",
+        "text_urgency_language"
+      ],
+      "duration_ms": 10.7
+    }
+  ],
+  "notes": [
+    "Synthetic, deterministic fixtures only; no real mailboxes, brand pages, network or API keys.",
+    "Offline path: Groq, VirusTotal, live DNS/RDAP/TLS/redirect checks, browser rendering and sandbox are disabled.",
+    "The text model is the committed TF-IDF baseline (tfidf-logreg-v1); optional Laya is evaluated separately in laya_metrics.md.",
+    "Flagged metrics use medium+ risk (or INCOMPLETE) as positive because low risk is the only clean/verified band.",
+    "High-risk metrics show how many threats reach the high/critical quarantine band; severity shortfalls are reported, not hidden."
+  ]
+}

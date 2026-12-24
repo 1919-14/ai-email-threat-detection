@@ -11,10 +11,16 @@ the report INCOMPLETE; ``skipped`` modules are simply not part of the product.
 
 Overrides raise the score to a floor when a high-signal detector fires:
 VirusTotal with at least 3 malicious engines -> >= 90; a brand clone observed
-on a domain that is not the brand's -> >= 85. They can be passed explicitly or
-derived from evidence items (codes ``virustotal_malicious`` with
-``engines=<n>`` in the detail, or ``link_brand_lookalike`` /
-``brand_clone_wrong_domain``).
+on a domain that is not the brand's -> >= 85; a high-confidence credential
+phishing text signal or a definitive malicious attachment indicator -> >= 65.
+They can be passed explicitly or derived from evidence items (codes
+``virustotal_malicious`` with ``engines=<n>`` in the detail,
+``link_brand_lookalike`` / ``brand_clone_wrong_domain``, text credential
+request plus urgency/threat/financial wording with a high text score, or
+definitive attachment codes such as ``image_embedded_payload``,
+``image_svg_active_content``, ``document_executable``, ``document_eicar_signature``,
+``office_macro_project``, ``pdf_javascript``, ``pdf_launch_action`` or
+``document_yara_match``).
 """
 
 from __future__ import annotations
@@ -32,6 +38,24 @@ VIRUSTOTAL_EVIDENCE_CODE = "virustotal_malicious"
 DEFAULT_VT_MIN_ENGINES = 3
 DEFAULT_VT_FLOOR = 90.0
 DEFAULT_BRAND_CLONE_FLOOR = 85.0
+DEFAULT_HIGH_CONFIDENCE_FLOOR = 65.0
+HIGH_CONFIDENCE_TEXT_SCORE = 0.9
+CREDENTIAL_TEXT_CODES = frozenset({"text_credential_request"})
+PHISHING_REINFORCEMENT_CODES = frozenset(
+    {"text_urgency_language", "text_threat_language", "text_financial_lure"}
+)
+MALICIOUS_ATTACHMENT_CODES = frozenset(
+    {
+        "image_embedded_payload",
+        "image_svg_active_content",
+        "document_executable",
+        "document_eicar_signature",
+        "office_macro_project",
+        "pdf_javascript",
+        "pdf_launch_action",
+        "document_yara_match",
+    }
+)
 
 LEVEL_LOW_MAX = Decimal("30")
 LEVEL_MEDIUM_MAX = Decimal("60")
@@ -69,6 +93,8 @@ def risk_level_for(score: Decimal) -> str:
 class RiskOverrides:
     virustotal_engines: int | None = None
     brand_clone_wrong_domain: bool = False
+    credential_phishing_text: bool = False
+    malicious_attachment_indicator: bool = False
 
 
 @dataclass(frozen=True)
@@ -97,7 +123,22 @@ def extract_overrides(
     """Merge explicit override signals with ones recorded in verdict evidence."""
     engines = explicit.virustotal_engines if explicit is not None else None
     brand = bool(explicit.brand_clone_wrong_domain) if explicit is not None else False
+    credential_phishing = bool(explicit.credential_phishing_text) if explicit is not None else False
+    malicious_attachment = (
+        bool(explicit.malicious_attachment_indicator) if explicit is not None else False
+    )
     for verdict in verdicts.values():
+        codes = {item.code for item in verdict.evidence}
+        if (
+            verdict.module == "text"
+            and verdict.status in ("ok", "partial")
+            and float(verdict.score) >= HIGH_CONFIDENCE_TEXT_SCORE
+            and CREDENTIAL_TEXT_CODES & codes
+            and PHISHING_REINFORCEMENT_CODES & codes
+        ):
+            credential_phishing = True
+        if verdict.status in ("ok", "partial") and MALICIOUS_ATTACHMENT_CODES & codes:
+            malicious_attachment = True
         for item in verdict.evidence:
             if item.code in BRAND_CLONE_EVIDENCE_CODES:
                 brand = True
@@ -111,7 +152,12 @@ def extract_overrides(
             else:
                 continue
             engines = max(engines or 0, detected)
-    return RiskOverrides(virustotal_engines=engines, brand_clone_wrong_domain=brand)
+    return RiskOverrides(
+        virustotal_engines=engines,
+        brand_clone_wrong_domain=brand,
+        credential_phishing_text=credential_phishing,
+        malicious_attachment_indicator=malicious_attachment,
+    )
 
 
 class RiskScorer:
@@ -124,6 +170,7 @@ class RiskScorer:
         vt_min_engines: int | None = None,
         vt_floor: float | None = None,
         brand_clone_floor: float | None = None,
+        high_confidence_floor: float | None = None,
     ) -> None:
         settings = get_settings()
         source = weights if weights is not None else settings.risk_weights
@@ -140,6 +187,14 @@ class RiskScorer:
         self.vt_floor = _quantize_money(Decimal(str(min(100.0, max(0.0, raw_vt_floor)))))
         self.brand_clone_floor = _quantize_money(
             Decimal(str(min(100.0, max(0.0, raw_brand_floor))))
+        )
+        raw_high_confidence_floor = (
+            high_confidence_floor
+            if high_confidence_floor is not None
+            else settings.risk_high_confidence_floor
+        )
+        self.high_confidence_floor = _quantize_money(
+            Decimal(str(min(100.0, max(0.0, raw_high_confidence_floor))))
         )
 
     def score(
@@ -200,6 +255,12 @@ class RiskScorer:
         if signals.brand_clone_wrong_domain:
             risk = max(risk, self.brand_clone_floor)
             applied.append("brand_clone_wrong_domain")
+        if signals.credential_phishing_text:
+            risk = max(risk, self.high_confidence_floor)
+            applied.append("credential_phishing_text")
+        if signals.malicious_attachment_indicator:
+            risk = max(risk, self.high_confidence_floor)
+            applied.append("malicious_attachment_indicator")
 
         risk = _quantize_money(max(Decimal("0"), min(Decimal("100"), risk)))
         return ScoreResult(

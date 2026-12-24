@@ -1,0 +1,154 @@
+<!doctype html><html><head><meta charset='utf-8'><style>html,body{margin:0;padding:0;background:#ffffff;}svg{display:block;width:1660px;height:1068px;}</style></head><body><svg xmlns="http://www.w3.org/2000/svg" width="1660" height="1068" viewBox="0 0 1660 1068" font-family='"Segoe UI", "Inter", "Helvetica Neue", Arial, "Noto Sans", sans-serif'>
+
+<defs>
+  <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+    <feDropShadow dx="3" dy="4" stdDeviation="0" flood-color="#0f172a" flood-opacity="0.16"/>
+  </filter>
+  <filter id="softshadow" x="-20%" y="-20%" width="140%" height="140%">
+    <feDropShadow dx="0" dy="5" stdDeviation="7" flood-color="#0f172a" flood-opacity="0.18"/>
+  </filter>
+  <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse">
+    <circle cx="2" cy="2" r="1.2" fill="#cbd5e1" opacity="0.55"/>
+  </pattern>
+
+  <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker>
+  <marker id="arrow-navy" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/></marker>
+  <marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0f766e"/></marker>
+  <marker id="arrow-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#15803d"/></marker>
+  <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b45309"/></marker>
+  <marker id="arrow-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b91c1c"/></marker>
+  <marker id="arrow-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6d28d9"/></marker>
+  <marker id="arrow-cyan" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0e7490"/></marker>
+  <marker id="arrow-pink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#be185d"/></marker>
+</defs>
+<rect x="0" y="0" width="1660" height="1068" fill="#ffffff"/>
+<rect x="0" y="0" width="1660" height="118" fill="#f8fafc"/>
+<rect x="0" y="0" width="1660" height="8" fill="#0f172a"/>
+<line x1="0" y1="118" x2="1660" y2="118" stroke="#cbd5e1" stroke-width="2"/>
+<text x="40" y="57" font-size="34" font-weight="800" fill="#0f172a">Data Flow Diagram - Level 1 (processes and stores)</text>
+<text x="40" y="92" font-size="18" fill="#475569">Google OAuth/Gmail sync -&gt; parse -&gt; trust check -&gt; four analyzers -&gt; score -&gt; report/route; user/admin actions</text>
+<rect x="1396" y="30" width="230" height="34" rx="17" fill="#0f172a"/>
+<text x="1511.0" y="53" text-anchor="middle" font-size="15" font-weight="700" fill="#f8fafc">DFD Level 1</text>
+<rect x="0" y="118" width="1660" height="910" fill="url(#dots)" opacity="0.55"/>
+<rect x="30" y="140" width="375" height="470" rx="22" fill="#f0fdf4" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="8 7" opacity="0.82"/>
+<text x="52" y="172" font-size="19" font-weight="800" fill="#334155">Ingest &amp; context</text>
+<rect x="430" y="140" width="310" height="790" rx="22" fill="#eff6ff" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="8 7" opacity="0.82"/>
+<text x="452" y="172" font-size="19" font-weight="800" fill="#334155">Four independent analyzers</text>
+<rect x="770" y="140" width="395" height="790" rx="22" fill="#f5f3ff" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="8 7" opacity="0.82"/>
+<text x="792" y="172" font-size="19" font-weight="800" fill="#334155">Scoring, reporting, routing</text>
+<rect x="1190" y="140" width="380" height="790" rx="22" fill="#f8fafc" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="8 7" opacity="0.82"/>
+<text x="1212" y="172" font-size="19" font-weight="800" fill="#334155">Stores &amp; external systems</text>
+<path d="M 217.5 310.0 C 217.5 320.0 217.5 320.0 217.5 330.0" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-navy)"/>
+<path d="M 217.5 450.0 C 217.5 460.0 217.5 460.0 217.5 470.0" fill="none" stroke="#b45309" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-amber)"/>
+<path d="M 380.0 527.5 C 417.5 527.5 417.5 267.5 455.0 267.5" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-navy)"/>
+<rect x="367.1" y="367.5" width="100.7" height="24" rx="7" fill="#ffffff" opacity="0.92" stroke="#e2e8f0"/>
+<text x="417.5" y="385.5" text-anchor="middle" font-size="14" font-weight="600" fill="#2563eb">not trusted</text>
+<path d="M 715.0 267.5 C 755.0 267.5 755.0 262.5 795.0 262.5" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-navy)"/>
+<path d="M 715.0 442.5 C 755.0 442.5 755.0 262.5 795.0 262.5" fill="none" stroke="#0f766e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-teal)"/>
+<path d="M 715.0 617.5 C 755.0 617.5 755.0 262.5 795.0 262.5" fill="none" stroke="#6d28d9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-violet)"/>
+<path d="M 715.0 800.0 C 755.0 800.0 755.0 262.5 795.0 262.5" fill="none" stroke="#b91c1c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-red)"/>
+<path d="M 967.5 335.0 C 967.5 350.0 967.5 350.0 967.5 365.0" fill="none" stroke="#475569" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)"/>
+<path d="M 967.5 510.0 C 967.5 525.0 967.5 525.0 967.5 540.0" fill="none" stroke="#b45309" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-amber)"/>
+<path d="M 967.5 685.0 C 967.5 700.0 967.5 700.0 967.5 715.0" fill="none" stroke="#6d28d9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-violet)"/>
+<path d="M 1140.0 437.5 C 1177.5 437.5 1177.5 437.5 1215.0 437.5" fill="none" stroke="#0e7490" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-cyan)"/>
+<rect x="1154.1" y="407.5" width="46.8" height="24" rx="7" fill="#ffffff" opacity="0.92" stroke="#e2e8f0"/>
+<text x="1177.5" y="425.5" text-anchor="middle" font-size="14" font-weight="600" fill="#0e7490">save</text>
+<path d="M 1140.0 612.5 C 1177.5 612.5 1177.5 612.5 1215.0 612.5" fill="none" stroke="#0e7490" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-cyan)"/>
+<rect x="1150.2" y="582.5" width="54.5" height="24" rx="7" fill="#ffffff" opacity="0.92" stroke="#e2e8f0"/>
+<text x="1177.5" y="600.5" text-anchor="middle" font-size="14" font-weight="600" fill="#0e7490">audit</text>
+<path d="M 1140.0 800.0 C 1177.5 800.0 1177.5 800.0 1215.0 800.0" fill="none" stroke="#15803d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-green)"/>
+<rect x="1142.5" y="770.0" width="69.9" height="24" rx="7" fill="#ffffff" opacity="0.92" stroke="#e2e8f0"/>
+<text x="1177.5" y="788.0" text-anchor="middle" font-size="14" font-weight="600" fill="#15803d">actions</text>
+<path d="M 1545.0 800.0 L 1615.0 800.0 L 1615.0 128.0 L 330.0 128.0 L 330.0 190.0" fill="none" stroke="#15803d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-green)"/>
+<rect x="1262.2" y="96.0" width="100.7" height="24" rx="7" fill="#ffffff" opacity="0.92" stroke="#e2e8f0"/>
+<text x="1312.5" y="114.0" text-anchor="middle" font-size="14" font-weight="600" fill="#15803d">sync / push</text>
+<rect x="55" y="190" width="325" height="120" rx="14" fill="#f0fdf4" stroke="#16a34a" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="217.5" y="224.5" text-anchor="middle" font-size="19" font-weight="800" fill="#166534">1.0 Auth + Gmail sync</text>
+<text x="217.5" y="251.5" text-anchor="middle" font-size="14" fill="#166534" opacity="0.94">OAuth PKCE/state; full/incremental</text>
+<text x="217.5" y="270.5" text-anchor="middle" font-size="14" fill="#166534" opacity="0.94">history; watch renew; idempotent raw</text>
+<text x="217.5" y="289.5" text-anchor="middle" font-size="14" fill="#166534" opacity="0.94">MIME</text>
+<rect x="55" y="330" width="325" height="120" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="217.5" y="364.5" text-anchor="middle" font-size="19" font-weight="800" fill="#1e3a8a">2.0 Parse + extract</text>
+<text x="217.5" y="391.5" text-anchor="middle" font-size="14" fill="#1e3a8a" opacity="0.94">EmailParser -&gt; EmailContext;</text>
+<text x="217.5" y="410.5" text-anchor="middle" font-size="14" fill="#1e3a8a" opacity="0.94">sanitised text; links, attachments,</text>
+<text x="217.5" y="429.5" text-anchor="middle" font-size="14" fill="#1e3a8a" opacity="0.94">headers, geo</text>
+<rect x="55" y="470" width="325" height="115" rx="14" fill="#fffbeb" stroke="#d97706" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="217.5" y="511.5" text-anchor="middle" font-size="19" font-weight="800" fill="#92400e">3.0 Trusted allowlist?</text>
+<text x="217.5" y="538.5" text-anchor="middle" font-size="14" fill="#92400e" opacity="0.94">email/domain exact/subdomain; bypass</text>
+<text x="217.5" y="557.5" text-anchor="middle" font-size="14" fill="#92400e" opacity="0.94">emits skipped trusted verdicts</text>
+<rect x="455" y="190" width="260" height="155" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="585.0" y="232.5" text-anchor="middle" font-size="19" font-weight="800" fill="#1e3a8a">4.0 Text analyzer</text>
+<text x="585.0" y="259.5" text-anchor="middle" font-size="14" fill="#1e3a8a" opacity="0.94">TF-IDF baseline / Laya</text>
+<text x="585.0" y="278.5" text-anchor="middle" font-size="14" fill="#1e3a8a" opacity="0.94">header auth + sender geo</text>
+<text x="585.0" y="297.5" text-anchor="middle" font-size="14" fill="#1e3a8a" opacity="0.94">rules +</text>
+<text x="585.0" y="316.5" text-anchor="middle" font-size="14" fill="#1e3a8a" opacity="0.94">transactional/password caps</text>
+<rect x="455" y="365" width="260" height="155" rx="14" fill="#ecfdf5" stroke="#0f766e" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="585.0" y="398.0" text-anchor="middle" font-size="19" font-weight="800" fill="#065f46">5.0 Link analyzer</text>
+<text x="585.0" y="425.0" text-anchor="middle" font-size="14" fill="#065f46" opacity="0.94">lexical + SSRF-safe</text>
+<text x="585.0" y="444.0" text-anchor="middle" font-size="14" fill="#065f46" opacity="0.94">DNS/RDAP/TLS</text>
+<text x="585.0" y="463.0" text-anchor="middle" font-size="14" fill="#065f46" opacity="0.94">sandboxed render + brand</text>
+<text x="585.0" y="482.0" text-anchor="middle" font-size="14" fill="#065f46" opacity="0.94">match</text>
+<text x="585.0" y="501.0" text-anchor="middle" font-size="14" fill="#065f46" opacity="0.94">optional bounded Groq agent</text>
+<rect x="455" y="540" width="260" height="155" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="585.0" y="592.0" text-anchor="middle" font-size="19" font-weight="800" fill="#5b21b6">6.0 Image analyzer</text>
+<text x="585.0" y="619.0" text-anchor="middle" font-size="14" fill="#5b21b6" opacity="0.94">magic/extension/signature</text>
+<text x="585.0" y="638.0" text-anchor="middle" font-size="14" fill="#5b21b6" opacity="0.94">trailing/embedded payloads</text>
+<text x="585.0" y="657.0" text-anchor="middle" font-size="14" fill="#5b21b6" opacity="0.94">metadata, SVG active, bombs</text>
+<rect x="455" y="715" width="260" height="170" rx="14" fill="#fef2f2" stroke="#dc2626" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="585.0" y="762.5" text-anchor="middle" font-size="19" font-weight="800" fill="#991b1b">7.0 Document</text>
+<text x="585.0" y="786.5" text-anchor="middle" font-size="19" font-weight="800" fill="#991b1b">analyzer</text>
+<text x="585.0" y="813.5" text-anchor="middle" font-size="14" fill="#991b1b" opacity="0.94">PDF/Office/YARA/EICAR</text>
+<text x="585.0" y="832.5" text-anchor="middle" font-size="14" fill="#991b1b" opacity="0.94">hash-only VirusTotal</text>
+<text x="585.0" y="851.5" text-anchor="middle" font-size="14" fill="#991b1b" opacity="0.94">no-network sandbox</text>
+<rect x="795" y="190" width="345" height="145" rx="14" fill="#0f172a" stroke="#0f172a" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="967.5" y="228.0" text-anchor="middle" font-size="20" font-weight="800" fill="#f8fafc">8.0 Risk scorer</text>
+<text x="967.5" y="256.0" text-anchor="middle" font-size="14" fill="#f8fafc" opacity="0.94">100 x (1 - PRODUCT(1 - w_i s_i))</text>
+<text x="967.5" y="275.0" text-anchor="middle" font-size="14" fill="#f8fafc" opacity="0.94">overrides: VT, brand clone, high-</text>
+<text x="967.5" y="294.0" text-anchor="middle" font-size="14" fill="#f8fafc" opacity="0.94">confidence</text>
+<text x="967.5" y="313.0" text-anchor="middle" font-size="14" fill="#f8fafc" opacity="0.94">failed module -&gt; INCOMPLETE</text>
+<rect x="795" y="365" width="345" height="145" rx="14" fill="#f8fafc" stroke="#64748b" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="967.5" y="412.5" text-anchor="middle" font-size="20" font-weight="800" fill="#0f172a">9.0 ThreatReport + results</text>
+<text x="967.5" y="440.5" text-anchor="middle" font-size="14" fill="#0f172a" opacity="0.94">one report, 1:N analysis_result rows</text>
+<text x="967.5" y="459.5" text-anchor="middle" font-size="14" fill="#0f172a" opacity="0.94">evidence, model versions, labels</text>
+<text x="967.5" y="478.5" text-anchor="middle" font-size="14" fill="#0f172a" opacity="0.94">INCOMPLETE never safe</text>
+<rect x="795" y="540" width="345" height="145" rx="14" fill="#fffbeb" stroke="#d97706" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="967.5" y="587.5" text-anchor="middle" font-size="20" font-weight="800" fill="#92400e">10.0 Auto-route + audit</text>
+<text x="967.5" y="615.5" text-anchor="middle" font-size="14" fill="#92400e" opacity="0.94">Spam / AI-Quarantine / AI-Verified</text>
+<text x="967.5" y="634.5" text-anchor="middle" font-size="14" fill="#92400e" opacity="0.94">Special Queue / Inbox</text>
+<text x="967.5" y="653.5" text-anchor="middle" font-size="14" fill="#92400e" opacity="0.94">Gmail diff-only modify; failure 503</text>
+<rect x="795" y="715" width="345" height="170" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="967.5" y="765.5" text-anchor="middle" font-size="20" font-weight="800" fill="#5b21b6">11.0 Consumer + SOC UI</text>
+<text x="967.5" y="793.5" text-anchor="middle" font-size="14" fill="#5b21b6" opacity="0.94">reader, forensic diagnosis, explain</text>
+<text x="967.5" y="812.5" text-anchor="middle" font-size="14" fill="#5b21b6" opacity="0.94">click</text>
+<text x="967.5" y="831.5" text-anchor="middle" font-size="14" fill="#5b21b6" opacity="0.94">compose/reply explicit send, allowlist</text>
+<text x="967.5" y="850.5" text-anchor="middle" font-size="14" fill="#5b21b6" opacity="0.94">SOC global queue/health/audit (admin)</text>
+<rect x="1215" y="190" width="330" height="145" rx="12" fill="#ecfeff" stroke="#0891b2" stroke-width="2.6" filter="url(#shadow)"/>
+<rect x="1215" y="190" width="12" height="145" rx="6" fill="#0891b2" opacity="0.85"/>
+<text x="1386.0" y="227.5" text-anchor="middle" font-size="19" font-weight="800" fill="#155e75">D1 Emails + raw MIME</text>
+<text x="1386.0" y="254.5" text-anchor="middle" font-size="14" fill="#155e75" opacity="0.94">MySQL email + mail_store volume</text>
+<text x="1386.0" y="273.5" text-anchor="middle" font-size="14" fill="#155e75" opacity="0.94">written by 1.0 sync; gmail id</text>
+<text x="1386.0" y="292.5" text-anchor="middle" font-size="14" fill="#155e75" opacity="0.94">dedupe</text>
+<text x="1386.0" y="311.5" text-anchor="middle" font-size="14" fill="#155e75" opacity="0.94">folder, labels, is_read/read_at</text>
+<rect x="1215" y="365" width="330" height="145" rx="12" fill="#ecfeff" stroke="#0891b2" stroke-width="2.6" filter="url(#shadow)"/>
+<rect x="1215" y="365" width="12" height="145" rx="6" fill="#0891b2" opacity="0.85"/>
+<text x="1386.0" y="402.5" text-anchor="middle" font-size="19" font-weight="800" fill="#155e75">D2 Reports + feedback</text>
+<text x="1386.0" y="429.5" text-anchor="middle" font-size="14" fill="#155e75" opacity="0.94">threat_report, analysis_result</text>
+<text x="1386.0" y="448.5" text-anchor="middle" font-size="14" fill="#155e75" opacity="0.94">explanation, feedback,</text>
+<text x="1386.0" y="467.5" text-anchor="middle" font-size="14" fill="#155e75" opacity="0.94">reference_page</text>
+<text x="1386.0" y="486.5" text-anchor="middle" font-size="14" fill="#155e75" opacity="0.94">per-user owner scope</text>
+<rect x="1215" y="540" width="330" height="145" rx="12" fill="#ecfeff" stroke="#0891b2" stroke-width="2.6" filter="url(#shadow)"/>
+<rect x="1215" y="540" width="12" height="145" rx="6" fill="#0891b2" opacity="0.85"/>
+<text x="1386.0" y="587.0" text-anchor="middle" font-size="19" font-weight="800" fill="#155e75">D3 Audit + labels</text>
+<text x="1386.0" y="614.0" text-anchor="middle" font-size="14" fill="#155e75" opacity="0.94">mailbox_action_audit, gmail_label</text>
+<text x="1386.0" y="633.0" text-anchor="middle" font-size="14" fill="#155e75" opacity="0.94">oauth_state, allowed_sender</text>
+<text x="1386.0" y="652.0" text-anchor="middle" font-size="14" fill="#155e75" opacity="0.94">gmail_push_event dedupe</text>
+<rect x="1215" y="715" width="330" height="170" rx="14" fill="#f0fdf4" stroke="#16a34a" stroke-width="2.6" filter="url(#shadow)"/>
+<text x="1380.0" y="774.5" text-anchor="middle" font-size="19" font-weight="800" fill="#166534">Google + optional intel</text>
+<text x="1380.0" y="801.5" text-anchor="middle" font-size="14" fill="#166534" opacity="0.94">OAuth/Gmail/PubSub; labels modify</text>
+<text x="1380.0" y="820.5" text-anchor="middle" font-size="14" fill="#166534" opacity="0.94">Gmail send; Groq (click only)</text>
+<text x="1380.0" y="839.5" text-anchor="middle" font-size="14" fill="#166534" opacity="0.94">VT hash-only; GeoLite2/DNS</text>
+<rect x="0" y="1028" width="1660" height="40" fill="#f8fafc"/>
+<line x1="0" y1="1028" x2="1660" y2="1028" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="38" y="1054" font-size="14" fill="#64748b">MailSketch - AI-Powered Email Threat Detection, Geolocation &amp; Forensic Intelligence  |  current implementation (Phases 0-9)</text>
+<text x="1622" y="1054" text-anchor="end" font-size="14" fill="#64748b">minor project - IIST Indore</text>
+</svg></body></html>

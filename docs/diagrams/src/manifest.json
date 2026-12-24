@@ -1,0 +1,194 @@
+[
+  {
+    "html": "docs/diagrams/src/architecture.html",
+    "output": "docs/diagrams/15_architecture.png",
+    "width": 1800,
+    "height": 1110
+  },
+  {
+    "html": "docs/diagrams/src/flowchart_full.html",
+    "output": "docs/diagrams/01_flowchart.png",
+    "width": 1700,
+    "height": 2050
+  },
+  {
+    "html": "docs/diagrams/src/flowchart_1.html",
+    "output": "docs/diagrams/slides/slide08_flowchart_1.png",
+    "width": 1600,
+    "height": 1116
+  },
+  {
+    "html": "docs/diagrams/src/dfd0.html",
+    "output": "docs/diagrams/07_dfd_level0.jpeg",
+    "width": 1900,
+    "height": 1030
+  },
+  {
+    "html": "docs/diagrams/src/dfd0.html",
+    "output": "docs/diagrams/slides/slide10_dfd0.png",
+    "width": 1900,
+    "height": 1030
+  },
+  {
+    "html": "docs/diagrams/src/dfd1.html",
+    "output": "docs/diagrams/08_dfd_level1.jpeg",
+    "width": 1660,
+    "height": 1068
+  },
+  {
+    "html": "docs/diagrams/src/dfd1.html",
+    "output": "docs/diagrams/slides/slide11_dfd1.png",
+    "width": 1660,
+    "height": 1068
+  },
+  {
+    "html": "docs/diagrams/src/dfd1_actions.html",
+    "output": "docs/diagrams/slides/slide12_dfd1_actions.png",
+    "width": 1760,
+    "height": 750
+  },
+  {
+    "html": "docs/diagrams/src/dfd2.html",
+    "output": "docs/diagrams/02_dfd_level2.png",
+    "width": 2200,
+    "height": 2300
+  },
+  {
+    "html": "docs/diagrams/src/dfd2_1.html",
+    "output": "docs/diagrams/slides/slide13_dfd2_1.png",
+    "width": 1600,
+    "height": 1157
+  },
+  {
+    "html": "docs/diagrams/src/dfd2_2.html",
+    "output": "docs/diagrams/slides/slide14_dfd2_2.png",
+    "width": 1600,
+    "height": 1054
+  },
+  {
+    "html": "docs/diagrams/src/dfd2_3.html",
+    "output": "docs/diagrams/slides/slide09_flowchart_2.png",
+    "width": 1600,
+    "height": 960
+  },
+  {
+    "html": "docs/diagrams/src/dfd2_3.html",
+    "output": "docs/diagrams/slides/slide15_dfd2_3.png",
+    "width": 1600,
+    "height": 960
+  },
+  {
+    "html": "docs/diagrams/src/usecase.html",
+    "output": "docs/diagrams/03_use_case.png",
+    "width": 1800,
+    "height": 1200
+  },
+  {
+    "html": "docs/diagrams/src/usecase.html",
+    "output": "docs/diagrams/slides/slide16_usecase.png",
+    "width": 1800,
+    "height": 1200
+  },
+  {
+    "html": "docs/diagrams/src/usecase_detail.html",
+    "output": "docs/diagrams/04_use_case_detail.png",
+    "width": 1600,
+    "height": 865
+  },
+  {
+    "html": "docs/diagrams/src/usecase_detail.html",
+    "output": "docs/diagrams/slides/slide17_usecase_detail.png",
+    "width": 1600,
+    "height": 865
+  },
+  {
+    "html": "docs/diagrams/src/class1.html",
+    "output": "docs/diagrams/09_class_1.png",
+    "width": 1600,
+    "height": 1220
+  },
+  {
+    "html": "docs/diagrams/src/class1.html",
+    "output": "docs/diagrams/slides/slide18_class1.png",
+    "width": 1600,
+    "height": 1220
+  },
+  {
+    "html": "docs/diagrams/src/class2.html",
+    "output": "docs/diagrams/10_class_2.png",
+    "width": 1600,
+    "height": 882
+  },
+  {
+    "html": "docs/diagrams/src/class2.html",
+    "output": "docs/diagrams/slides/slide19_class2.png",
+    "width": 1600,
+    "height": 882
+  },
+  {
+    "html": "docs/diagrams/src/seq1.html",
+    "output": "docs/diagrams/11_sequence_1.png",
+    "width": 1600,
+    "height": 1045
+  },
+  {
+    "html": "docs/diagrams/src/seq1.html",
+    "output": "docs/diagrams/slides/slide20_seq1.png",
+    "width": 1600,
+    "height": 1045
+  },
+  {
+    "html": "docs/diagrams/src/seq2.html",
+    "output": "docs/diagrams/12_sequence_2.png",
+    "width": 1600,
+    "height": 920
+  },
+  {
+    "html": "docs/diagrams/src/seq2.html",
+    "output": "docs/diagrams/slides/slide21_seq2.png",
+    "width": 1600,
+    "height": 920
+  },
+  {
+    "html": "docs/diagrams/src/er_conceptual.html",
+    "output": "docs/diagrams/05_er_conceptual.png",
+    "width": 1740,
+    "height": 1000
+  },
+  {
+    "html": "docs/diagrams/src/er_canonical.html",
+    "output": "docs/diagrams/06_er_canonical.png",
+    "width": 1800,
+    "height": 1430
+  },
+  {
+    "html": "docs/diagrams/src/er_canonical.html",
+    "output": "docs/diagrams/slides/slide22_er.png",
+    "width": 1800,
+    "height": 1430
+  },
+  {
+    "html": "docs/diagrams/src/activity1.html",
+    "output": "docs/diagrams/13_activity_1.png",
+    "width": 1764,
+    "height": 1260
+  },
+  {
+    "html": "docs/diagrams/src/activity1.html",
+    "output": "docs/diagrams/slides/slide23_activity1.png",
+    "width": 1764,
+    "height": 1260
+  },
+  {
+    "html": "docs/diagrams/src/activity2.html",
+    "output": "docs/diagrams/14_activity_2.png",
+    "width": 1600,
+    "height": 1397
+  },
+  {
+    "html": "docs/diagrams/src/activity2.html",
+    "output": "docs/diagrams/slides/slide24_activity2.png",
+    "width": 1600,
+    "height": 1397
+  }
+]

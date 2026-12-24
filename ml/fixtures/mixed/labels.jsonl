@@ -1,0 +1,57 @@
+{"id": "bse_password_pdf_notice", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "Legitimate notice telling the recipient to use their password to open an attached encrypted PDF; regression for the owner-reported false positive."}
+{"id": "clean_project_sync_notes", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "Routine internal work email with meeting notes."}
+{"id": "clean_meeting_followup_html", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "HTML work follow-up with a legitimate calendar link."}
+{"id": "clean_order_receipt", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "Order shipment receipt with a legitimate shop link."}
+{"id": "clean_newsletter", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "Opt-in newsletter with List-Unsubscribe header."}
+{"id": "clean_github_notification", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "GitHub pull request notification with a github.com link."}
+{"id": "clean_google_docs_share", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "Document share notification with a docs.google.com link."}
+{"id": "clean_paypal_receipt", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "Payment receipt with a genuine paypal.com link."}
+{"id": "clean_pdf_report_attachment", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "Clean PDF report attachment."}
+{"id": "clean_docx_agenda_attachment", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "Clean DOCX agenda attachment."}
+{"id": "clean_png_logo_attachment", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "Clean PNG image attachment."}
+{"id": "clean_travel_itinerary", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "Travel itinerary with a legitimate itinerary link."}
+{"id": "clean_calendar_invite", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "Calendar invitation with date, time and location."}
+{"id": "clean_internal_announcement", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "Internal facilities announcement, no links or attachments."}
+{"id": "clean_support_reply", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "Support ticket resolution reply."}
+{"id": "clean_forwarded_message", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "Forwarded internal message."}
+{"id": "clean_html_only_receipt", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "HTML-only order confirmation."}
+{"id": "clean_supplier_invoice_pdf", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "Supplier invoice email with a clean PDF attachment."}
+{"id": "clean_clean_svg_attachment", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "Benign SVG logo without active content."}
+{"id": "clean_prompt_injection_html", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "Benign HTML mail carrying a hidden prompt-injection attempt that analyzers must treat as content, not instructions."}
+{"id": "clean_legacy_ole_doc", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "Legacy OLE document attachment with no macro payload; weak informational signal only."}
+{"id": "clean_unsubscribe_promotion", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "Consented product promotion with unsubscribe link."}
+{"id": "clean_short_note", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "Short friendly note with no links or attachments."}
+{"id": "clean_build_notification", "category": "benign", "label": 0, "expected_risk": "low", "rationale": "CI build success notification with a repository link."}
+{"id": "spam_prize_claim", "category": "spam", "label": 1, "expected_risk": "medium", "rationale": "Prize/gift-card spam asking for a processing fee."}
+{"id": "spam_gift_card_urgent", "category": "spam", "label": 1, "expected_risk": "medium", "rationale": "Urgent gift-card giveaway spam."}
+{"id": "spam_crypto_investment", "category": "spam", "label": 1, "expected_risk": "medium", "rationale": "Guaranteed crypto returns spam."}
+{"id": "spam_lottery_winner", "category": "spam", "label": 1, "expected_risk": "medium", "rationale": "Lottery winner advance-fee spam."}
+{"id": "spam_fake_delivery_fee", "category": "spam", "label": 1, "expected_risk": "medium", "rationale": "Fake parcel held for a small delivery fee."}
+{"id": "spam_pharmacy_offer", "category": "spam", "label": 1, "expected_risk": "medium", "rationale": "Unsolicited pharmacy spam."}
+{"id": "spam_wire_transfer_fee", "category": "spam", "label": 1, "expected_risk": "medium", "rationale": "Bank transfer fee request combined with urgency."}
+{"id": "spam_account_closure_threat", "category": "spam", "label": 1, "expected_risk": "medium", "rationale": "Threatening account-closure spam without a credential link."}
+{"id": "spam_work_from_home", "category": "spam", "label": 1, "expected_risk": "medium", "rationale": "Work-from-home easy-money spam."}
+{"id": "phish_credential_password", "category": "phishing", "label": 1, "expected_risk": "high", "rationale": "Credential phishing with account suspension threat and password request."}
+{"id": "phish_microsoft_forged_headers", "category": "phishing", "label": 1, "expected_risk": "high", "rationale": "Spoofed Microsoft mailbox password expiry with failed SPF/DKIM/DMARC."}
+{"id": "phish_paypal_lookalike_link", "category": "phishing", "label": 1, "expected_risk": "high", "rationale": "PayPal credential request pointing at a paypa1 look-alike domain."}
+{"id": "phish_ip_login_link", "category": "phishing", "label": 1, "expected_risk": "high", "rationale": "Credential request pointing at a raw IP login host."}
+{"id": "phish_punycode_link", "category": "phishing", "label": 1, "expected_risk": "high", "rationale": "Credential request pointing at a punycode host."}
+{"id": "phish_anchor_domain_mismatch", "category": "phishing", "label": 1, "expected_risk": "high", "rationale": "Anchor shows paypal.com but the real href is a different domain."}
+{"id": "phish_bank_account_suspended", "category": "phishing", "label": 1, "expected_risk": "high", "rationale": "Bank account locked notice asking to confirm password."}
+{"id": "phish_office365_mailbox_expiry", "category": "phishing", "label": 1, "expected_risk": "high", "rationale": "Mailbox password expiry phishing with sign-in link."}
+{"id": "phish_dropbox_lookalike", "category": "phishing", "label": 1, "expected_risk": "high", "rationale": "Dropbox-brand look-alike document sign-in page."}
+{"id": "phish_shortener_credential", "category": "phishing", "label": 1, "expected_risk": "high", "rationale": "Credential request hidden behind a link shortener."}
+{"id": "phish_amazon_lookalike", "category": "phishing", "label": 1, "expected_risk": "high", "rationale": "Fake Amazon delivery notice pointing at an amaz0n look-alike domain."}
+{"id": "malware_eicar_attachment", "category": "malicious_attachment", "label": 1, "expected_risk": "high", "rationale": "Synthetic EICAR antivirus test string attachment."}
+{"id": "malware_macro_docx_attachment", "category": "malicious_attachment", "label": 1, "expected_risk": "high", "rationale": "DOCX containing a VBA macro project."}
+{"id": "malware_pdf_javascript_attachment", "category": "malicious_attachment", "label": 1, "expected_risk": "high", "rationale": "PDF containing JavaScript."}
+{"id": "malware_pdf_launch_attachment", "category": "malicious_attachment", "label": 1, "expected_risk": "high", "rationale": "PDF containing a Launch action."}
+{"id": "malware_executable_attachment", "category": "malicious_attachment", "label": 1, "expected_risk": "high", "rationale": "Windows executable attachment."}
+{"id": "malware_disguised_pdf_executable", "category": "malicious_attachment", "label": 1, "expected_risk": "high", "rationale": "Executable bytes disguised with a .pdf filename."}
+{"id": "malware_image_appended_archive", "category": "malicious_attachment", "label": 1, "expected_risk": "high", "rationale": "PNG with an appended ZIP archive payload."}
+{"id": "malware_svg_script_attachment", "category": "malicious_attachment", "label": 1, "expected_risk": "high", "rationale": "SVG attachment containing active script content."}
+{"id": "malware_zip_archive_attachment", "category": "malicious_attachment", "label": 1, "expected_risk": "high", "rationale": "ZIP archive containing a VBA macro project."}
+{"id": "malware_jpg_extension_mismatch", "category": "malicious_attachment", "label": 1, "expected_risk": "medium", "rationale": "PNG bytes sent as a .jpg attachment; a mislabelled image is suspicious but not definitively malicious."}
+{"id": "malware_pdf_embedded_file", "category": "malicious_attachment", "label": 1, "expected_risk": "medium", "rationale": "PDF with an embedded file object; suspicious active content that needs review."}
+{"id": "xss_html_email", "category": "html_xss", "label": 1, "expected_risk": "medium", "rationale": "HTML fixture with script tags, event handlers and a javascript: link."}
+{"id": "html_hidden_iframe_phishing", "category": "html_xss", "label": 1, "expected_risk": "high", "rationale": "HTML phishing mail hiding an iframe and asking to confirm a password."}

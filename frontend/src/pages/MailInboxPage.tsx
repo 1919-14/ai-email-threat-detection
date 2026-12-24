@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { TouchEvent } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -8,6 +7,8 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { ApiError, fetchEmails } from '../api';
+import { PullRefreshIndicator } from '../components/PullToRefresh';
+import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { RiskBadge } from '../components/RiskBadge';
 import { WobblyButton } from '../components/WobblyButton';
 import { formatDate } from '../format';
@@ -74,7 +75,7 @@ export function MailInboxPage({
   const [autoTick, setAutoTick] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [result, setResult] = useState<InboxResult | null>(null);
-  const touchStartY = useRef<number | null>(null);
+  const inboxRef = useRef<HTMLDivElement>(null);
   const requestKey = `${token}|${folder}|${search}|${offset}|${readFilter}|${levelFilter}|${incompleteFilter}`;
 
   useEffect(() => {
@@ -152,27 +153,12 @@ export function MailInboxPage({
 
   const retry = triggerRefresh;
 
-  const handleTouchStart = useCallback((event: TouchEvent<HTMLDivElement>) => {
-    if (window.scrollY <= 0) {
-      touchStartY.current = event.touches[0]?.clientY ?? null;
-    } else {
-      touchStartY.current = null;
-    }
-  }, []);
-
-  const handleTouchMove = useCallback(
-    (event: TouchEvent<HTMLDivElement>) => {
-      if (touchStartY.current === null) {
-        return;
-      }
-      const currentY = event.touches[0]?.clientY ?? touchStartY.current;
-      if (currentY - touchStartY.current > 70) {
-        touchStartY.current = null;
-        triggerRefresh();
-      }
-    },
-    [triggerRefresh],
-  );
+  const { pullDistance, phase: pullPhase } = usePullToRefresh({
+    containerRef: inboxRef,
+    onRefresh: triggerRefresh,
+    refreshing,
+    disabled: loading,
+  });
 
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
@@ -217,11 +203,8 @@ export function MailInboxPage({
     'h-10 border-2 border-pencil bg-white px-3 font-body text-base text-pencil focus:border-ballpoint focus:outline-none focus:ring-2 focus:ring-ballpoint/20';
 
   return (
-    <div
-      data-testid="mail-inbox"
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-    >
+    <div data-testid="mail-inbox" ref={inboxRef} className="relative">
+      <PullRefreshIndicator distance={pullDistance} phase={pullPhase} />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="font-body text-base uppercase tracking-wide text-ballpoint">
@@ -232,7 +215,8 @@ export function MailInboxPage({
             AI routes mail automatically: malicious to AI-Quarantine, spam to Spam, clean verified
             mail to AI-Verified, and trusted senders to Special Queue. Unread messages are bright
             and bold; opened mail turns muted and its unread count drops. Mail auto-syncs and
-            auto-refreshes; pull down or click Refresh any time.
+            auto-refreshes; swipe down on the list (trackpad or touchscreen) or click Refresh any
+            time.
           </p>
         </div>
         <button
@@ -246,7 +230,7 @@ export function MailInboxPage({
         </button>
       </div>
 
-      {(loading || refreshing) && (
+      {(loading || (refreshing && pullPhase !== 'refreshing')) && (
         <div
           data-testid="mail-refresh-bar"
           role="status"

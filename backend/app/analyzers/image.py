@@ -402,7 +402,7 @@ def _analyze_image(attachment: EmailAttachment, findings: FindingAccumulator) ->
         findings.add(
             "image_extension_mismatch",
             "high",
-            0.4,
+            0.6,
             f"{name}: extension {suffix} expects {expected_from_ext}, bytes are {detected}",
         )
 

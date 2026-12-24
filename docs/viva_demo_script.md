@@ -95,12 +95,22 @@ Open the dashboard at <http://127.0.0.1:3000>.
 - Link fixtures (64 labelled URLs, local only): precision 1.0, recall 1.0, F1 1.0, FPR 0.0; brand clones 10/10.
 - Images/documents: appended data, fake extension, embedded archive, metadata payload, PDF JavaScript
   (including compressed streams), macro project, EICAR/YARA and VirusTotal hash-only lookup tested offline.
+- Mixed-set end-to-end evaluation (`python -m ml.eval.evaluate_e2e`, 57 synthetic fixtures, offline):
+  flagged accuracy/precision/recall/F1 **1.0**, FPR **0.0** (24 benign / 33 threat), severity
+  expectations **57/57**, 0 INCOMPLETE; high-risk quarantine band precision **1.0** / recall
+  **0.6364**. See `ml/reports/e2e_eval.md` and `ml/reports/model_card.md`.
 - Performance (A15, CPU offline): cold clean email **1,736.9 ms** (including baseline model load), other
-  samples **7.8-11.8 ms** - all far below the 30 s limit (`ml/reports/performance.json`).
+  samples **7.8-11.8 ms** - all far below the 30 s limit (`ml/reports/performance.json`). Latest
+  mixed-set latency: mean 143.7 ms, max 7,313.3 ms (cold model load), all ≤ 30 s.
 - Security (A14): SSRF blocks private/metadata/redirect targets; RBAC; XSS sanitised + e2e inert fixture;
   secret redaction; zip-bomb rejection; prompt-injection containment; strict API/nginx security headers;
   sandbox has no network (static compose assertions + CI runtime container probe).
-- Tests: backend pytest (MySQL in CI) + frontend Vitest 41 tests + Playwright e2e flow + compose build.
+- VirusTotal live check (2026-12-24): local key verified with EICAR SHA-256 lookup
+  (`status=analyzed`, 66 malicious engines, reputation 3809); hash-only lookup, no upload; key never
+  logged/committed. Offline tests and the demo stay keyless.
+- Tests: backend pytest (MySQL in CI) + coverage ≥70% + frontend Vitest + Playwright e2e flow +
+  compose build; latest consumer/UX updates add pull-to-refresh tests (wheel/touch, minimum spinner
+  hold) in `frontend/src/pages/MailInboxPage.test.tsx`.
 
 ## 5. Honest limitations to mention
 
@@ -109,6 +119,8 @@ Open the dashboard at <http://127.0.0.1:3000>.
 - Link evaluation is a deliberately small synthetic local fixture set; live DNS/RDAP/TLS/rendering is off by
   default because visiting a phishing site can alert the attacker.
 - GeoLite2 estimates the **sending server location** from forgeable headers, not the person's location.
+- Mixed-set fixtures are synthetic and deterministic (offline path) and are not a substitute for a
+  real-mailbox evaluation; document/detection blind spots remain (see `docs/13_limitations.md`).
 - The sandbox is containment for a student prototype (containers share the host kernel), **not a safe
   malware lab**; attachments are only parsed statically, never executed.
 - VirusTotal "unknown hash" is not treated as clean; without a key the lookup degrades gracefully.

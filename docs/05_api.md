@@ -1,4 +1,4 @@
-# API (proposed, /api/v1, JWT, roles admin|user)
+# API (implemented, /api/v1, JWT, roles admin|user)
 Roles: `admin` = SOC role with global read/admin APIs; `user` = own mailbox/emails/reports/allowlist only
 (cross-user reads/actions return 404/403). The legacy table/column `analyst`/`analyst_id` is retained as
 the user id; the old `analyst` role is invalid and migrates to `user`.

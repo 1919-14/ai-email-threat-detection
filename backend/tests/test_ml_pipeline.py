@@ -259,3 +259,85 @@ def test_evaluate_split_uses_artifact_threshold_and_rejects_leakage() -> None:
     assert "at_0_5" in metrics
     with pytest.raises(DatasetLeakError):
         evaluate_split(artifact, eval_rows, [eval_rows[0]], eval_name="test")
+
+
+# --- end-to-end mixed-set evaluation ---------------------------------------------
+
+
+def test_mixed_eval_fixtures_are_deterministic_and_cover_all_categories() -> None:
+    from ml.fixtures.mixed.fixtures import load_mixed_fixtures
+
+    first = load_mixed_fixtures()
+    second = load_mixed_fixtures()
+    assert len(first) >= 50
+    assert len(first) == len({fixture.id for fixture in first})
+    assert [fixture.raw for fixture in first] == [fixture.raw for fixture in second]
+    assert {fixture.label for fixture in first} == {0, 1}
+    assert {fixture.category for fixture in first} == {
+        "benign",
+        "html_xss",
+        "malicious_attachment",
+        "phishing",
+        "spam",
+    }
+    assert all(b"From:" in fixture.raw and b"Subject:" in fixture.raw for fixture in first)
+    ids = {fixture.id for fixture in first}
+    assert {"bse_password_pdf_notice", "clean_order_receipt", "xss_html_email"} <= ids
+
+
+def test_mixed_eval_runs_real_offline_pipeline_and_writes_reports(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from ml.eval.evaluate_e2e import evaluate_mixed_set, render_markdown, write_reports
+    from ml.fixtures.mixed.fixtures import load_mixed_fixtures
+
+    for key, value in {
+        "GROQ_API_KEY": "",
+        "VIRUSTOTAL_API_KEY": "",
+        "LINK_FAST_CHECKS_LIVE": "false",
+        "LIVE_LINK_RENDERING": "false",
+        "TEXT_MODEL_BACKEND": "baseline",
+        "SANDBOX_ENABLED": "false",
+    }.items():
+        monkeypatch.setenv(key, value)
+
+    selected_ids = {
+        "bse_password_pdf_notice",
+        "clean_order_receipt",
+        "phish_credential_password",
+        "malware_eicar_attachment",
+    }
+    fixtures = [item for item in load_mixed_fixtures() if item.id in selected_ids]
+    assert len(fixtures) == len(selected_ids)
+    report = evaluate_mixed_set(fixtures)
+    assert report["fixture_count"] == len(fixtures)
+    assert report["dataset"]["benign"] == 2
+    assert report["dataset"]["threat"] == 2
+    assert report["incomplete_count"] == 0
+    assert report["parse_failure_count"] == 0
+    assert report["flagged_metrics"]["confusion_matrix"] == {"tn": 2, "fp": 0, "fn": 0, "tp": 2}
+    assert report["severity_expectation"]["met"] == len(fixtures)
+    assert report["binary_failures"] == []
+    assert report["severity_shortfalls"] == []
+    assert report["latency"]["a15_within_30s_all"] is True
+    by_id = {row["id"]: row for row in report["fixtures"]}
+    assert by_id["bse_password_pdf_notice"]["risk_level"] == "low"
+    assert by_id["clean_order_receipt"]["risk_level"] == "low"
+    assert by_id["phish_credential_password"]["risk_level"] in {"high", "critical"}
+    assert by_id["malware_eicar_attachment"]["risk_level"] == "critical"
+    assert {
+        "text",
+        "link",
+        "image",
+        "document",
+    } == set(by_id["malware_eicar_attachment"]["module_statuses"])
+
+    markdown = render_markdown(report)
+    assert "# End-to-end mixed-set evaluation" in markdown
+    assert "Fixtures: 4 (2 benign / 2 threat)" in markdown
+    write_reports(report, tmp_path)
+    assert (tmp_path / "e2e_eval.json").is_file()
+    assert (tmp_path / "e2e_eval.md").is_file()
+    assert (
+        json.loads((tmp_path / "e2e_eval.json").read_text(encoding="utf-8"))["fixture_count"] == 4
+    )
