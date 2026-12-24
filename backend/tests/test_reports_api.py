@@ -812,7 +812,7 @@ def _eml_with_html_image(html: str) -> bytes:
         "Subject: Remote image mail\r\n"
         "Message-ID: <remote-image-test@example.test>\r\n"
         "MIME-Version: 1.0\r\n"
-        "Content-Type: text/html; charset=\"utf-8\"\r\n"
+        'Content-Type: text/html; charset="utf-8"\r\n'
         "\r\n"
         f"{html}\r\n"
     ).encode()
@@ -832,7 +832,7 @@ def test_remote_html_images_are_extracted_analyzed_and_proxied_safely(
     other = _make_user(db_session, "remote-image-other@example.com", "user")
     headers = _headers_for(owner)
     html = (
-        '<html><body><p>Hello</p>'
+        "<html><body><p>Hello</p>"
         '<img src="https://images.example.test/assets/logo.png" alt="Brand logo" '
         'width="120" height="40">'
         '<img src="https://track.example.test/open.gif" width="1" height="1"></body></html>'
