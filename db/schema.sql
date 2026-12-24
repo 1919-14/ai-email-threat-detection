@@ -72,6 +72,7 @@ CREATE TABLE email (
   is_read BOOLEAN NOT NULL DEFAULT FALSE,
   read_at DATETIME NULL,
   recipients VARCHAR(2048) NULL,
+  remote_images JSON NULL,
   CONSTRAINT uq_msg UNIQUE (account_id, message_hash),
   CONSTRAINT uq_email_account_gmail_message UNIQUE (account_id, gmail_message_id),
   KEY ix_email_folder (folder),

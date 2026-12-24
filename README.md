@@ -16,24 +16,6 @@ explainable 0–100 risk score and a saved forensic report; AI automatically rou
 
 ## Screenshots (actual app, captured with Playwright)
 
-Brand assets: [`docs/brand/mailsketch-logo.svg`](docs/brand/mailsketch-logo.svg) /
-[`mailsketch-logo.png`](docs/brand/mailsketch-logo.png) (horizontal wordmark),
-[`mailsketch-icon.png`](docs/brand/mailsketch-icon.png) (app icon) and
-[`frontend/public/favicon.svg`](frontend/public/favicon.svg) (favicon, with PNG fallbacks
-`favicon-32.png` / `apple-touch-icon.png`). Regenerate PNGs with
-`node scripts/render_brand_assets.mjs`.
-
-All screenshots were captured from the running Docker stack using
-`frontend/scripts/capture_screenshots.mjs` (`npx playwright` / Chromium) with synthetic demo and mock
-Google data — no personal mailbox content.
-
-Regenerate (with the stack from section 6 running and demo data seeded):
-
-```bash
-CAPTURE_ADMIN_EMAIL=owner@example.com CAPTURE_ADMIN_PASSWORD=<password> \
-  node frontend/scripts/capture_screenshots.mjs
-```
-
 | Login (Google OAuth only) | Inbox (dark contrast, unread/read, filters) |
 |---|---|
 | ![Login](docs/screenshots/login.png) | ![Inbox](docs/screenshots/inbox.png) |
@@ -327,10 +309,11 @@ Ingest (Gmail sync / .eml upload / IMAP / EML folder)
   mailboxes appear progressively and never block compose/send.
 - **Reader:** sanitized plain text only (never raw HTML), Gmail-like conversation threading (earlier
   sent/received messages shown above the current reply; local subject fallback for uploads),
-  non-clickable link spans with anchor-mismatch marks, attachment metadata, **verified-safe inline
-  images** (raster PNG/JPEG/GIF/WebP only; rendered only when the image analyzer verdict is clean in
-  a complete report, fetched with JWT auth and revalidated bytes; SVG/unsafe/unanalysed images stay
-  metadata-only and remote images never load), SPF/DKIM/DMARC + sender server location/Leaflet map
+  non-clickable link spans with anchor-mismatch marks, attachment metadata, **inline and remote
+  images** (raster PNG/JPEG/GIF/WebP only; remote `<img src>` tags are extracted and analyzed by the
+  image analyzer, then fetched lazily through an SSRF-safe authenticated proxy; embedded attachments
+  are fetched with JWT auth and revalidated bytes; SVG and unsafe images stay metadata-only; images
+  are hidden only for emails/images detected as malicious), SPF/DKIM/DMARC + sender server location/Leaflet map
   (offline fallback), actions (Quarantine, Verify safe, Mark spam, Move to Inbox, Reply, Always allow
   sender/domain, Mark unread/read), feedback appears only on AI spam/quarantine mail. Explanation
   includes redacted, bounded context from earlier messages in the thread.

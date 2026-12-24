@@ -141,6 +141,8 @@ class Email(Base):
     read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     # Phase 9.9 Sent mailbox copy recipients (To/Cc display).
     recipients: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    # Remote <img src="http..."> references from HTML (never fetched at ingest).
+    remote_images: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
 
     account: Mapped[MailAccount] = relationship(back_populates="emails")
     sender_geo: Mapped[SenderGeo | None] = relationship(

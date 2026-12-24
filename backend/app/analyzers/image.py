@@ -474,13 +474,31 @@ class ImageAnalyzer(Analyzer):
 
     def analyze(self, email: EmailContext) -> Verdict:
         images = [item for item in email.attachments if _is_image_attachment(item)]
-        if not images:
+        remote_images = list(getattr(email, "remote_images", ()) or ())
+        if not images and not remote_images:
             return make_verdict(self.module, [], model_version=MODEL_VERSION, skipped=True)
         findings = FindingAccumulator()
         all_readable = True
         for attachment in images:
             if not _analyze_image(attachment, findings):
                 all_readable = False
+        if remote_images:
+            domains = sorted({item.domain for item in remote_images if item.domain})
+            summary = ", ".join(domains[:4]) or "unknown domain"
+            findings.add(
+                "image_remote_reference",
+                "info",
+                0.05,
+                f"{len(remote_images)} remote image(s) referenced in HTML from {summary}",
+            )
+            remote_tracking = [item for item in remote_images if item.is_tracking]
+            if remote_tracking:
+                findings.add(
+                    "image_remote_tracking",
+                    "low",
+                    0.15,
+                    f"{len(remote_tracking)} remote image(s) look like tracking pixels/beacons",
+                )
         verdict = make_verdict(self.module, findings.findings(), model_version=MODEL_VERSION)
         if not all_readable:
             return verdict.model_copy(update={"status": "failed", "label": "incomplete"})

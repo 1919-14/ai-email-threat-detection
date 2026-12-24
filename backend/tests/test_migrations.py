@@ -71,6 +71,7 @@ EXPECTED_COLUMNS = {
         "is_read",
         "read_at",
         "recipients",
+        "remote_images",
     ],
     "sender_geo": [
         "geo_id",
@@ -229,6 +230,7 @@ def test_columns_match_canonical_schema(migrated_db: Config, db_url: str) -> Non
         "is_read": {"email"},
         "read_at": {"email"},
         "recipients": {"email"},
+        "remote_images": {"email"},
     }
     engine = create_engine(db_url)
     try:

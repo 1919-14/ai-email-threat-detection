@@ -19,7 +19,8 @@ the user id; the old `analyst` role is invalid and migrates to `user`.
 | GET | /status (queue, services, last sync) | admin |
 | POST | /emails/upload (.eml; per-user upload account) | admin, user |
 | GET | /emails, /emails/{id} (pagination `limit` 1..100, `offset`; `folder` incl. `unverified`, `sent`, `custom:*`; `search` subject/sender/body; `unread=true\|false`; `level=low..critical`; `incomplete=true\|false`; `snippet`, `is_read`, `read_at`; detail includes chronological `thread`, attachments with `safe_image`, own rows for users, all for admin) | admin, user |
-| GET | /attachments/{id}/content (verified-safe raster image only: complete report + image analyzer clean + owner/admin scope + magic-byte/path/size revalidation; 403 otherwise) | admin, user |
+| GET | /attachments/{id}/content (raster PNG/JPEG/GIF/WebP attachment; owner/admin scope; blocked for malicious/suspicious/quarantined/spam mail; magic-byte/path/size revalidation; 403 otherwise) | admin, user |
+| GET | /emails/{id}/remote-image?src= (SSRF-safe proxy for remote `<img src>` URLs extracted from that email; owner/admin scope; blocked for malicious/quarantined/spam mail; raster magic-byte validation; 403/502 on failure) | admin, user |
 | POST | /emails/{id}/read, /emails/{id}/unread (owner-scoped read state; drives folder `unread_count`; local app state) | owner/admin |
 | GET | /emails/recipient-suggestions?q= (owner-scoped known sender/allowlist email suggestions for compose/reply To field) | admin, user |
 | GET | /reports, /reports/{id} (filters level/date/folder/search; own rows for users, all for admin) | admin, user |

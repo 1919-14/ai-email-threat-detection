@@ -12,6 +12,7 @@ from app.analyzers.visual import ReferenceImage
 from app.core.config import get_settings
 from app.core.domains import domains_from_json
 from app.db.models import Attachment, Email, Link, ReferencePage
+from app.extraction.remote_images import RemoteImageRef, remote_images_for_email
 from app.reference.store import ReferenceImageStore
 
 
@@ -42,6 +43,7 @@ class EmailContext:
     raw_headers: str = ""
     links: tuple[EmailLink, ...] = ()
     attachments: tuple[EmailAttachment, ...] = ()
+    remote_images: tuple[RemoteImageRef, ...] = ()
     reference_images: tuple[ReferenceImage, ...] = field(default_factory=tuple)
 
 
@@ -102,5 +104,6 @@ def load_email_context(session: Session, email_row: Email) -> EmailContext:
             )
             for row in attachment_rows
         ),
+        remote_images=tuple(remote_images_for_email(email_row)),
         reference_images=reference_images,
     )

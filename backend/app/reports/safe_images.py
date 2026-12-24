@@ -21,29 +21,35 @@ SAFE_IMAGE_TYPES: frozenset[str] = frozenset({"image/png", "image/jpeg", "image/
 MAX_RENDER_IMAGE_BYTES = 8 * 1024 * 1024
 
 
-def safe_image_attachment_ids(session: Session, email_row: Email) -> set[int]:
-    """Attachment ids on this email eligible for inline rendering."""
-    candidates = [
-        item for item in email_row.attachments if (item.file_type or "").lower() in SAFE_IMAGE_TYPES
-    ]
-    if not candidates:
-        return set()
+def images_restricted(session: Session, email_row: Email) -> bool:
+    """Hide images only for emails/images detected as malicious (or quarantined/spam)."""
+    if (email_row.folder or "").lower() in {"quarantine", "spam"}:
+        return True
     report = email_row.threat_report or session.scalar(
         select(ThreatReport).where(ThreatReport.email_id == email_row.email_id)
     )
-    if report is None or bool(report.is_incomplete):
-        return set()
+    if report is None:
+        return False
+    if (report.risk_level or "").lower() in {"high", "critical"}:
+        return True
     image_result = session.scalar(
         select(AnalysisResult).where(
             AnalysisResult.report_id == report.report_id,
             AnalysisResult.module == "image",
         )
     )
-    if (
-        image_result is None
-        or image_result.status != "ok"
-        or (image_result.verdict or "").lower() != "clean"
-    ):
+    return bool(
+        image_result is not None
+        and (image_result.verdict or "").lower() in {"malicious", "suspicious"}
+    )
+
+
+def safe_image_attachment_ids(session: Session, email_row: Email) -> set[int]:
+    """Attachment ids on this email eligible for inline rendering."""
+    candidates = [
+        item for item in email_row.attachments if (item.file_type or "").lower() in SAFE_IMAGE_TYPES
+    ]
+    if not candidates or images_restricted(session, email_row):
         return set()
     safe: set[int] = set()
     for item in candidates:

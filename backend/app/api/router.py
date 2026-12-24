@@ -16,6 +16,7 @@ from app.api import (
     google_auth,
     health,
     reference_pages,
+    remote_images,
     reports,
     send,
     soc,
@@ -31,6 +32,7 @@ api_router.include_router(accounts.router)
 api_router.include_router(status.router)
 api_router.include_router(emails.router)
 api_router.include_router(attachments.router)
+api_router.include_router(remote_images.router)
 api_router.include_router(actions.router)
 api_router.include_router(send.router)
 api_router.include_router(allowlist.router)

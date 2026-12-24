@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 
 export type PullPhase = 'idle' | 'pull' | 'release' | 'refreshing';
@@ -58,15 +58,17 @@ export function usePullToRefresh({
   const idleTimerRef = useRef<number | null>(null);
   const finishTimerRef = useRef<number | null>(null);
 
-  useEffect(() => {
+  // Layout effects keep refs fresh synchronously after commit so native
+  // wheel/touch listeners never see stale flags between paint and effect flush.
+  useLayoutEffect(() => {
     onRefreshRef.current = onRefresh;
   }, [onRefresh]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     disabledRef.current = disabled;
   }, [disabled]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     refreshingRef.current = refreshing;
   }, [refreshing]);
 
