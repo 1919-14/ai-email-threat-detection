@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Globe2, Mail, ShieldCheck } from 'lucide-react';
+import { Globe2, ShieldCheck } from 'lucide-react';
 import { fetchGoogleLoginStatus, googleSignInUrl } from '../api';
 import { StickyTag } from '../components/StickyTag';
 import { WobblyButton } from '../components/WobblyButton';
@@ -58,12 +58,11 @@ export function LoginPage({ onGoogleSignIn }: LoginPageProps) {
     <div className="min-h-screen px-6 py-10 text-pencil">
       <header className="mx-auto flex max-w-5xl items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <span
-            className="flex h-12 w-12 -rotate-3 items-center justify-center border-[3px] border-pencil bg-postit shadow-sketch"
-            style={{ borderRadius: '60% 40% 55% 45% / 45% 55% 40% 60%' }}
-          >
-            <Mail strokeWidth={2.5} aria-hidden="true" />
-          </span>
+          <img
+            src="/favicon.svg"
+            alt=""
+            className="h-12 w-12 -rotate-3 rounded-xl shadow-sketch"
+          />
           <div>
             <p className="font-heading text-2xl leading-none">Email Threat Sketchbook</p>
             <p className="font-body text-sm text-pencil/70">

@@ -1,5 +1,9 @@
 # MailSketch — AI-Powered Email Threat Detection, Geolocation & Forensic Intelligence
 
+<p align="center">
+  <img src="docs/brand/mailsketch-logo.png" alt="MailSketch logo — AI email threat detection and forensic inbox" width="520">
+</p>
+
 MailSketch (the AI-Powered Email Threat Detection, Geolocation & Forensic Intelligence Platform) is a
 complete consumer email-security workspace with a hand-drawn sketch theme. Customers and the owner/SOC
 admin sign in with Google (the configured `ADMIN_EMAIL` Google account gets the admin role), connect their Gmail through Google OAuth 2.0, and use a Gmail-like inbox
@@ -11,6 +15,13 @@ explainable 0–100 risk score and a saved forensic report; AI automatically rou
 > Team: V S S K Sai Narayana, Sujeet Sahni, Sujeet Jaiswal.
 
 ## Screenshots (actual app, captured with Playwright)
+
+Brand assets: [`docs/brand/mailsketch-logo.svg`](docs/brand/mailsketch-logo.svg) /
+[`mailsketch-logo.png`](docs/brand/mailsketch-logo.png) (horizontal wordmark),
+[`mailsketch-icon.png`](docs/brand/mailsketch-icon.png) (app icon) and
+[`frontend/public/favicon.svg`](frontend/public/favicon.svg) (favicon, with PNG fallbacks
+`favicon-32.png` / `apple-touch-icon.png`). Regenerate PNGs with
+`node scripts/render_brand_assets.mjs`.
 
 All screenshots were captured from the running Docker stack using
 `frontend/scripts/capture_screenshots.mjs` (`npx playwright` / Chromium) with synthetic demo and mock
@@ -214,7 +225,7 @@ canonical schema is `06_er_canonical.png` + `db/schema.sql`.
                                           │ renderer     │  │ doc/eicar/YARA │
                                           └──────────────┘  └────────────────┘
  External boundaries: Gmail API + Google OAuth/PubSub (or local mock-google),
- optional Groq explainer/agent, optional VirusTotal hash-only lookup, GeoLite2.
+ DeepSeek (TokenRouter) explainer/agent with Groq fallback, optional VirusTotal hash-only lookup, GeoLite2.
 ```
 
 ### Services (Docker Compose)
@@ -284,7 +295,7 @@ Ingest (Gmail sync / .eml upload / IMAP / EML folder)
         high/critical spam-style -> Spam | medium/pending -> Inbox
   -> Successful compose/reply saves a read copy in the local Sent folder (To + editable subject)
   -> Reader: content first, collapsed Forensic Diagnosis X-Ray (score/category + logo),
-     expandable plain-English findings + technical details; Explain on click (cached Groq)
+     expandable plain-English findings + technical details; Explain on click (cached DeepSeek, Groq fallback)
 ```
 
 ### Consumer email ecosystem features
@@ -400,7 +411,7 @@ DEMO_ANALYST_PASSWORD=analyst-demo-password
 ```
 
 Optional keys (all optional for the offline demo; missing checks show unavailable/INCOMPLETE, never
-safe): `GROQ_API_KEY`, `VIRUSTOTAL_API_KEY`, `TEXT_MODEL_BACKEND=laya` + Laya runtime, Google OAuth
+safe): `DEEPSEEK_API_KEY` (DeepSeek via TokenRouter primary), `GROQ_API_KEY` (fallback), `VIRUSTOTAL_API_KEY`, `TEXT_MODEL_BACKEND=laya` + Laya runtime, Google OAuth
 settings (`GOOGLE_*`, `GMAIL_*`; see `docs/12_google_integration.md`). Never commit `.env`.
 
 ### 3. Start the full stack

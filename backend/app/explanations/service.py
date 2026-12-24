@@ -26,6 +26,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
+from app.core.llm import (
+    mark_provider_failed,
+    provider_chain,
+    provider_in_cooldown,
+)
 from app.db.base import get_db
 from app.db.models import AnalysisResult, Explanation, ThreatReport
 
@@ -86,11 +91,15 @@ class HttpGroqExplainClient:
         *,
         base_url: str | None = None,
         transport: httpx.BaseTransport | None = None,
+        reasoning_effort: str | None = None,
+        max_tokens: int = 700,
     ) -> None:
         settings = get_settings()
         self._api_key = api_key if api_key is not None else settings.groq_api_key
         self._base_url = (base_url or settings.groq_api_base_url).rstrip("/")
         self._transport = transport
+        self._reasoning_effort = reasoning_effort
+        self._max_tokens = max(700, int(max_tokens))
 
     def complete(
         self,
@@ -103,22 +112,36 @@ class HttpGroqExplainClient:
             raise ExplanationGroqError("api_key_missing")
         if timeout <= 0:
             raise ExplanationGroqError("timeout")
-        payload = {
+        payload: dict[str, Any] = {
             "model": model,
             "messages": messages,
             "temperature": 0,
-            "max_tokens": 700,
+            "max_tokens": self._max_tokens,
+        }
+        if self._reasoning_effort:
+            payload["reasoning_effort"] = self._reasoning_effort
+        headers = {
+            "Authorization": f"Bearer {self._api_key}",
+            "Content-Type": "application/json",
         }
         try:
             with httpx.Client(timeout=timeout, transport=self._transport) as client:
                 response = client.post(
                     f"{self._base_url}/chat/completions",
-                    headers={
-                        "Authorization": f"Bearer {self._api_key}",
-                        "Content-Type": "application/json",
-                    },
+                    headers=headers,
                     json=payload,
                 )
+                if response.status_code == 400 and "reasoning_effort" in payload:
+                    # Some OpenAI-compatible gateways reject reasoning_effort; retry
+                    # without it so the provider's default thinking mode still works.
+                    fallback_payload = {
+                        key: value for key, value in payload.items() if key != "reasoning_effort"
+                    }
+                    response = client.post(
+                        f"{self._base_url}/chat/completions",
+                        headers=headers,
+                        json=fallback_payload,
+                    )
         except httpx.TimeoutException as exc:
             raise ExplanationGroqError("timeout") from exc
         except httpx.HTTPError as exc:
@@ -311,6 +334,15 @@ def _is_retryable(reason: str) -> bool:
     return reason in {"rate_limited", "timeout", "connection_failed"} or reason.startswith("http_5")
 
 
+@dataclass(frozen=True)
+class _ExplainProvider:
+    name: str
+    model: str
+    timeout: float
+    client: ExplanationGroqClient
+    managed: bool = True
+
+
 class ExplanationService:
     def __init__(
         self,
@@ -326,13 +358,6 @@ class ExplanationService:
     ) -> None:
         self._session = session
         config = settings or get_settings()
-        self._groq: ExplanationGroqClient = (
-            groq_client if groq_client is not None else HttpGroqExplainClient()
-        )
-        self.model = (model or config.groq_model_explain)[:80]
-        self.timeout = (
-            timeout if timeout is not None else float(config.groq_explain_timeout_seconds)
-        )
         attempts = (
             max_attempts if max_attempts is not None else int(config.groq_explain_max_attempts)
         )
@@ -344,6 +369,47 @@ class ExplanationService:
             else float(config.groq_explain_backoff_seconds),
         )
         self._sleep = sleep
+        self._providers: list[_ExplainProvider] = []
+        if groq_client is not None:
+            # Injected client (tests/custom integrations): retain the historical
+            # single-provider behavior with explicit model/timeout overrides.
+            provider_model = (model or config.groq_model_explain)[:80]
+            provider_timeout = (
+                timeout if timeout is not None else float(config.groq_explain_timeout_seconds)
+            )
+            self._providers.append(
+                _ExplainProvider(
+                    name="groq",
+                    model=provider_model,
+                    timeout=provider_timeout,
+                    client=groq_client,
+                    managed=False,
+                )
+            )
+        else:
+            for cfg in provider_chain(config):
+                client = HttpGroqExplainClient(
+                    api_key=cfg.api_key,
+                    base_url=cfg.base_url,
+                    reasoning_effort=cfg.reasoning_effort,
+                    max_tokens=cfg.max_tokens_explain,
+                )
+                provider_model = (model if model is not None else cfg.model_explain)[:80]
+                provider_timeout = (
+                    timeout if timeout is not None else float(cfg.explain_timeout_seconds)
+                )
+                self._providers.append(
+                    _ExplainProvider(
+                        name=cfg.name,
+                        model=provider_model,
+                        timeout=provider_timeout,
+                        client=client,
+                        managed=True,
+                    )
+                )
+        self.model = self._providers[0].model
+        self.timeout = self._providers[0].timeout
+        self._groq = self._providers[0].client
 
     def _saved(self, report_id: int) -> Explanation | None:
         return self._session.scalar(select(Explanation).where(Explanation.report_id == report_id))
@@ -355,32 +421,51 @@ class ExplanationService:
         order = {"text": 0, "link": 1, "image": 2, "document": 3}
         return sorted(rows, key=lambda row: (order.get(row.module, 99), row.result_id or 0))
 
-    def _call_model(self, messages: list[dict[str, str]]) -> str:
+    def _call_model(self, messages: list[dict[str, str]]) -> tuple[str, str]:
         last_reason = "unavailable"
-        for attempt in range(self.max_attempts):
-            try:
-                text = self._groq.complete(
-                    model=self.model,
-                    messages=messages,
-                    timeout=self.timeout,
-                )
-                if isinstance(text, str) and text.strip():
-                    return text.strip()[:MAX_EXPLANATION_CHARS]
-                last_reason = "invalid_response"
-            except ExplanationGroqError as exc:
-                last_reason = exc.reason
-            except Exception as exc:  # defensive: a broken client must not break explain
-                logger.info(
-                    "explain_groq_unexpected_error",
-                    extra={"error_type": type(exc).__name__},
-                )
-                last_reason = "unavailable"
-            if attempt + 1 < self.max_attempts and _is_retryable(last_reason):
-                delay = self.backoff_seconds * (2**attempt)
-                if delay > 0:
-                    self._sleep(delay)
+        for provider in self._providers:
+            if provider.managed and provider_in_cooldown(provider.name):
+                logger.info("explain_provider_cooldown", extra={"provider": provider.name})
+                last_reason = "provider_cooldown"
                 continue
-            break
+            provider_reason = "unavailable"
+            for attempt in range(self.max_attempts):
+                try:
+                    text = provider.client.complete(
+                        model=provider.model,
+                        messages=messages,
+                        timeout=provider.timeout,
+                    )
+                    if isinstance(text, str) and text.strip():
+                        return text.strip()[:MAX_EXPLANATION_CHARS], provider.model
+                    provider_reason = "invalid_response"
+                except ExplanationGroqError as exc:
+                    provider_reason = exc.reason
+                except Exception as exc:  # defensive: a broken client must not break explain
+                    logger.info(
+                        "explain_llm_unexpected_error",
+                        extra={
+                            "provider": provider.name,
+                            "error_type": type(exc).__name__,
+                        },
+                    )
+                    provider_reason = "unavailable"
+                if attempt + 1 < self.max_attempts and _is_retryable(provider_reason):
+                    delay = self.backoff_seconds * (2**attempt)
+                    if delay > 0:
+                        self._sleep(delay)
+                    continue
+                break
+            last_reason = provider_reason
+            if provider.managed:
+                if provider_reason == "api_key_missing":
+                    logger.info("explain_provider_missing_key", extra={"provider": provider.name})
+                else:
+                    mark_provider_failed(provider.name)
+                    logger.info(
+                        "explain_provider_failed",
+                        extra={"provider": provider.name, "reason": provider_reason},
+                    )
         raise ExplanationGroqError(last_reason)
 
     def explain(self, report_id: int) -> ExplanationResult | None:
@@ -399,8 +484,7 @@ class ExplanationService:
 
         payload = build_evidence_payload(report, self._load_modules(report_id))
         try:
-            text = self._call_model(build_messages(payload))
-            model_used = self.model
+            text, model_used = self._call_model(build_messages(payload))
         except ExplanationGroqError as exc:
             logger.info(
                 "explain_fallback_used",

@@ -89,11 +89,15 @@ database) behind an interface; when Gmail hides the sender IP, show "unavailable
   brand clone (looks like brand X, registrable domain not brand X) forces risk ≥85.
 - Source analysis: extract forms, password fields, external form actions, hidden iframes,
   obfuscated JS; classify snippets with rules + optional model (never whole pages).
-- Bounded Groq agent: max 6 steps, 30 s per URL, tools `dns_lookup`, `domain_info`,
-  `render_page`, `compare_reference`, `analyze_source`, one tool call at a time; score comes from
-  deterministic tool outputs. Untrusted page/content is delimited and validated; prompt injection
-  cannot change instructions or tool permissions; URLs restricted to this email or their redirects.
-  Groq failure/429 falls back to a fixed deterministic tool sequence.
+- Bounded LLM agent: primary provider DeepSeek via TokenRouter (`LLM_PROVIDER=deepseek`,
+  `DEEPSEEK_MODEL_AGENT=deepseek/deepseek-v4.1-flash-1214-free`) with Groq `openai/gpt-oss-20b` as
+  automatic fallback when DeepSeek is unavailable (missing key/timeout/429/HTTP error); max 6 steps
+  and 60 s per URL, tools `dns_lookup`, `domain_info`, `render_page`, `compare_reference`,
+  `analyze_source`, one tool call at a time; score comes from deterministic tool outputs. Untrusted
+  page/content is delimited and validated; prompt injection cannot change instructions or tool
+  permissions; URLs restricted to this email or their redirects. LLM failure/429 falls back to a
+  fixed deterministic tool sequence. DeepSeek thinking is controlled by `DEEPSEEK_REASONING_EFFORT`
+  (default `low`; `off`/`none` supported) with a 60 s timeout so slow TTFT/thinking still completes.
 - Evaluation: 64 labelled local URLs, precision 1.0, recall 1.0, F1 1.0, FPR 0.0; brand clones
   10/10. Live network checks and rendering are settings, off by default in tests/demo.
 
@@ -129,12 +133,14 @@ flag EICAR, macro and PDF-JavaScript; clean documents stay low.
 - Levels: 0–29 low, 30–59 medium, 60–79 high, 80–100 critical. Any failed module → report flagged
   `INCOMPLETE` (never safe). Weights/floor live in config; evidence stored behind the score.
 
-## Explanation (Groq, optional)
+## Explanation (DeepSeek via TokenRouter primary, Groq fallback, optional)
 
 Only on click. Sends structured evidence, not the full email; redacts addresses/tokens/query.
-Model from env (default `openai/gpt-oss-120b`; agent default `openai/gpt-oss-20b`). Saved once
-(`explanation` table) and returned on later clicks with no new LLM call. Timeout, 429 backoff and
-deterministic template fallback.
+Primary model `deepseek/deepseek-v4.1-flash-1214-free` at `https://api.tokenrouter.com/v1`
+(`DEEPSEEK_API_KEY`, `DEEPSEEK_REASONING_EFFORT`, 60 s timeout, 2000 max tokens for slow TTFT/thinking);
+automatic fallback to Groq `openai/gpt-oss-120b` (`GROQ_API_KEY`, 15 s timeout) if DeepSeek is
+missing/unavailable/errors. Saved once (`explanation` table) and returned on later clicks with no new
+LLM call. Timeout, 429 backoff and deterministic template fallback.
 
 ## Feedback
 
