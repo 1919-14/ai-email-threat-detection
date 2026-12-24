@@ -47,6 +47,7 @@ import type {
   ExplanationOut,
   FeedbackLabel,
   ReportDetail,
+  ThreadMessage,
 } from '../types';
 
 const FEEDBACK_OPTIONS: Array<{ value: FeedbackLabel; label: string; hint: string }> = [
@@ -65,6 +66,7 @@ const FEEDBACK_OPTIONS: Array<{ value: FeedbackLabel; label: string; hint: strin
 
 const FOLDER_NAMES: Record<string, string> = {
   inbox: 'Inbox',
+  unverified: 'Unverified',
   sent: 'Sent',
   special_queue: 'Special Queue',
   verified: 'AI-Verified',
@@ -80,6 +82,229 @@ function folderName(folder: string | undefined): string {
     return folder.split(':', 2)[1]?.replace(/^AI-Folder-/, '') || 'Custom folder';
   }
   return FOLDER_NAMES[folder] ?? folder;
+}
+
+function isImageAttachment(attachment: { file_type: string | null }): boolean {
+  return (attachment.file_type || '').toLowerCase().startsWith('image/');
+}
+
+function SafeAttachmentImage({
+  token,
+  attachment,
+  onUnauthorized,
+}: {
+  token: string;
+  attachment: EmailDetail['attachments'][number];
+  onUnauthorized: () => void;
+}) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const safe = attachment.safe_image === true;
+  useEffect(() => {
+    if (!safe) {
+      return;
+    }
+    let active = true;
+    let objectUrl: string | null = null;
+    fetch(`/api/v1/attachments/${attachment.attachment_id}/content`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(async (response) => {
+        if (response.status === 401) {
+          onUnauthorized();
+          return;
+        }
+        if (!response.ok) {
+          throw new Error('not_safe');
+        }
+        const contentType = (response.headers.get('content-type') || '').toLowerCase();
+        if (!contentType.startsWith('image/') || contentType.includes('svg')) {
+          throw new Error('unsafe_type');
+        }
+        const blob = await response.blob();
+        if (!active) {
+          return;
+        }
+        objectUrl = URL.createObjectURL(blob);
+        setSrc(objectUrl);
+      })
+      .catch(() => {
+        if (active) {
+          setFailed(true);
+        }
+      });
+    return () => {
+      active = false;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [attachment.attachment_id, onUnauthorized, safe, token]);
+
+  if (!safe) {
+    return (
+      <p
+        data-testid={`image-not-rendered-${attachment.attachment_id}`}
+        className="border-2 border-dashed border-pencil/40 bg-paper px-3 py-2 font-body text-sm text-pencil/70"
+        style={{ borderRadius: wobblySm }}
+      >
+        Image not displayed &mdash; it was not verified safe by the image analyzer.
+      </p>
+    );
+  }
+  if (src) {
+    return (
+      <figure
+        data-testid={`safe-image-${attachment.attachment_id}`}
+        className="overflow-hidden border-2 border-pencil/50 bg-white p-2 shadow-sketch-sm"
+        style={{ borderRadius: wobblySm }}
+      >
+        <img
+          src={src}
+          alt={attachment.file_name || 'verified safe inline image'}
+          className="mx-auto block max-h-96 max-w-full object-contain"
+        />
+        <figcaption className="mt-1 break-words text-center font-body text-xs text-pencil/60">
+          Verified safe image &middot; {attachment.file_name || 'inline image'}
+        </figcaption>
+      </figure>
+    );
+  }
+  if (failed) {
+    return (
+      <p
+        role="status"
+        className="border-2 border-dashed border-marker/50 bg-white px-3 py-2 font-body text-sm text-marker"
+        style={{ borderRadius: wobblySm }}
+      >
+        Verified image could not be loaded.
+      </p>
+    );
+  }
+  return (
+    <p role="status" className="font-body text-sm text-pencil/60">
+      Loading verified image&hellip;
+    </p>
+  );
+}
+
+function MessageImages({
+  token,
+  attachments,
+  onUnauthorized,
+}: {
+  token: string;
+  attachments: EmailDetail['attachments'];
+  onUnauthorized: () => void;
+}) {
+  const images = attachments.filter(isImageAttachment);
+  if (images.length === 0) {
+    return null;
+  }
+  return (
+    <div data-testid="message-images" className="mt-4 border-t-2 border-dashed border-pencil/30 pt-3">
+      <h3 className="font-heading text-xl">Images ({images.length})</h3>
+      <p className="mt-1 font-body text-sm text-pencil/60">
+        Remote images are never loaded. Embedded images render only after the image analyzer verifies
+        them as safe.
+      </p>
+      <div className="mt-3 grid gap-3">
+        {images.map((attachment) => (
+          <SafeAttachmentImage
+            key={attachment.attachment_id}
+            token={token}
+            attachment={attachment}
+            onUnauthorized={onUnauthorized}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ThreadMessageCard({
+  message,
+  token,
+  onUnauthorized,
+}: {
+  message: ThreadMessage;
+  token: string;
+  onUnauthorized: () => void;
+}) {
+  const messageIsSent = message.folder === 'sent';
+  return (
+    <section
+      data-testid={`thread-message-${message.email_id}`}
+      className="mt-4 border-2 border-pencil/50 bg-white p-4 shadow-sketch-sm"
+      style={{ borderRadius: wobblyMd }}
+      aria-label={`${messageIsSent ? 'Sent' : 'Received'} message #${message.email_id}`}
+    >
+      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b-2 border-dashed border-pencil/30 pb-2">
+        <div className="min-w-0 font-body text-base text-pencil/85">
+          <p className="break-words font-heading text-lg">
+            {messageIsSent
+              ? `To: ${message.recipients || 'recipient'}`
+              : `From: ${message.sender || 'unknown sender'}`}
+          </p>
+          {!messageIsSent && message.recipients && (
+            <p className="break-words text-sm text-pencil/60">To: {message.recipients}</p>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 font-body text-sm text-pencil/65">
+          {message.report && (
+            <RiskBadge level={message.report.risk_level} score={message.report.risk_score} />
+          )}
+          <span
+            className={`inline-block border px-2 py-0.5 font-heading text-xs uppercase ${
+              messageIsSent ? 'border-ballpoint text-ballpoint' : 'border-pencil/40 text-pencil/70'
+            }`}
+            style={{ borderRadius: wobblySm }}
+          >
+            {messageIsSent ? 'Sent' : folderName(message.folder)}
+          </span>
+          <span>{message.received_at ? formatDate(message.received_at) : 'time unknown'}</span>
+        </div>
+      </header>
+      {message.body ? (
+        <div
+          data-testid={`thread-body-${message.email_id}`}
+          className="mt-3 whitespace-pre-wrap break-words border-2 border-dashed border-pencil/25 bg-paper p-3 font-body text-base leading-relaxed"
+          style={{ borderRadius: wobblySm }}
+        >
+          {message.body}
+        </div>
+      ) : (
+        <p className="mt-3 font-body text-base text-pencil/60">No readable body was extracted.</p>
+      )}
+      <MessageImages token={token} attachments={message.attachments} onUnauthorized={onUnauthorized} />
+      {message.links.length > 0 && (
+        <div className="mt-3 font-body text-sm text-pencil/70">
+          <span className="font-heading text-pencil/80">Links ({message.links.length}): </span>
+          {message.links.map((link, index) => (
+            <span key={link.link_id} className="break-all">
+              {index > 0 ? ' ? ' : ''}
+              <span className={link.is_domain_mismatch ? 'text-marker underline decoration-wavy' : ''}>
+                {link.url}
+              </span>
+            </span>
+          ))}
+        </div>
+      )}
+      {message.attachments.length > 0 && (
+        <div className="mt-2 font-body text-sm text-pencil/70">
+          <span className="font-heading text-pencil/80">
+            Attachments ({message.attachments.length}):{' '}
+          </span>
+          {message.attachments
+            .map(
+              (attachment) =>
+                `${attachment.file_name || 'unnamed'} (${formatFileSize(attachment.size)})`,
+            )
+            .join(', ')}
+        </div>
+      )}
+    </section>
+  );
 }
 
 interface MailReaderPageProps {
@@ -424,6 +649,13 @@ export function MailReaderPage({
   const diagnosis = buildForensicDiagnosis(report, email);
   const riskCategory = report ? `${report.risk_level} risk` : 'pending analysis';
   const isSent = email.folder === 'sent';
+  const threadMessages = email.thread ?? [];
+  const threadIndex = threadMessages.findIndex((item) => item.email_id === email.email_id);
+  const previousMessages =
+    threadIndex >= 0
+      ? threadMessages.slice(0, threadIndex)
+      : threadMessages.filter((item) => item.email_id !== email.email_id);
+  const laterMessages = threadIndex >= 0 ? threadMessages.slice(threadIndex + 1) : [];
 
   return (
     <div data-testid="mail-reader">
@@ -456,6 +688,30 @@ export function MailReaderPage({
           </span>
         </div>
       </div>
+
+      {previousMessages.length > 0 && (
+        <section
+          data-testid="thread-history"
+          aria-label="Earlier messages in this conversation"
+          className="mt-5"
+        >
+          <p
+            className="border-2 border-dashed border-ballpoint/50 bg-white px-3 py-2 font-body text-sm text-ballpoint"
+            style={{ borderRadius: wobblySm }}
+          >
+            Conversation &middot; {threadMessages.length} messages &mdash; earlier messages in this
+            thread are shown above the current message.
+          </p>
+          {previousMessages.map((message) => (
+            <ThreadMessageCard
+              key={message.email_id}
+              message={message}
+              token={token}
+              onUnauthorized={onUnauthorized}
+            />
+          ))}
+        </section>
+      )}
 
       <article className="mt-4">
         <header className="border-b-2 border-dashed border-pencil/40 pb-3">
@@ -736,6 +992,11 @@ export function MailReaderPage({
               Parse note: {email.parse_error}
             </p>
           )}
+          <MessageImages
+            token={token}
+            attachments={email.attachments}
+            onUnauthorized={onUnauthorized}
+          />
         </WobblyCard>
 
         {!isSent && (
@@ -1108,6 +1369,29 @@ export function MailReaderPage({
           </div>
         )}
       </article>
+
+      {laterMessages.length > 0 && (
+        <section
+          data-testid="thread-later"
+          aria-label="Later messages in this conversation"
+          className="mt-5"
+        >
+          <p
+            className="border-2 border-dashed border-ballpoint/50 bg-white px-3 py-2 font-body text-sm text-ballpoint"
+            style={{ borderRadius: wobblySm }}
+          >
+            Later in this conversation
+          </p>
+          {laterMessages.map((message) => (
+            <ThreadMessageCard
+              key={message.email_id}
+              message={message}
+              token={token}
+              onUnauthorized={onUnauthorized}
+            />
+          ))}
+        </section>
+      )}
 
       {replyOpen && (
         <ComposeModal

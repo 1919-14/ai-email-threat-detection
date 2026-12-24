@@ -19,6 +19,7 @@ from app.gmail.routing import (
     FOLDER_SENT,
     FOLDER_SPAM,
     FOLDER_SPECIAL_QUEUE,
+    FOLDER_UNVERIFIED,
     FOLDER_VERIFIED,
     STANDARD_FOLDERS,
     RoutingActionError,
@@ -107,6 +108,7 @@ def list_folders(
             FOLDER_SPAM: "Spam",
             FOLDER_SENT: "SENT",
             FOLDER_INBOX: None,
+            FOLDER_UNVERIFIED: None,
         }[key]
         folders.append(
             FolderOut(

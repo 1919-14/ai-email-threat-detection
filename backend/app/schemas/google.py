@@ -36,6 +36,12 @@ class GmailAccountStatusOut(BaseModel):
     granted_scopes: list[str] = []
     status: str
     sync_status: str
+    sync_total: int | None = None
+    sync_processed: int | None = None
+    sync_started_at: datetime | None = None
+    sync_phase: str | None = None
+    analysis_total: int | None = None
+    analysis_processed: int | None = None
     token_expires_at: datetime | None = None
     watch_expires_at: datetime | None = None
     last_sync: datetime | None = None
@@ -46,3 +52,4 @@ class GmailStatusOut(BaseModel):
     connected: bool
     required_scopes: list[str] = []
     accounts: list[GmailAccountStatusOut] = []
+    pending_analysis: int = 0

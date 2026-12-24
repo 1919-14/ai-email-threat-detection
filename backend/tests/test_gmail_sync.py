@@ -167,6 +167,11 @@ def test_gmail_full_sync_incremental_sync_duplicates_and_ownership(
     assert account.sync_status == "ok"
     assert account.last_error is None
     assert account.last_sync is not None
+    assert account.sync_total == 2
+    assert account.sync_processed == 2
+    assert account.analysis_total == 2
+    assert account.analysis_processed == 2
+    assert account.sync_phase is None
 
     emails = db_session.scalars(
         select(Email).where(Email.account_id == account.account_id).order_by(Email.email_id)
@@ -387,3 +392,94 @@ def test_gmail_sync_isolates_one_bad_message_and_continues(
     assert [email.gmail_message_id for email in emails] == ["m2"]
     assert account.sync_status == "ok"
     assert account.history_cursor == "100"
+
+
+def test_gmail_sync_ingests_whole_batch_into_unverified_before_analysis(
+    db_session: Session, mail_store: Path
+) -> None:
+    from app.gmail.sync import GmailSyncService
+    from app.reports.pipeline import run_analysis_pipeline
+
+    user = _make_user(db_session, "bulk-sync@example.com")
+    account = _make_gmail_account(db_session, user)
+    fake = FakeGmailApi()
+    fake.full_ids = ["m1", "m2", "m3"]
+    fake.messages["m3"] = {
+        "raw": _b64(_raw("Third mail", "m3", "Latest message body.")),
+        "threadId": "t3",
+        "labelIds": ["INBOX", "UNREAD"],
+    }
+    observed: list[tuple[int, str, str | None]] = []
+
+    def runner(session: Session, email_id: int) -> dict[str, Any]:
+        from app.db.models import Email as EmailRow
+        from app.db.models import MailAccount as MailAccountRow
+
+        pending = session.scalar(
+            select(func.count())
+            .select_from(EmailRow)
+            .where(EmailRow.account_id == account.account_id, EmailRow.folder == "unverified")
+        )
+        email_row = session.get(EmailRow, email_id)
+        acc = session.get(MailAccountRow, account.account_id)
+        observed.append((int(pending or 0), email_row.folder if email_row else "", acc.sync_phase))
+        return run_analysis_pipeline(session, email_id)
+
+    service = GmailSyncService(
+        db_session,
+        settings=Settings(
+            _env_file=None,
+            mail_store_dir=str(mail_store),
+            gmail_sync_max_pages=5,
+            gmail_sync_max_messages=50,
+        ),
+        client_factory=lambda _account: fake,  # type: ignore[arg-type]
+        pipeline_runner=runner,
+    )
+    summary = service.sync_account(account)
+    assert summary.created == 3
+    assert summary.analyzed == 3
+    assert [item[0] for item in observed] == [3, 2, 1]
+    assert all(item[1] == "unverified" for item in observed)
+    assert all(item[2] == "analysing" for item in observed)
+    remaining = db_session.scalar(
+        select(func.count())
+        .select_from(Email)
+        .where(Email.account_id == account.account_id, Email.folder == "unverified")
+    )
+    assert remaining == 0
+    assert account.sync_status == "ok"
+    assert account.sync_phase is None
+    assert account.sync_total == 3 and account.sync_processed == 3
+    assert account.analysis_total == 3 and account.analysis_processed == 3
+
+
+def test_gmail_status_exposes_progress_and_pending_analysis(
+    db_session: Session,
+) -> None:
+    from app.gmail.service import GmailConnectionService
+
+    user = _make_user(db_session, "status-progress@example.com")
+    account = _make_gmail_account(db_session, user)
+    account.sync_total = 86
+    account.sync_processed = 12
+    account.sync_phase = "syncing"
+    account.analysis_total = 5
+    account.analysis_processed = 2
+    db_session.add(
+        Email(
+            account_id=account.account_id,
+            message_id="<pending@example.test>",
+            message_hash="e" * 64,
+            status="parsed",
+            folder="unverified",
+        )
+    )
+    db_session.flush()
+    status = GmailConnectionService(db_session)._account_status(account)
+    assert status["sync_total"] == 86
+    assert status["sync_processed"] == 12
+    assert status["sync_phase"] == "syncing"
+    assert status["analysis_total"] == 5
+    assert status["analysis_processed"] == 2
+    assert status["last_sync"] is None

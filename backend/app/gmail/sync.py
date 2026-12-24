@@ -12,7 +12,7 @@ from email import message_from_bytes
 from email import policy as email_policy
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import case, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -196,7 +196,11 @@ class GmailSyncService:
     def _ingest_message(
         self, account: MailAccount, client: GmailApiClient, gmail_id: str
     ) -> tuple[bool, bool, bool, bool]:
-        """Return (created, duplicate, analyzed, failed) for one Gmail message id."""
+        """Ingest+parse one Gmail message; return (created, duplicate, skipped, parse_failed).
+
+        New received mail lands in the local ``unverified`` folder first and is
+        analysed later (newest first) after the whole batch has been ingested.
+        """
         existing = self._session.scalar(
             select(Email).where(
                 Email.account_id == account.account_id,
@@ -209,17 +213,17 @@ class GmailSyncService:
         raw_encoded = detail.get("raw")
         if not isinstance(raw_encoded, str) or not raw_encoded:
             logger.warning("gmail_message_without_raw", extra={"message_id": gmail_id})
-            return False, False, False, False
+            return False, False, True, False
         raw = decode_gmail_raw(raw_encoded)
         if not raw:
             logger.warning("gmail_raw_decode_failed", extra={"message_id": gmail_id})
-            return False, False, False, False
+            return False, False, True, False
         if len(raw) > self._settings.max_email_bytes:
             logger.warning(
                 "gmail_skipped_oversize",
                 extra={"message_id": gmail_id, "size": len(raw)},
             )
-            return False, False, False, False
+            return False, False, True, False
         result = ingest_raw_email(self._session, account, raw)
         email_row = result.email
         label_ids = detail.get("labelIds")
@@ -241,7 +245,7 @@ class GmailSyncService:
         email_row.gmail_message_id = gmail_id
         email_row.gmail_thread_id = thread_id if isinstance(thread_id, str) else None
         email_row.gmail_label_ids = safe_labels
-        email_row.folder = "sent" if is_sent else "inbox"
+        email_row.folder = "sent" if is_sent else "unverified"
         if is_sent:
             email_row.is_read = True
             email_row.read_at = utcnow()
@@ -250,6 +254,8 @@ class GmailSyncService:
         if email_row.status == "fetched":
             parse_and_extract_email(self._session, email_row)
         if email_row.status == "failed" or email_row.parse_error:
+            email_row.folder = "inbox"
+            self._session.flush()
             return True, False, False, True
         if is_sent:
             # Sent-folder mail is read, unanalyzed local history, never auto-routed.
@@ -257,14 +263,7 @@ class GmailSyncService:
             email_row.folder = "sent"
             self._session.flush()
             return True, False, False, False
-        existing_report = self._session.scalar(
-            select(ThreatReport.report_id).where(ThreatReport.email_id == email_row.email_id)
-        )
-        analyzed = False
-        if existing_report is None:
-            outcome = self._pipeline_runner(self._session, email_row.email_id)
-            analyzed = outcome.get("status") != "failed"
-        return True, False, analyzed, False
+        return True, False, False, False
 
     def sync_account(
         self,
@@ -279,6 +278,12 @@ class GmailSyncService:
         client = self._client_factory(account)
         account.sync_status = "syncing"
         account.last_error = None
+        account.sync_total = None
+        account.sync_processed = 0
+        account.sync_started_at = utcnow()
+        account.sync_phase = "syncing"
+        account.analysis_total = None
+        account.analysis_processed = None
         self._session.flush()
         # Commit the status immediately: a full mailbox sync can take minutes and
         # must not hold locks on mail_account while per-message work progresses.
@@ -311,18 +316,29 @@ class GmailSyncService:
 
             received = len(message_ids)
             created = duplicates = skipped = analyzed = failed = 0
+            processed = 0
+            account.sync_total = received
+            account.sync_processed = 0
+            self._session.flush()
+            self._session.commit()
+            account = self._session.get(MailAccount, account_id) or account
+
+            # Phase 1: ingest + parse every message quickly into the local
+            # "Unverified" holding folder. New mail is visible immediately and
+            # the progress bar can show "x of y emails synced".
             for gmail_id in message_ids:
                 try:
-                    was_created, was_duplicate, was_analyzed, was_failed = self._ingest_message(
+                    was_created, was_duplicate, was_skipped, was_failed = self._ingest_message(
                         account, client, gmail_id
                     )
-                    # Commit per message so the inbox/Sent UI shows mail as it syncs,
-                    # other API requests never wait on a mailbox-wide transaction, and
-                    # one bad message cannot discard the whole batch.
+                    processed += 1
+                    account.sync_processed = processed
+                    self._session.flush()
                     self._session.commit()
                 except Exception as exc:
                     self._session.rollback()
                     failed += 1
+                    processed += 1
                     logger.warning(
                         "gmail_message_ingest_failed",
                         extra={
@@ -335,25 +351,99 @@ class GmailSyncService:
                     if reloaded is None:
                         raise GmailSyncError("account_missing") from exc
                     account = reloaded
+                    account.sync_processed = processed
+                    try:
+                        self._session.flush()
+                        self._session.commit()
+                    except Exception:
+                        self._session.rollback()
                     continue
                 account = self._session.get(MailAccount, account_id) or account
                 if was_created:
                     created += 1
                 elif was_duplicate:
                     duplicates += 1
-                elif not was_analyzed and not was_failed:
+                elif was_skipped:
                     skipped += 1
-                if was_analyzed:
-                    analyzed += 1
                 if was_failed:
                     failed += 1
                 if mode == "history" and current_cursor and (created + duplicates) % 25 == 0:
                     account.history_cursor = current_cursor[:64]
                     self._session.flush()
                     self._session.commit()
+
+            # Phase 2: analyse pending Unverified mail one by one (newest first).
+            # Each finished report auto-routes the message to AI-Verified,
+            # AI-Quarantine, Spam, Special Queue or Inbox; medium/pending or
+            # failed-routing messages fall back to Inbox locally.
+            pending = list(
+                self._session.scalars(
+                    select(Email)
+                    .where(
+                        Email.account_id == account_id,
+                        Email.folder == "unverified",
+                        Email.status.in_(("fetched", "parsed", "analyzing")),
+                    )
+                    .order_by(
+                        case((Email.received_at.is_(None), 1), else_=0),
+                        Email.received_at.desc(),
+                        Email.email_id.asc(),
+                    )
+                ).all()
+            )
             if current_cursor:
                 account.history_cursor = current_cursor[:64]
+            account.sync_phase = "analysing"
+            account.analysis_total = len(pending)
+            account.analysis_processed = 0
+            self._session.flush()
+            self._session.commit()
+            account = self._session.get(MailAccount, account_id) or account
+            for index, pending_email in enumerate(pending, start=1):
+                try:
+                    pending_id = pending_email.email_id
+                    existing_report = self._session.scalar(
+                        select(ThreatReport.report_id).where(ThreatReport.email_id == pending_id)
+                    )
+                    if existing_report is None:
+                        outcome = self._pipeline_runner(self._session, pending_id)
+                        if outcome.get("status") == "failed":
+                            failed += 1
+                        else:
+                            analyzed += 1
+                    email_after = self._session.get(Email, pending_id)
+                    if email_after is not None and email_after.folder == "unverified":
+                        email_after.folder = "inbox"
+                        self._session.flush()
+                    account = self._session.get(MailAccount, account_id) or account
+                    account.analysis_processed = index
+                    self._session.flush()
+                    self._session.commit()
+                except Exception as exc:
+                    self._session.rollback()
+                    failed += 1
+                    logger.warning(
+                        "gmail_analysis_failed",
+                        extra={
+                            "account_id": account_id,
+                            "email_id": pending_email.email_id,
+                            "error_type": type(exc).__name__,
+                        },
+                    )
+                    reloaded = self._session.get(MailAccount, account_id)
+                    if reloaded is None:
+                        raise GmailSyncError("account_missing") from exc
+                    account = reloaded
+                    account.analysis_processed = index
+                    try:
+                        self._session.flush()
+                        self._session.commit()
+                    except Exception:
+                        self._session.rollback()
+                    continue
+                account = self._session.get(MailAccount, account_id) or account
             account.sync_status = "ok"
+            account.sync_phase = None
             account.last_error = None
             account.last_sync = utcnow()
             self._session.flush()
@@ -390,6 +480,7 @@ class GmailSyncService:
                 self._session.rollback()
                 account = self._session.get(MailAccount, account_id) or account
                 account.sync_status = "error"
+                account.sync_phase = None
                 account.last_error = f"{type(exc).__name__}: {reason}"[:500]
                 self._session.flush()
                 self._session.commit()

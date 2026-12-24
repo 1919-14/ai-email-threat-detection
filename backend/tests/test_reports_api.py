@@ -5,6 +5,7 @@ import io
 import logging
 import zipfile
 from collections.abc import Iterator
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -12,7 +13,7 @@ from app.api import emails as emails_api
 from app.core.config import get_settings
 from app.core.sanitize import MAX_BODY_CHARS, html_to_plain_text, plain_text_body
 from app.core.security import create_access_token
-from app.db.models import AnalysisResult, Analyst, Email, ThreatReport
+from app.db.models import AnalysisResult, Analyst, Email, MailAccount, ThreatReport
 from app.reports.pipeline import run_analysis_pipeline
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
@@ -605,3 +606,200 @@ def test_upload_survives_analysis_queue_failure(
     assert listing["total"] == 1
     assert listing["items"][0]["status"] == "parsed"
     assert listing["items"][0]["report"] is None
+
+
+def test_email_detail_returns_thread_in_chronological_order(
+    api_client: TestClient, db_session: Session
+) -> None:
+    owner = _make_user(db_session, "thread-owner@example.com", "user")
+    account = MailAccount(
+        provider="gmail",
+        address="thread-owner@example.com",
+        auth_type="oauth",
+        owner_user_id=owner.analyst_id,
+    )
+    db_session.add(account)
+    db_session.flush()
+    sent = Email(
+        account_id=account.account_id,
+        message_id="<sent-thread@example.test>",
+        sender="thread-owner@example.com",
+        recipients="friend@example.test",
+        subject="testing",
+        body="Original sent message.",
+        message_hash="1" * 64,
+        status="done",
+        folder="sent",
+        is_read=True,
+        gmail_message_id="gm-sent-thread",
+        gmail_thread_id="gm-thread-1",
+        received_at=datetime(2026, 12, 24, 18, 4, 22),
+    )
+    reply = Email(
+        account_id=account.account_id,
+        message_id="<reply-thread@example.test>",
+        sender="Friend <friend@example.test>",
+        subject="Re: testing",
+        body="Reply below the previous mail.",
+        message_hash="2" * 64,
+        status="done",
+        folder="inbox",
+        is_read=False,
+        gmail_message_id="gm-reply-thread",
+        gmail_thread_id="gm-thread-1",
+        received_at=datetime(2026, 12, 24, 18, 9, 41),
+    )
+    db_session.add_all([sent, reply])
+    db_session.flush()
+    report = ThreatReport(
+        email_id=reply.email_id,
+        risk_score=12.0,
+        risk_level="low",
+        is_incomplete=False,
+        summary="Low risk.",
+    )
+    db_session.add(report)
+    db_session.flush()
+
+    response = api_client.get(f"/api/v1/emails/{reply.email_id}", headers=_headers_for(owner))
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["email_id"] == reply.email_id
+    thread = payload["thread"]
+    assert [item["email_id"] for item in thread] == [sent.email_id, reply.email_id]
+    assert thread[0]["folder"] == "sent"
+    assert "Original sent message." in thread[0]["body"]
+    assert thread[1]["report"]["report_id"] == report.report_id
+    assert "Reply below the previous mail." in thread[1]["body"]
+
+    # Reply by subject fallback for non-Gmail uploads.
+    sent.gmail_thread_id = None
+    reply.gmail_thread_id = None
+    db_session.flush()
+    fallback = api_client.get(f"/api/v1/emails/{reply.email_id}", headers=_headers_for(owner))
+    assert fallback.status_code == 200
+    assert [item["email_id"] for item in fallback.json()["thread"]] == [
+        sent.email_id,
+        reply.email_id,
+    ]
+
+
+def _png_bytes() -> bytes:
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        b"\x00\x00\x00\rIHDR"
+        b"\x00\x00\x00\x64\x00\x00\x00\x64"
+        b"\x08\x06\x00\x00\x00"
+        b"\x00\x00\x00\x00"
+        b"IEND\x00\x00\x00\x00"
+    )
+
+
+def _eml_with_attachment(name: str, content_type: str, data: bytes) -> bytes:
+    encoded = base64.encodebytes(data).decode("ascii").replace("\n", "\r\n")
+    return (
+        "From: Sender <sender@example.test>\r\n"
+        "To: owner@example.test\r\n"
+        "Subject: Image attachment test\r\n"
+        "Message-ID: <image-test@example.test>\r\n"
+        "MIME-Version: 1.0\r\n"
+        'Content-Type: multipart/mixed; boundary="img-bound"\r\n'
+        "\r\n"
+        "--img-bound\r\n"
+        'Content-Type: text/plain; charset="utf-8"\r\n'
+        "\r\n"
+        "Please see the attached image.\r\n"
+        "--img-bound\r\n"
+        f'Content-Type: {content_type}; name="{name}"\r\n'
+        f'Content-Disposition: inline; filename="{name}"\r\n'
+        "Content-Transfer-Encoding: base64\r\n"
+        "\r\n"
+        f"{encoded}\r\n"
+        "--img-bound--\r\n"
+    ).encode()
+
+
+def test_verified_safe_image_attachment_endpoint(
+    api_client: TestClient,
+    db_session: Session,
+    mail_store: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _inline_analysis(monkeypatch, db_session)
+    owner = _make_user(db_session, "image-owner@example.com", "user")
+    other = _make_user(db_session, "image-other@example.com", "user")
+    headers = _headers_for(owner)
+
+    uploaded = _upload(
+        api_client,
+        headers,
+        _eml_with_attachment("logo.png", "image/png", _png_bytes()),
+        name="logo.eml",
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    email_id = uploaded.json()["email_id"]
+    detail = api_client.get(f"/api/v1/emails/{email_id}", headers=headers).json()
+    assert len(detail["attachments"]) == 1
+    attachment = detail["attachments"][0]
+    assert attachment["file_type"] == "image/png"
+    assert attachment["safe_image"] is True
+
+    content = api_client.get(
+        f"/api/v1/attachments/{attachment['attachment_id']}/content", headers=headers
+    )
+    assert content.status_code == 200
+    assert content.headers["content-type"].startswith("image/png")
+    assert content.headers["x-content-type-options"] == "nosniff"
+    assert content.content.startswith(b"\x89PNG")
+    assert content.headers["content-disposition"].startswith("inline;")
+    assert (
+        api_client.get(f"/api/v1/attachments/{attachment['attachment_id']}/content").status_code
+        == 401
+    )
+    assert (
+        api_client.get(
+            f"/api/v1/attachments/{attachment['attachment_id']}/content",
+            headers=_headers_for(other),
+        ).status_code
+        == 404
+    )
+
+    # Appended hidden archive makes the image suspicious -> metadata only, never rendered.
+    bad_png = _png_bytes() + b"PK\x03\x04hidden-zip"
+    bad_upload = _upload(
+        api_client,
+        headers,
+        _eml_with_attachment("photo.png", "image/png", bad_png),
+        name="bad-image.eml",
+    )
+    assert bad_upload.status_code == 201, bad_upload.text
+    bad_detail = api_client.get(
+        f"/api/v1/emails/{bad_upload.json()['email_id']}", headers=headers
+    ).json()
+    bad_attachment = bad_detail["attachments"][0]
+    assert bad_attachment["safe_image"] is False
+    blocked = api_client.get(
+        f"/api/v1/attachments/{bad_attachment['attachment_id']}/content", headers=headers
+    )
+    assert blocked.status_code == 403
+
+    # SVG is never a renderable image type even if clean.
+    svg = b'<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>'
+    svg_upload = _upload(
+        api_client,
+        headers,
+        _eml_with_attachment("logo.svg", "image/svg+xml", svg),
+        name="logo-svg.eml",
+    )
+    assert svg_upload.status_code == 201
+    svg_detail = api_client.get(
+        f"/api/v1/emails/{svg_upload.json()['email_id']}", headers=headers
+    ).json()
+    svg_attachment = svg_detail["attachments"][0]
+    assert svg_attachment["safe_image"] is False
+    assert (
+        api_client.get(
+            f"/api/v1/attachments/{svg_attachment['attachment_id']}/content", headers=headers
+        ).status_code
+        == 403
+    )

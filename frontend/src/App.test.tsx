@@ -139,7 +139,9 @@ const gmailStatusPayload = {
   ],
 };
 
-function mockApi(options: { exchangeError?: boolean } = {}) {
+function mockApi(
+  options: { exchangeError?: boolean; gmailStatus?: unknown } = {},
+) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input);
     const method = init?.method ?? 'GET';
@@ -156,7 +158,7 @@ function mockApi(options: { exchangeError?: boolean } = {}) {
       return jsonResponse(foldersPayload);
     }
     if (url === '/api/v1/gmail/status') {
-      return jsonResponse(gmailStatusPayload);
+      return jsonResponse(options.gmailStatus ?? gmailStatusPayload);
     }
     if (url === '/api/v1/gmail/accounts/1/sync' && method === 'POST') {
       return jsonResponse({ account_id: 1, status: 'queued' }, 202);
@@ -520,5 +522,65 @@ describe('App', () => {
       expect(screen.getByRole('heading', { level: 1, name: /^inbox$/i })).toBeInTheDocument(),
     );
     expect(window.location.hash).toBe('#/inbox');
+  });
+
+
+  it('shows a persistent sync loading bar with x of y emails synced', async () => {
+    window.localStorage.setItem('aetd.token', 'user-token');
+    window.localStorage.setItem('aetd.user', JSON.stringify(userPayload));
+    window.location.hash = '#/inbox';
+    mockApi({
+      gmailStatus: {
+        connected: true,
+        required_scopes: [],
+        pending_analysis: 0,
+        accounts: [
+          {
+            ...gmailStatusPayload.accounts[0],
+            sync_status: 'syncing',
+            sync_phase: 'syncing',
+            sync_total: 86,
+            sync_processed: 12,
+          },
+        ],
+      },
+    });
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId('sync-progress-bar')).toBeInTheDocument());
+    const bar = screen.getByTestId('sync-progress-bar');
+    expect(bar).toHaveTextContent('Syncing Gmail from analyst@example.org ? 12 of 86 emails synced');
+    expect(bar).toHaveTextContent('14%');
+    expect(bar).toHaveAttribute('data-phase', 'syncing');
+    expect(screen.getByTestId('sync-progress-fill')).toHaveStyle({ width: '14%' });
+  });
+
+  it('shows analysis progress when synced mail is being analysed one by one', async () => {
+    window.localStorage.setItem('aetd.token', 'user-token');
+    window.localStorage.setItem('aetd.user', JSON.stringify(userPayload));
+    window.location.hash = '#/inbox';
+    mockApi({
+      gmailStatus: {
+        connected: true,
+        required_scopes: [],
+        pending_analysis: 5,
+        accounts: [
+          {
+            ...gmailStatusPayload.accounts[0],
+            sync_status: 'syncing',
+            sync_phase: 'analysing',
+            sync_total: 86,
+            sync_processed: 86,
+            analysis_total: 10,
+            analysis_processed: 3,
+          },
+        ],
+      },
+    });
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId('sync-progress-bar')).toBeInTheDocument());
+    const bar = screen.getByTestId('sync-progress-bar');
+    expect(bar).toHaveTextContent('Analysing mail from analyst@example.org ? 3 of 10 analysed');
+    expect(bar).toHaveAttribute('data-phase', 'analysing');
+    expect(bar).toHaveTextContent('30%');
   });
 });

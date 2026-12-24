@@ -29,8 +29,10 @@ FOLDER_SPECIAL_QUEUE = "special_queue"
 FOLDER_VERIFIED = "verified"
 FOLDER_QUARANTINE = "quarantine"
 FOLDER_SPAM = "spam"
+FOLDER_UNVERIFIED = "unverified"
 STANDARD_FOLDERS: tuple[str, ...] = (
     FOLDER_INBOX,
+    FOLDER_UNVERIFIED,
     FOLDER_SENT,
     FOLDER_SPECIAL_QUEUE,
     FOLDER_VERIFIED,
@@ -44,6 +46,7 @@ FOLDER_DISPLAY_NAMES: dict[str, str] = {
     FOLDER_VERIFIED: "AI-Verified",
     FOLDER_QUARANTINE: "AI-Quarantine",
     FOLDER_SPAM: "Spam",
+    FOLDER_UNVERIFIED: "Unverified",
 }
 FOLDER_LABEL_NAMES: dict[str, str | None] = {
     FOLDER_INBOX: None,
@@ -52,6 +55,7 @@ FOLDER_LABEL_NAMES: dict[str, str | None] = {
     FOLDER_VERIFIED: AI_VERIFIED,
     FOLDER_QUARANTINE: AI_QUARANTINE,
     FOLDER_SPAM: "SPAM",
+    FOLDER_UNVERIFIED: None,
 }
 
 
@@ -109,6 +113,12 @@ def _folder_plan(
     elif folder == FOLDER_INBOX:
         add = {"INBOX"}
         remove = {AI_QUARANTINE, "SPAM", SPECIAL_QUEUE}
+        label_name = None
+    elif folder == FOLDER_UNVERIFIED:
+        # Local-only holding folder while the email is being analysed; Gmail is
+        # not modified until the report is finalised and auto-routed.
+        add = set()
+        remove = set()
         label_name = None
     elif folder == FOLDER_SENT:
         add = {"SENT"}
@@ -407,6 +417,7 @@ __all__ = [
     "FOLDER_SENT",
     "FOLDER_SPAM",
     "FOLDER_SPECIAL_QUEUE",
+    "FOLDER_UNVERIFIED",
     "FOLDER_VERIFIED",
     "STANDARD_FOLDERS",
     "RoutingActionError",
