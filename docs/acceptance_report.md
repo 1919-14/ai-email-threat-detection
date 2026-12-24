@@ -59,7 +59,7 @@ Evidence:
 Status: **PASS**.
 
 Evidence: `backend/tests/test_parser.py`, `test_attachments_extraction.py`,
-`test_emails_upload.py`, `test_eml_connector.py`, `test_reports_api.py` + `samples/*.eml`; full suite passed 534/537 with 3
+`test_emails_upload.py`, `test_eml_connector.py`, `test_reports_api.py` + `samples/*.eml`; full suite passed 535/538 with 3
 environment-gated skips (no failures). Parser enforces mail/link/archive/zip-bomb limits; parser
 rejection stores `email.parse_error` and persists an INCOMPLETE report, never safe.
 
@@ -190,7 +190,7 @@ Evidence:
   job (test job processes PDF through shared volume, then verifies socket connection fails inside container).
 - Phase 9 policy/tenant invariants: no delete/trash paths, confirmed-send-only source scan, encrypted
   token vault, cross-tenant 404, admin-only SOC, OAuth state/PKCE replay tests; full local suite
-  534 passed / 3 skipped on 2026-12-24.
+  535 passed / 3 skipped on 2026-12-24.
 
 ## A15 - Typical email reported in <= 30 s on CPU (no live rendering)
 
@@ -221,7 +221,7 @@ Status: **PASS**.
 
 Evidence:
 - Local authoritative run 2026-12-24: `pytest --cov=app --cov-report=term-missing
-  --cov-fail-under=70 -q -p no:warnings` → **534 passed, 3 skipped**, total coverage **87.61%**
+  --cov-fail-under=70 -q -p no:warnings` → **535 passed, 3 skipped**, total coverage **87.64%**
   (threshold 70% reached). 3 skips are environment-gated (live/docker markers without keys/flag).
 - `backend/app/demo.py`: deterministic offline seed (`python -m app.demo`) forces offline env (no
   Groq/VirusTotal/live link rendering/sandbox), seeds admin + demo analyst, demo EML mailbox
@@ -236,7 +236,7 @@ Evidence:
   after Playwright and asserts `DEMO_OK` + complete reports. DB test `backend/tests/test_demo.py`
   covers deterministic seeding, counts, idempotency and report completeness.
 - Frontend verification 2026-12-24: `npm run lint`, `npm run typecheck`, `npm run test -- --run`
-  (16 files, **84 passed**, including pull-to-refresh wheel/touch/min-spin tests), `npm run build`
+  (16 files, **82 passed**, including pull-to-refresh wheel/touch/min-spin tests), `npm run build`
   all clean. Playwright e2e runs in CI against fresh mock-Google/mock-Groq compose stack.
 
 ## A17 - README, setup guide, model card, limitations and viva demo script written
@@ -266,12 +266,12 @@ Date: 2026-12-24. Branch `p9-9/simulator-docs` / `p8-3/final-audit` (local verif
 Google blocked on owner credentials).
 
 - A18 Roles/tenant isolation: `test_migrations.py` role migration analytics→user; `test_mail_state.py`, `test_soc_api.py`, `test_allowlist.py`, `test_gmail_send.py`, `test_gmail_routing.py`, `test_tenant_isolation.py` (404 cross-tenant, 403 SOC for user, 401 anonymous).
-- A19 Google OAuth: `test_google_oauth.py` (PKCE/state single-use, exchange code, auto-connect, encrypted vault, no secrets in responses, gmail raw-create 400, status probe); simulator contract `SIMULATOR_OK`; Playwright Google mock login.
+- A19 Google OAuth: `test_google_oauth.py` (PKCE/state single-use, exchange code, auto-connect, encrypted vault, no secrets in responses, gmail raw-create 400, status probe, `test_google_login_promotes_configured_admin_email`); login UI is Google-only (no email/password form); admin Google account from `ADMIN_EMAIL` gets role `admin`; live check against real Google credentials: `/auth/google/start` -> 302 to `accounts.google.com` with matching client/redirect/scopes/PKCE, token endpoint returned expected `invalid_grant` for dummy code (valid client credentials), and Playwright reached Google's "Sign in to continue to MailSketch" page with zero password/email inputs on our login page; simulator contract `SIMULATOR_OK`; Playwright Google mock login.
 - A20 Gmail sync/PubSub: `test_gmail_client.py`, `test_gmail_sync.py`, `test_gmail_pubsub.py`, `test_sync_tasks.py`; fresh compose e2e auto-sync + history sync + watch active.
 - A21 Labels/folders/routing: `test_gmail_routing.py` (label cache/diff modify/failure retryable/no DB change/tenant), new auto-spam vs phishing test; Playwright shows AI-Quarantine/Spam/Verified/Special Queue routing.
 - A22 Allowlist: `test_allowlist.py` (normalization/matching CRUD/409/audit/tenant/bypass/removal/Gmail label failure).
 - A23 Explicit send: `test_gmail_send.py` (confirmation/scope/rate limit/MIME/threading/attachments/audit/failure/no auto-send scan, editable reply To/subject, Sent copy), frontend ComposeModal tests (confirmation, attachments, suggestions, reply retry/401).
-- A24 Consumer inbox/reader: Vitest 84 passed/16 files (read filters/count refresh/loader bar, collapsed forensic then expand, feedback only quarantine/spam, reply editable fields, Sent reader, settings theme/prefs, compose attachments/suggestions, XSS inert); Playwright 3/3 passed on fresh compose stack.
+- A24 Consumer inbox/reader: Vitest 82 passed/16 files (read filters/count refresh/loader bar, collapsed forensic then expand, feedback only quarantine/spam, reply editable fields, Sent reader, settings theme/prefs, compose attachments/suggestions, XSS inert); Playwright 3/3 passed on fresh compose stack.
 - A25 SOC dashboard: `test_soc_api.py` RBAC/overview/threat filters/overrides drill-down/health no secrets/allowlist/audit; `SocDashboardPage.test.tsx`; App toggle/block tests; Playwright admin SOC toggle and audit filter.
 - A26 Simulator/docs/verification: `e2e/mock_google.py` + `docker-compose.e2e.yml` + CI mock-google; `docs/12_google_integration.md`; README rewritten with 9 screenshots captured by `frontend/scripts/capture_screenshots.mjs`; fresh compose Playwright 3 passed (19.9s); backend ruff/format/mypy clean, selected fresh-MySQL DB tests 41 passed (CI runs full suite + coverage >=70%); frontend lint/typecheck/vitest 81/build OK.
 - Blocked/honest notes: live Google OAuth/Gmail/PubSub not exercised in CI (needs owner GCP project + client credentials in `.env`); VirusTotal key absent; local full Docker run succeeded on Windows Docker Desktop; CI authoritative for all services/sandbox/coverage.

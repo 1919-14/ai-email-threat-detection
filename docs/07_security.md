@@ -15,6 +15,7 @@ This system handles hostile input by design.
   quarantine/priority routing, marking spam, and composing/replying only on explicit user action).
   Permanent deletion/trash purge (`messages.delete`, trash) and background/auto-sending without explicit
   user action are forbidden. Legacy IMAP and Gmail-read connectors remain read-only.
+- Login UI is Google OAuth only; the Google account matching the configured `ADMIN_EMAIL` is promoted to `admin` on sign-in (all other Google users are `user`). The legacy `/api/v1/auth/login` password endpoint remains only for internal seed/automated tests and is not exposed in the UI. Passwords and OAuth tokens are never shown to users.
 - Roles: `admin` is the SOC role (global SOC dashboard/admin APIs); `user` only accesses their own
   mailbox, emails, reports, Special Queue allowlist and actions. Every list/detail/action query is scoped
   to the owning user; cross-user reads return 404/403. OAuth state is single-use, bound to the session,

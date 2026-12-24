@@ -192,6 +192,7 @@ Cloudflare Tunnel/ngrok and update the redirect URI + `FRONTEND_BASE_URL` + `GOO
 - [ ] OAuth consent screen configured with the six scopes + test users
 - [ ] Web OAuth client with exact redirect URI
 - [ ] `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` in server `.env`
+- [ ] `ADMIN_EMAIL` set to the owner's Google email; that account gets role `admin` on Google sign-in (all other users get `user`)
 - [ ] `JWT_SECRET`, `FERNET_KEY` set (tokens encrypted at rest require stable `FERNET_KEY`)
 - [ ] Optional Pub/Sub topic/subscription + shared secret or OIDC audience
 - [ ] `docker compose up -d --build --wait` and open `http://127.0.0.1:3000`

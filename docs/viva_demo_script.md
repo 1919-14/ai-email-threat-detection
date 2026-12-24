@@ -16,9 +16,9 @@ Edit `.env` minimally for the offline demo:
 
 - `JWT_SECRET` - any long random string
 - `FERNET_KEY` - generate with `python -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"`
-- `ADMIN_EMAIL` / `ADMIN_PASSWORD` - your admin login
-- `DEMO_ANALYST_EMAIL` / `DEMO_ANALYST_PASSWORD` - defaults `analyst@aetd.local` / `analyst-demo-password`
-  (change them if you do not want the default demo login)
+- `ADMIN_EMAIL` - your Google account email; signing in with Google using this account gives the admin/SOC role
+- `ADMIN_PASSWORD` - only used by internal seed / automated tests (`/api/v1/auth/login`), not shown in the login UI
+- `DEMO_ANALYST_EMAIL` / `DEMO_ANALYST_PASSWORD` - demo seed defaults (internal tests/tooling; the UI login is Google-only)
 - API keys stay empty for the offline demo.
 
 ## 2. Start and seed the demo
@@ -51,8 +51,9 @@ Open the dashboard at <http://127.0.0.1:3000>.
 
 ## 3. What to click (viva walkthrough)
 
-1. **Sign in** as the demo analyst (`analyst@aetd.local` / `analyst-demo-password`) or as the admin
-   configured in `.env`.
+1. **Sign in with Google** using the configured `ADMIN_EMAIL` account (admin/SOC) or any other Google
+   account (regular user). For offline runs use the mock Google simulator; the login page has no
+   email/password form.
 2. **Reports list** shows the five seeded emails newest first, with sticky-note risk badges
    (clean = low, spam = medium, phishing/forged-headers = critical). Use the level filter pills to
    demonstrate filtering; click **Refresh** to reload.

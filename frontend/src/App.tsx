@@ -124,7 +124,7 @@ export default function App() {
         />
       );
     }
-    return <LoginPage onLogin={(nextSession) => handleLogin(nextSession, '/inbox')} />;
+    return <LoginPage />;
   }
 
   const routeParts = parseHashRoute(route);

@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
-import { ArrowRight, Globe2, LogIn, Mail, ShieldCheck } from 'lucide-react';
-import { ApiError, fetchGoogleLoginStatus, googleSignInUrl, loginRequest } from '../api';
+import { Globe2, Mail, ShieldCheck } from 'lucide-react';
+import { fetchGoogleLoginStatus, googleSignInUrl } from '../api';
 import { StickyTag } from '../components/StickyTag';
 import { WobblyButton } from '../components/WobblyButton';
 import { WobblyCard } from '../components/WobblyCard';
-import { WobblyInput } from '../components/WobblyInput';
 import { wobblySm } from '../theme/tokens';
 import type { User } from '../types';
 
@@ -15,7 +13,6 @@ export interface Session {
 }
 
 interface LoginPageProps {
-  onLogin: (session: Session) => void;
   onGoogleSignIn?: () => void;
 }
 
@@ -26,12 +23,8 @@ const analyzerNotes = [
   { name: 'Document', note: 'Scripts, macros, executables and EICAR.' },
 ];
 
-/** Sketchbook-cover login card with Google OAuth and owner/SOC password fallback. */
-export function LoginPage({ onLogin, onGoogleSignIn }: LoginPageProps) {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+/** Sketchbook-cover login card with Google OAuth as the only sign-in method. */
+export function LoginPage({ onGoogleSignIn }: LoginPageProps) {
   const [googleConfigured, setGoogleConfigured] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -59,28 +52,6 @@ export function LoginPage({ onLogin, onGoogleSignIn }: LoginPageProps) {
       return;
     }
     window.location.assign(googleSignInUrl('/inbox'));
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const payload = await loginRequest(email.trim(), password);
-      onLogin({ token: payload.access_token, user: payload.user });
-    } catch (caught) {
-      if (caught instanceof ApiError) {
-        setError(
-          caught.status === 401
-            ? 'Invalid email or password'
-            : caught.message,
-        );
-      } else {
-        setError('Could not reach the API');
-      }
-    } finally {
-      setBusy(false);
-    }
   }
 
   return (
@@ -167,58 +138,10 @@ export function LoginPage({ onLogin, onGoogleSignIn }: LoginPageProps) {
                 className="mt-2 border-2 border-dashed border-pencil/50 bg-white/70 px-3 py-2 font-body text-sm text-pencil/75"
                 style={{ borderRadius: wobblySm }}
               >
-                Google sign-in is not configured on this server yet. The owner can use the
-                password sign-in below.
+                Google sign-in is not configured on this server yet. Please contact the
+                administrator.
               </p>
             )}
-
-            <div className="my-5 flex items-center gap-3 font-body text-sm text-pencil/60">
-              <span className="h-0.5 flex-1 bg-pencil/20" aria-hidden="true" />
-              <span>or owner / SOC password</span>
-              <span className="h-0.5 flex-1 bg-pencil/20" aria-hidden="true" />
-            </div>
-
-            <form className="flex flex-col gap-4" onSubmit={handleSubmit} aria-label="Owner sign in">
-              <WobblyInput
-                label="Email"
-                type="email"
-                name="email"
-                autoComplete="username"
-                placeholder="analyst@example.org"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-              <WobblyInput
-                label="Password"
-                type="password"
-                name="password"
-                autoComplete="current-password"
-                placeholder="Your password"
-                required
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-              <div aria-live="polite">
-                {error && (
-                  <p
-                    role="alert"
-                    className="border-2 border-dashed border-marker bg-white px-3 py-2 font-body text-lg text-marker"
-                    style={{ borderRadius: '125px 10px 115px 10px / 10px 115px 10px 125px' }}
-                  >
-                    {error}
-                  </p>
-                )}
-              </div>
-              <WobblyButton type="submit" disabled={busy} className="mt-1 w-full">
-                {busy ? 'Checking your badge...' : 'Sign in with password'}
-                {busy ? (
-                  <ArrowRight size={20} strokeWidth={3} aria-hidden="true" />
-                ) : (
-                  <LogIn size={20} strokeWidth={3} aria-hidden="true" />
-                )}
-              </WobblyButton>
-            </form>
           </WobblyCard>
         </section>
       </main>
