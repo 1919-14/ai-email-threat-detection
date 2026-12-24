@@ -58,17 +58,11 @@ export function usePullToRefresh({
   const idleTimerRef = useRef<number | null>(null);
   const finishTimerRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    onRefreshRef.current = onRefresh;
-  }, [onRefresh]);
-
-  useEffect(() => {
-    disabledRef.current = disabled;
-  }, [disabled]);
-
-  useEffect(() => {
-    refreshingRef.current = refreshing;
-  }, [refreshing]);
+  // Keep refs in sync during render so native wheel/touch listeners never see
+  // a stale disabled/refreshing flag between render and effect flush.
+  onRefreshRef.current = onRefresh;
+  disabledRef.current = disabled;
+  refreshingRef.current = refreshing;
 
   const clearIdleTimer = useCallback(() => {
     if (idleTimerRef.current !== null) {
