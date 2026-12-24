@@ -318,7 +318,10 @@ Ingest (Gmail sync / .eml upload / IMAP / EML folder)
   error/reset) while keeping existing rows visible.
 - **Sent folder:** every successful compose/reply saves a read local copy in the sidebar **Sent**
   folder with `To:` recipients and the subject actually sent (including edited `Re:` subjects);
-  sent copies are excluded from unread counts and open content-first without analysis pending cards.
+  Gmail messages carrying the `SENT` label are also synced into Sent as read/done history without
+  analysis or auto-routing; sent copies are excluded from unread counts and open content-first
+  without analysis pending cards. Full Gmail sync commits each message separately so large
+  mailboxes appear progressively and never block compose/send.
 - **Reader:** sanitized plain text only (never raw HTML), non-clickable link spans with anchor-mismatch
   marks, attachment metadata, SPF/DKIM/DMARC + sender server location/Leaflet map (offline fallback),
   actions (Quarantine, Verify safe, Mark spam, Move to Inbox, Reply, Always allow sender/domain, Mark

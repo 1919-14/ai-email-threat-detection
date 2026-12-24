@@ -347,7 +347,7 @@ class GmailSyncService:
                     analyzed += 1
                 if was_failed:
                     failed += 1
-                if current_cursor and (created + duplicates) % 25 == 0:
+                if mode == "history" and current_cursor and (created + duplicates) % 25 == 0:
                     account.history_cursor = current_cursor[:64]
                     self._session.flush()
                     self._session.commit()
