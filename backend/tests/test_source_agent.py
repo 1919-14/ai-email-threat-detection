@@ -652,6 +652,37 @@ def test_agent_max_steps_and_time_limits_are_enforced() -> None:
     assert slow_result.llm_calls == 1
 
 
+def test_rate_limited_groq_uses_cooldown_across_links(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import app.analyzers.link_agent as link_agent_module
+
+    monkeypatch.setattr(link_agent_module, "_RATE_LIMIT_UNTIL", 0.0)
+    clock = [1000.0]
+    client = ScriptedGroqClient(
+        [GroqError("rate_limited"), _final_message("must not be requested during cooldown")]
+    )
+    agent = GroqLinkAgent(clock=lambda: clock[0])
+    monkeypatch.setattr(agent, "_resolve_client", lambda: client)
+    first_box = LinkToolBox("https://example.org/", renderer=FakeRenderer(), clock=lambda: clock[0])
+    first = agent.run(first_box.url, first_box)
+    assert first.used_fallback is True
+    assert first.fallback_reason == "rate_limited"
+    assert len(client.calls) == 1
+
+    clock[0] += 1.0
+    second_agent = GroqLinkAgent(clock=lambda: clock[0])
+    monkeypatch.setattr(second_agent, "_resolve_client", lambda: client)
+    second_box = LinkToolBox(
+        "https://example.org/other", renderer=FakeRenderer(), clock=lambda: clock[0]
+    )
+    second = second_agent.run(second_box.url, second_box)
+    assert second.used_fallback is True
+    assert second.fallback_reason == "rate_limited"
+    assert second.llm_calls == 0
+    assert len(client.calls) == 1
+
+
 def test_agent_without_client_runs_fixed_sequence_silently() -> None:
     renderer = FakeRenderer()
     toolbox = LinkToolBox("https://example.org/", renderer=renderer)

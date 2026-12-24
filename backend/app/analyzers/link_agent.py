@@ -39,6 +39,11 @@ logger = logging.getLogger(__name__)
 
 MAX_AGENT_STEPS = 6
 MAX_AGENT_SECONDS = 60.0
+# After a real Groq rate-limit response, skip further LLM calls for a while and
+# run the deterministic tool sequence instead. Prevents hammering the API for
+# every link/email during a large Gmail sync.
+RATE_LIMIT_COOLDOWN_SECONDS = 300.0
+_RATE_LIMIT_UNTIL = 0.0
 MAX_TOOL_RESULT_CHARS = 4000
 MAX_SUMMARY_CHARS = 1200
 UNTRUSTED_OPEN = "<untrusted_tool_data>"
@@ -687,6 +692,7 @@ class GroqLinkAgent:
         return FallbackGroqClient(providers)
 
     def run(self, url: str, toolbox: LinkToolBox) -> AgentResult:
+        global _RATE_LIMIT_UNTIL
         toolbox._clock = self._clock
         start = self._clock()
         deadline = start + self.timeout_seconds
@@ -697,7 +703,11 @@ class GroqLinkAgent:
         fallback_reason: str | None = None
         terminal = False
 
-        if client is not None:
+        if client is not None and self._client is None and self._clock() < _RATE_LIMIT_UNTIL:
+            # A real Groq call just returned 429; use the deterministic tools for
+            # the cooldown window instead of hammering the API for every link.
+            fallback_reason = "rate_limited"
+        elif client is not None:
             messages: list[dict[str, Any]] = [
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {
@@ -768,6 +778,8 @@ class GroqLinkAgent:
                         fallback_reason = "max_steps_exceeded"
             except GroqError as exc:
                 fallback_reason = exc.reason
+                if self._client is None and exc.reason == "rate_limited":
+                    _RATE_LIMIT_UNTIL = self._clock() + RATE_LIMIT_COOLDOWN_SECONDS
                 logger.info("link_agent_groq_fallback", extra={"reason": exc.reason})
             except Exception as exc:
                 fallback_reason = "agent_error"

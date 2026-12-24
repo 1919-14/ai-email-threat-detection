@@ -301,3 +301,89 @@ def test_gmail_watch_and_renewal(db_session: Session, mail_store: Path) -> None:
     )
     assert no_topic.ensure_watch(account) is False
     assert no_topic.renew_expiring_watches().checked == 0
+
+
+def test_gmail_sync_maps_sent_mail_to_sent_folder_without_analysis(
+    db_session: Session, mail_store: Path
+) -> None:
+    user = _make_user(db_session, "sent-owner@example.com")
+    account = _make_gmail_account(db_session, user)
+    fake = FakeGmailApi()
+    fake.full_ids = ["m1", "m-sent"]
+    raw = (
+        f"From: {user.email}\r\n"
+        "To: Friend <friend@example.test>\r\n"
+        "Cc: copy@example.test\r\n"
+        "Subject: Sent hello\r\n"
+        "Message-ID: <sent1@example.test>\r\n"
+        "\r\n"
+        "Sent body text."
+    ).encode()
+    fake.messages["m-sent"] = {
+        "raw": _b64(raw),
+        "threadId": "t-sent",
+        "labelIds": ["SENT"],
+    }
+    settings = Settings(
+        _env_file=None,
+        mail_store_dir=str(mail_store),
+        gmail_sync_max_pages=5,
+        gmail_sync_max_messages=50,
+    )
+    service = GmailSyncService(
+        db_session,
+        settings=settings,
+        client_factory=lambda _account: fake,  # type: ignore[arg-type]
+    )
+    summary = service.sync_account(account)
+    assert summary.created == 2
+    sent = db_session.scalar(
+        select(Email).where(
+            Email.account_id == account.account_id,
+            Email.gmail_message_id == "m-sent",
+        )
+    )
+    assert sent is not None
+    assert sent.folder == "sent"
+    assert sent.is_read is True
+    assert sent.read_at is not None
+    assert sent.status == "done"
+    assert sent.recipients is not None
+    assert "friend@example.test" in sent.recipients
+    assert "copy@example.test" in sent.recipients
+    assert "Sent body" in (sent.body or "")
+    sent_reports = db_session.scalar(
+        select(func.count()).select_from(ThreatReport).where(ThreatReport.email_id == sent.email_id)
+    )
+    assert sent_reports == 0
+    assert db_session.scalar(select(func.count()).select_from(ThreatReport)) == 1
+
+
+def test_gmail_sync_isolates_one_bad_message_and_continues(
+    db_session: Session, mail_store: Path
+) -> None:
+    user = _make_user(db_session, "sync-isolation@example.com")
+    account = _make_gmail_account(db_session, user)
+    fake = FakeGmailApi()
+    # m1 raises KeyError on get_message_raw; m2 must still be ingested and report saved.
+    fake.full_ids = ["missing-message", "m2"]
+    settings = Settings(
+        _env_file=None,
+        mail_store_dir=str(mail_store),
+        gmail_sync_max_pages=5,
+        gmail_sync_max_messages=50,
+    )
+    service = GmailSyncService(
+        db_session,
+        settings=settings,
+        client_factory=lambda _account: fake,  # type: ignore[arg-type]
+    )
+    summary = service.sync_account(account)
+    assert summary.failed == 1
+    assert summary.created == 1
+    assert summary.analyzed == 1
+    assert summary.received == 2
+    emails = db_session.scalars(select(Email).where(Email.account_id == account.account_id)).all()
+    assert [email.gmail_message_id for email in emails] == ["m2"]
+    assert account.sync_status == "ok"
+    assert account.history_cursor == "100"

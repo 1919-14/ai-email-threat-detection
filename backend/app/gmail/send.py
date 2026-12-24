@@ -24,6 +24,7 @@ from email.utils import formatdate, getaddresses, make_msgid
 from typing import Any, Protocol
 
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -466,34 +467,84 @@ class GmailSendService:
         thread = (
             str(result_thread) if isinstance(result_thread, str) and result_thread else thread_id
         )
-        audit = _audit_send(
-            self._session,
+        # Gmail has already accepted the message: local audit/Sent persistence must
+        # never turn a successful send into a failure (e.g. transient DB lock wait).
+        audit_id = self._persist_sent_success(
             user_id=user.analyst_id,
             account_id=account.account_id,
-            status="ok",
-            detail=audit_detail,
-            message_id=message_id,
+            audit_detail=audit_detail,
+            raw=raw,
+            subject=subject or "(no subject)",
+            recipients=recipients or "",
+            gmail_message_id=message_id,
+            thread_id=thread,
         )
-        try:
-            with self._session.begin_nested():
-                self._record_sent_copy(
-                    account=account,
-                    raw=raw,
-                    subject=subject or "(no subject)",
-                    recipients=recipients or "",
-                    gmail_message_id=message_id,
-                    thread_id=thread,
-                )
-        except Exception as exc:
-            logger.warning(
-                "gmail_sent_copy_failed",
-                extra={"error_type": type(exc).__name__},
-            )
         return SendResult(
             message_id=message_id,
             thread_id=thread,
-            audit_id=audit.audit_id,
+            audit_id=audit_id,
         )
+
+    def _persist_sent_success(
+        self,
+        *,
+        user_id: int,
+        account_id: int,
+        audit_detail: str,
+        raw: bytes,
+        subject: str,
+        recipients: str,
+        gmail_message_id: str,
+        thread_id: str | None,
+    ) -> int | None:
+        for attempt in range(3):
+            try:
+                account = self._session.get(MailAccount, account_id)
+                if account is None:
+                    logger.warning(
+                        "gmail_sent_copy_account_missing",
+                        extra={"account_id": account_id},
+                    )
+                    return None
+                audit = _audit_send(
+                    self._session,
+                    user_id=user_id,
+                    account_id=account_id,
+                    status="ok",
+                    detail=audit_detail,
+                    message_id=gmail_message_id,
+                )
+                audit_id = audit.audit_id
+                try:
+                    with self._session.begin_nested():
+                        self._record_sent_copy(
+                            account=account,
+                            raw=raw,
+                            subject=subject,
+                            recipients=recipients,
+                            gmail_message_id=gmail_message_id,
+                            thread_id=thread_id,
+                        )
+                except Exception as exc:
+                    logger.warning(
+                        "gmail_sent_copy_failed",
+                        extra={"error_type": type(exc).__name__},
+                    )
+                self._session.commit()
+                return audit_id
+            except OperationalError as exc:
+                self._session.rollback()
+                logger.warning(
+                    "gmail_send_persist_retry",
+                    extra={
+                        "attempt": attempt + 1,
+                        "error_type": type(exc).__name__,
+                    },
+                )
+                if attempt < 2:
+                    time.sleep(0.2 * (attempt + 1))
+        logger.error("gmail_send_persist_failed_after_send", extra={"message_id": gmail_message_id})
+        return None
 
     def compose(self, user: Analyst, compose: ComposeInput, *, confirmed: bool) -> SendResult:
         if not confirmed:
