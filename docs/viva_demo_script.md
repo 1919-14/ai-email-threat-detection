@@ -101,7 +101,7 @@ Open the dashboard at <http://127.0.0.1:3000>.
   **0.6364**. See `ml/reports/e2e_eval.md` and `ml/reports/model_card.md`.
 - Performance (A15, CPU offline): cold clean email **1,736.9 ms** (including baseline model load), other
   samples **7.8-11.8 ms** - all far below the 30 s limit (`ml/reports/performance.json`). Latest
-  mixed-set latency: mean 143.7 ms, max 7,313.3 ms (cold model load), all ≤ 30 s.
+  mixed-set latency: mean 50.5 ms, max 2,158.6 ms (cold model load), all ≤ 30 s.
 - Security (A14): SSRF blocks private/metadata/redirect targets; RBAC; XSS sanitised + e2e inert fixture;
   secret redaction; zip-bomb rejection; prompt-injection containment; strict API/nginx security headers;
   sandbox has no network (static compose assertions + CI runtime container probe).

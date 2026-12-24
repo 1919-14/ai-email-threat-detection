@@ -1,6 +1,6 @@
 # End-to-end mixed-set evaluation
 
-Generated: 2026-12-24T15:40:31+00:00
+Generated: 2026-12-24T16:00:47+00:00
 
 Fixtures: 57 (24 benign / 33 threat) - synthetic deterministic EML through the real offline pipeline.
 
@@ -17,7 +17,7 @@ Prediction rule: flagged = risk_level medium/high/critical or INCOMPLETE; low = 
 
 - Severity expectations met: 57/57 (1.0000).
 - INCOMPLETE reports: 0; parse failures: 0.
-- Latency: mean 63.8 ms, max 2779.3 ms, total 3638.2 ms; all <= 30 s: True.
+- Latency: mean 50.5 ms, max 2158.6 ms, total 2881.2 ms; all <= 30 s: True.
 
 ## By category
 

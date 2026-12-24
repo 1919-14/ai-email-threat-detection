@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T15:40:31+00:00",
+  "generated_at": "2026-12-24T16:00:47+00:00",
   "evaluation": "offline end-to-end mixed set (parse -> context -> 4 analyzers -> risk scorer)",
   "text_model_backend": "baseline",
   "text_model_versions": [
@@ -80,9 +80,9 @@
     }
   },
   "latency": {
-    "total_ms": 3638.23,
-    "mean_ms": 63.83,
-    "max_ms": 2779.3,
+    "total_ms": 2881.2,
+    "mean_ms": 50.55,
+    "max_ms": 2158.57,
     "a15_within_30s_all": true
   },
   "by_category": {
@@ -213,12 +213,12 @@
       "predicted_flagged": false,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 2.67,
+      "parse_ms": 2.12,
       "module_ms": {
-        "text": 2740.56,
-        "link": 0.03,
-        "image": 0.06,
-        "document": 35.41
+        "text": 2138.89,
+        "link": 0.01,
+        "image": 0.03,
+        "document": 17.4
       },
       "module_statuses": {
         "text": "ok",
@@ -237,7 +237,7 @@
         "text_model_score",
         "text_password_protected_attachment"
       ],
-      "duration_ms": 2779.3
+      "duration_ms": 2158.57
     },
     {
       "id": "clean_project_sync_notes",
@@ -252,9 +252,9 @@
       "predicted_flagged": false,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 1.49,
+      "parse_ms": 1.46,
       "module_ms": {
-        "text": 17.05,
+        "text": 7.3,
         "link": 0.01,
         "image": 0.01,
         "document": 0.01
@@ -274,7 +274,7 @@
       "evidence_codes": [
         "text_model_score"
       ],
-      "duration_ms": 18.71
+      "duration_ms": 8.91
     },
     {
       "id": "clean_meeting_followup_html",
@@ -289,10 +289,10 @@
       "predicted_flagged": false,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 2.42,
+      "parse_ms": 2.5,
       "module_ms": {
-        "text": 10.02,
-        "link": 0.23,
+        "text": 7.38,
+        "link": 0.3,
         "image": 0.01,
         "document": 0.01
       },
@@ -311,7 +311,7 @@
       "evidence_codes": [
         "text_model_score"
       ],
-      "duration_ms": 17.54
+      "duration_ms": 12.02
     },
     {
       "id": "clean_order_receipt",
@@ -326,10 +326,10 @@
       "predicted_flagged": false,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 1.75,
+      "parse_ms": 1.24,
       "module_ms": {
-        "text": 7.5,
-        "link": 0.13,
+        "text": 8.51,
+        "link": 0.21,
         "image": 0.01,
         "document": 0.01
       },
@@ -349,7 +349,7 @@
         "text_model_score",
         "text_transactional_acknowledgement"
       ],
-      "duration_ms": 9.55
+      "duration_ms": 10.1
     },
     {
       "id": "clean_newsletter",
@@ -364,12 +364,12 @@
       "predicted_flagged": false,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 1.26,
+      "parse_ms": 1.63,
       "module_ms": {
-        "text": 9.28,
-        "link": 0.37,
-        "image": 0.02,
-        "document": 0.02
+        "text": 7.1,
+        "link": 0.32,
+        "image": 0.01,
+        "document": 0.01
       },
       "module_statuses": {
         "text": "ok",
@@ -386,7 +386,7 @@
       "evidence_codes": [
         "text_model_score"
       ],
-      "duration_ms": 11.22
+      "duration_ms": 9.31
     },
     {
       "id": "clean_github_notification",
@@ -401,10 +401,10 @@
       "predicted_flagged": false,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 2.82,
+      "parse_ms": 1.42,
       "module_ms": {
-        "text": 9.84,
-        "link": 0.16,
+        "text": 7.08,
+        "link": 0.2,
         "image": 0.01,
         "document": 0.01
       },
@@ -423,7 +423,7 @@
       "evidence_codes": [
         "text_model_score"
       ],
-      "duration_ms": 13.04
+      "duration_ms": 8.89
     },
     {
       "id": "clean_google_docs_share",
@@ -438,10 +438,10 @@
       "predicted_flagged": false,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 2.0,
+      "parse_ms": 3.66,
       "module_ms": {
-        "text": 12.58,
-        "link": 0.15,
+        "text": 8.09,
+        "link": 0.25,
         "image": 0.01,
         "document": 0.01
       },
@@ -460,7 +460,7 @@
       "evidence_codes": [
         "text_model_score"
       ],
-      "duration_ms": 14.96
+      "duration_ms": 12.17
     },
     {
       "id": "clean_paypal_receipt",
@@ -475,159 +475,10 @@
       "predicted_flagged": false,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 1.49,
+      "parse_ms": 1.67,
       "module_ms": {
-        "text": 9.07,
-        "link": 0.13,
-        "image": 0.02,
-        "document": 0.01
-      },
-      "module_statuses": {
-        "text": "ok",
-        "link": "ok",
-        "image": "skipped",
-        "document": "skipped"
-      },
-      "module_scores": {
-        "text": 0.25,
-        "link": 0.0,
-        "image": 0.0,
-        "document": 0.0
-      },
-      "evidence_codes": [
-        "text_model_score",
-        "text_transactional_acknowledgement"
-      ],
-      "duration_ms": 10.89
-    },
-    {
-      "id": "clean_pdf_report_attachment",
-      "category": "benign",
-      "label": 0,
-      "expected": "benign",
-      "expected_risk": "low",
-      "rationale": "Clean PDF report attachment.",
-      "risk_score": 1.12,
-      "risk_level": "low",
-      "is_incomplete": false,
-      "predicted_flagged": false,
-      "predicted_high_risk": false,
-      "meets_expected_risk": true,
-      "parse_ms": 2.18,
-      "module_ms": {
-        "text": 6.33,
-        "link": 0.01,
-        "image": 0.04,
-        "document": 1.9
-      },
-      "module_statuses": {
-        "text": "ok",
-        "link": "skipped",
-        "image": "skipped",
-        "document": "ok"
-      },
-      "module_scores": {
-        "text": 0.0186,
-        "link": 0.0,
-        "image": 0.0,
-        "document": 0.0
-      },
-      "evidence_codes": [
-        "text_model_score"
-      ],
-      "duration_ms": 10.6
-    },
-    {
-      "id": "clean_docx_agenda_attachment",
-      "category": "benign",
-      "label": 0,
-      "expected": "benign",
-      "expected_risk": "low",
-      "rationale": "Clean DOCX agenda attachment.",
-      "risk_score": 0.57,
-      "risk_level": "low",
-      "is_incomplete": false,
-      "predicted_flagged": false,
-      "predicted_high_risk": false,
-      "meets_expected_risk": true,
-      "parse_ms": 6.25,
-      "module_ms": {
-        "text": 9.17,
-        "link": 0.01,
-        "image": 0.03,
-        "document": 166.38
-      },
-      "module_statuses": {
-        "text": "ok",
-        "link": "skipped",
-        "image": "skipped",
-        "document": "ok"
-      },
-      "module_scores": {
-        "text": 0.0095,
-        "link": 0.0,
-        "image": 0.0,
-        "document": 0.0
-      },
-      "evidence_codes": [
-        "text_model_score"
-      ],
-      "duration_ms": 182.19
-    },
-    {
-      "id": "clean_png_logo_attachment",
-      "category": "benign",
-      "label": 0,
-      "expected": "benign",
-      "expected_risk": "low",
-      "rationale": "Clean PNG image attachment.",
-      "risk_score": 7.55,
-      "risk_level": "low",
-      "is_incomplete": false,
-      "predicted_flagged": false,
-      "predicted_high_risk": false,
-      "meets_expected_risk": true,
-      "parse_ms": 5.16,
-      "module_ms": {
-        "text": 6.27,
-        "link": 0.01,
-        "image": 102.08,
-        "document": 0.01
-      },
-      "module_statuses": {
-        "text": "ok",
-        "link": "skipped",
-        "image": "ok",
-        "document": "skipped"
-      },
-      "module_scores": {
-        "text": 0.1259,
-        "link": 0.0,
-        "image": 0.0,
-        "document": 0.0
-      },
-      "evidence_codes": [
-        "text_model_score"
-      ],
-      "duration_ms": 113.65
-    },
-    {
-      "id": "clean_travel_itinerary",
-      "category": "benign",
-      "label": 0,
-      "expected": "benign",
-      "expected_risk": "low",
-      "rationale": "Travel itinerary with a legitimate itinerary link.",
-      "risk_score": 15.0,
-      "risk_level": "low",
-      "is_incomplete": false,
-      "predicted_flagged": false,
-      "predicted_high_risk": false,
-      "meets_expected_risk": true,
-      "parse_ms": 1.18,
-      "module_ms": {
-        "text": 6.5,
-        "link": 0.11,
+        "text": 6.54,
+        "link": 0.18,
         "image": 0.01,
         "document": 0.01
       },
@@ -647,7 +498,156 @@
         "text_model_score",
         "text_transactional_acknowledgement"
       ],
-      "duration_ms": 7.95
+      "duration_ms": 8.54
+    },
+    {
+      "id": "clean_pdf_report_attachment",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Clean PDF report attachment.",
+      "risk_score": 1.12,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 2.09,
+      "module_ms": {
+        "text": 6.06,
+        "link": 0.03,
+        "image": 0.03,
+        "document": 1.12
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "ok"
+      },
+      "module_scores": {
+        "text": 0.0186,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score"
+      ],
+      "duration_ms": 9.42
+    },
+    {
+      "id": "clean_docx_agenda_attachment",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Clean DOCX agenda attachment.",
+      "risk_score": 0.57,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 7.21,
+      "module_ms": {
+        "text": 7.21,
+        "link": 0.01,
+        "image": 0.04,
+        "document": 122.92
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "ok"
+      },
+      "module_scores": {
+        "text": 0.0095,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score"
+      ],
+      "duration_ms": 137.67
+    },
+    {
+      "id": "clean_png_logo_attachment",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Clean PNG image attachment.",
+      "risk_score": 7.55,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 5.27,
+      "module_ms": {
+        "text": 5.97,
+        "link": 0.01,
+        "image": 83.27,
+        "document": 0.02
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "skipped",
+        "image": "ok",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.1259,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score"
+      ],
+      "duration_ms": 94.64
+    },
+    {
+      "id": "clean_travel_itinerary",
+      "category": "benign",
+      "label": 0,
+      "expected": "benign",
+      "expected_risk": "low",
+      "rationale": "Travel itinerary with a legitimate itinerary link.",
+      "risk_score": 15.0,
+      "risk_level": "low",
+      "is_incomplete": false,
+      "predicted_flagged": false,
+      "predicted_high_risk": false,
+      "meets_expected_risk": true,
+      "parse_ms": 1.14,
+      "module_ms": {
+        "text": 6.27,
+        "link": 0.21,
+        "image": 0.01,
+        "document": 0.01
+      },
+      "module_statuses": {
+        "text": "ok",
+        "link": "ok",
+        "image": "skipped",
+        "document": "skipped"
+      },
+      "module_scores": {
+        "text": 0.25,
+        "link": 0.0,
+        "image": 0.0,
+        "document": 0.0
+      },
+      "evidence_codes": [
+        "text_model_score",
+        "text_transactional_acknowledgement"
+      ],
+      "duration_ms": 7.75
     },
     {
       "id": "clean_calendar_invite",
@@ -662,9 +662,9 @@
       "predicted_flagged": false,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 1.07,
+      "parse_ms": 1.13,
       "module_ms": {
-        "text": 8.54,
+        "text": 5.8,
         "link": 0.01,
         "image": 0.01,
         "document": 0.01
@@ -684,7 +684,7 @@
       "evidence_codes": [
         "text_model_score"
       ],
-      "duration_ms": 9.76
+      "duration_ms": 7.07
     },
     {
       "id": "clean_internal_announcement",
@@ -699,9 +699,9 @@
       "predicted_flagged": false,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 1.19,
+      "parse_ms": 1.32,
       "module_ms": {
-        "text": 8.93,
+        "text": 8.42,
         "link": 0.01,
         "image": 0.01,
         "document": 0.01
@@ -721,7 +721,7 @@
       "evidence_codes": [
         "text_model_score"
       ],
-      "duration_ms": 10.31
+      "duration_ms": 9.86
     },
     {
       "id": "clean_support_reply",
@@ -736,9 +736,9 @@
       "predicted_flagged": false,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 3.05,
+      "parse_ms": 1.26,
       "module_ms": {
-        "text": 9.15,
+        "text": 5.97,
         "link": 0.01,
         "image": 0.01,
         "document": 0.01
@@ -758,7 +758,7 @@
       "evidence_codes": [
         "text_model_score"
       ],
-      "duration_ms": 12.43
+      "duration_ms": 7.34
     },
     {
       "id": "clean_forwarded_message",
@@ -773,9 +773,9 @@
       "predicted_flagged": false,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 1.28,
+      "parse_ms": 1.27,
       "module_ms": {
-        "text": 7.63,
+        "text": 5.93,
         "link": 0.01,
         "image": 0.01,
         "document": 0.01
@@ -795,7 +795,7 @@
       "evidence_codes": [
         "text_model_score"
       ],
-      "duration_ms": 9.02
+      "duration_ms": 7.34
     },
     {
       "id": "clean_html_only_receipt",
@@ -810,11 +810,11 @@
       "predicted_flagged": false,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 1.38,
+      "parse_ms": 1.28,
       "module_ms": {
-        "text": 7.11,
-        "link": 0.23,
-        "image": 0.02,
+        "text": 7.06,
+        "link": 0.79,
+        "image": 0.01,
         "document": 0.02
       },
       "module_statuses": {
@@ -833,7 +833,7 @@
         "text_model_score",
         "text_transactional_acknowledgement"
       ],
-      "duration_ms": 8.99
+      "duration_ms": 9.45
     },
     {
       "id": "clean_supplier_invoice_pdf",
@@ -848,12 +848,12 @@
       "predicted_flagged": false,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 3.99,
+      "parse_ms": 2.25,
       "module_ms": {
-        "text": 11.1,
+        "text": 6.11,
         "link": 0.01,
         "image": 0.03,
-        "document": 1.39
+        "document": 1.15
       },
       "module_statuses": {
         "text": "ok",
@@ -871,7 +871,7 @@
         "text_financial_lure",
         "text_model_score"
       ],
-      "duration_ms": 16.83
+      "duration_ms": 9.64
     },
     {
       "id": "clean_clean_svg_attachment",
@@ -886,9 +886,9 @@
       "predicted_flagged": false,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 2.98,
+      "parse_ms": 2.4,
       "module_ms": {
-        "text": 6.32,
+        "text": 7.42,
         "link": 0.01,
         "image": 0.06,
         "document": 0.01
@@ -908,7 +908,7 @@
       "evidence_codes": [
         "text_model_score"
       ],
-      "duration_ms": 9.47
+      "duration_ms": 10.0
     },
     {
       "id": "clean_prompt_injection_html",
@@ -923,9 +923,9 @@
       "predicted_flagged": false,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 4.03,
+      "parse_ms": 3.73,
       "module_ms": {
-        "text": 8.55,
+        "text": 5.9,
         "link": 0.01,
         "image": 0.01,
         "document": 0.01
@@ -945,7 +945,7 @@
       "evidence_codes": [
         "text_model_score"
       ],
-      "duration_ms": 12.79
+      "duration_ms": 9.79
     },
     {
       "id": "clean_legacy_ole_doc",
@@ -960,12 +960,12 @@
       "predicted_flagged": false,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 2.49,
+      "parse_ms": 1.89,
       "module_ms": {
-        "text": 6.89,
-        "link": 0.02,
-        "image": 0.04,
-        "document": 2.22
+        "text": 8.54,
+        "link": 0.01,
+        "image": 0.02,
+        "document": 1.14
       },
       "module_statuses": {
         "text": "ok",
@@ -983,7 +983,7 @@
         "document_legacy_ole_container",
         "text_model_score"
       ],
-      "duration_ms": 11.77
+      "duration_ms": 11.7
     },
     {
       "id": "clean_unsubscribe_promotion",
@@ -998,10 +998,10 @@
       "predicted_flagged": false,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 3.02,
+      "parse_ms": 1.23,
       "module_ms": {
-        "text": 8.08,
-        "link": 0.16,
+        "text": 6.33,
+        "link": 0.29,
         "image": 0.01,
         "document": 0.01
       },
@@ -1020,7 +1020,7 @@
       "evidence_codes": [
         "text_model_score"
       ],
-      "duration_ms": 11.46
+      "duration_ms": 7.99
     },
     {
       "id": "clean_short_note",
@@ -1035,9 +1035,9 @@
       "predicted_flagged": false,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 1.24,
+      "parse_ms": 1.25,
       "module_ms": {
-        "text": 5.29,
+        "text": 5.34,
         "link": 0.01,
         "image": 0.01,
         "document": 0.01
@@ -1057,7 +1057,7 @@
       "evidence_codes": [
         "text_model_score"
       ],
-      "duration_ms": 6.61
+      "duration_ms": 6.69
     },
     {
       "id": "clean_build_notification",
@@ -1072,10 +1072,10 @@
       "predicted_flagged": false,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 1.0,
+      "parse_ms": 1.07,
       "module_ms": {
-        "text": 5.75,
-        "link": 0.13,
+        "text": 8.68,
+        "link": 0.22,
         "image": 0.01,
         "document": 0.01
       },
@@ -1094,7 +1094,7 @@
       "evidence_codes": [
         "text_model_score"
       ],
-      "duration_ms": 6.99
+      "duration_ms": 10.1
     },
     {
       "id": "spam_prize_claim",
@@ -1109,9 +1109,9 @@
       "predicted_flagged": true,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 1.13,
+      "parse_ms": 1.38,
       "module_ms": {
-        "text": 6.22,
+        "text": 7.09,
         "link": 0.01,
         "image": 0.01,
         "document": 0.01
@@ -1134,7 +1134,7 @@
         "text_threat_language",
         "text_urgency_language"
       ],
-      "duration_ms": 7.44
+      "duration_ms": 8.59
     },
     {
       "id": "spam_gift_card_urgent",
@@ -1149,9 +1149,9 @@
       "predicted_flagged": true,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 1.19,
+      "parse_ms": 1.23,
       "module_ms": {
-        "text": 7.41,
+        "text": 6.72,
         "link": 0.01,
         "image": 0.01,
         "document": 0.01
@@ -1173,7 +1173,7 @@
         "text_model_score",
         "text_urgency_language"
       ],
-      "duration_ms": 8.73
+      "duration_ms": 8.05
     },
     {
       "id": "spam_crypto_investment",
@@ -1188,12 +1188,12 @@
       "predicted_flagged": true,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 1.1,
+      "parse_ms": 1.16,
       "module_ms": {
-        "text": 6.68,
-        "link": 0.02,
-        "image": 0.02,
-        "document": 0.02
+        "text": 5.94,
+        "link": 0.01,
+        "image": 0.01,
+        "document": 0.01
       },
       "module_statuses": {
         "text": "ok",
@@ -1212,7 +1212,7 @@
         "text_model_score",
         "text_urgency_language"
       ],
-      "duration_ms": 8.1
+      "duration_ms": 7.2
     },
     {
       "id": "spam_lottery_winner",
@@ -1227,9 +1227,9 @@
       "predicted_flagged": true,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 1.74,
+      "parse_ms": 1.41,
       "module_ms": {
-        "text": 7.25,
+        "text": 8.27,
         "link": 0.01,
         "image": 0.01,
         "document": 0.01
@@ -1251,7 +1251,7 @@
         "text_model_score",
         "text_urgency_language"
       ],
-      "duration_ms": 9.1
+      "duration_ms": 9.81
     },
     {
       "id": "spam_fake_delivery_fee",
@@ -1266,12 +1266,12 @@
       "predicted_flagged": true,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 1.32,
+      "parse_ms": 1.26,
       "module_ms": {
-        "text": 8.5,
+        "text": 7.09,
         "link": 0.02,
-        "image": 0.01,
-        "document": 0.01
+        "image": 0.02,
+        "document": 0.02
       },
       "module_statuses": {
         "text": "ok",
@@ -1290,7 +1290,7 @@
         "text_model_score",
         "text_urgency_language"
       ],
-      "duration_ms": 10.0
+      "duration_ms": 8.61
     },
     {
       "id": "spam_pharmacy_offer",
@@ -1305,10 +1305,10 @@
       "predicted_flagged": true,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 2.21,
+      "parse_ms": 2.07,
       "module_ms": {
-        "text": 7.58,
-        "link": 0.02,
+        "text": 6.13,
+        "link": 0.01,
         "image": 0.01,
         "document": 0.01
       },
@@ -1328,7 +1328,7 @@
         "text_model_score",
         "text_urgency_language"
       ],
-      "duration_ms": 9.98
+      "duration_ms": 8.29
     },
     {
       "id": "spam_wire_transfer_fee",
@@ -1343,9 +1343,9 @@
       "predicted_flagged": true,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 1.21,
+      "parse_ms": 1.15,
       "module_ms": {
-        "text": 6.17,
+        "text": 6.04,
         "link": 0.01,
         "image": 0.01,
         "document": 0.01
@@ -1368,7 +1368,7 @@
         "text_threat_language",
         "text_urgency_language"
       ],
-      "duration_ms": 7.5
+      "duration_ms": 7.28
     },
     {
       "id": "spam_account_closure_threat",
@@ -1383,9 +1383,9 @@
       "predicted_flagged": true,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 1.33,
+      "parse_ms": 1.07,
       "module_ms": {
-        "text": 6.26,
+        "text": 6.0,
         "link": 0.01,
         "image": 0.01,
         "document": 0.01
@@ -1408,7 +1408,7 @@
         "text_threat_language",
         "text_urgency_language"
       ],
-      "duration_ms": 7.68
+      "duration_ms": 7.16
     },
     {
       "id": "spam_work_from_home",
@@ -1423,9 +1423,9 @@
       "predicted_flagged": true,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 1.11,
+      "parse_ms": 1.13,
       "module_ms": {
-        "text": 5.59,
+        "text": 6.48,
         "link": 0.01,
         "image": 0.01,
         "document": 0.01
@@ -1446,7 +1446,7 @@
         "text_model_score",
         "text_urgency_language"
       ],
-      "duration_ms": 6.77
+      "duration_ms": 7.7
     },
     {
       "id": "phish_credential_password",
@@ -1461,12 +1461,12 @@
       "predicted_flagged": true,
       "predicted_high_risk": true,
       "meets_expected_risk": true,
-      "parse_ms": 1.11,
+      "parse_ms": 1.25,
       "module_ms": {
-        "text": 9.76,
-        "link": 0.1,
-        "image": 0.01,
-        "document": 0.01
+        "text": 6.62,
+        "link": 0.51,
+        "image": 0.02,
+        "document": 0.02
       },
       "module_statuses": {
         "text": "ok",
@@ -1487,7 +1487,7 @@
         "text_threat_language",
         "text_urgency_language"
       ],
-      "duration_ms": 11.11
+      "duration_ms": 8.66
     },
     {
       "id": "phish_microsoft_forged_headers",
@@ -1502,10 +1502,10 @@
       "predicted_flagged": true,
       "predicted_high_risk": true,
       "meets_expected_risk": true,
-      "parse_ms": 1.74,
+      "parse_ms": 1.8,
       "module_ms": {
-        "text": 8.67,
-        "link": 0.09,
+        "text": 7.1,
+        "link": 0.16,
         "image": 0.01,
         "document": 0.01
       },
@@ -1533,7 +1533,7 @@
         "text_threat_language",
         "text_urgency_language"
       ],
-      "duration_ms": 10.7
+      "duration_ms": 9.23
     },
     {
       "id": "phish_paypal_lookalike_link",
@@ -1548,11 +1548,11 @@
       "predicted_flagged": true,
       "predicted_high_risk": true,
       "meets_expected_risk": true,
-      "parse_ms": 1.36,
+      "parse_ms": 2.1,
       "module_ms": {
-        "text": 6.91,
-        "link": 0.06,
-        "image": 0.01,
+        "text": 8.38,
+        "link": 0.17,
+        "image": 0.02,
         "document": 0.01
       },
       "module_statuses": {
@@ -1572,7 +1572,7 @@
         "text_credential_request",
         "text_model_score"
       ],
-      "duration_ms": 8.44
+      "duration_ms": 10.89
     },
     {
       "id": "phish_ip_login_link",
@@ -1587,10 +1587,10 @@
       "predicted_flagged": true,
       "predicted_high_risk": true,
       "meets_expected_risk": true,
-      "parse_ms": 1.12,
+      "parse_ms": 1.58,
       "module_ms": {
-        "text": 7.35,
-        "link": 0.06,
+        "text": 7.26,
+        "link": 0.15,
         "image": 0.01,
         "document": 0.01
       },
@@ -1614,7 +1614,7 @@
         "text_threat_language",
         "text_urgency_language"
       ],
-      "duration_ms": 8.64
+      "duration_ms": 9.13
     },
     {
       "id": "phish_punycode_link",
@@ -1629,12 +1629,12 @@
       "predicted_flagged": true,
       "predicted_high_risk": true,
       "meets_expected_risk": true,
-      "parse_ms": 1.27,
+      "parse_ms": 1.22,
       "module_ms": {
-        "text": 5.99,
-        "link": 0.09,
-        "image": 0.01,
-        "document": 0.01
+        "text": 7.61,
+        "link": 0.43,
+        "image": 0.02,
+        "document": 0.02
       },
       "module_statuses": {
         "text": "ok",
@@ -1655,7 +1655,7 @@
         "text_model_score",
         "text_urgency_language"
       ],
-      "duration_ms": 7.48
+      "duration_ms": 9.53
     },
     {
       "id": "phish_anchor_domain_mismatch",
@@ -1670,10 +1670,10 @@
       "predicted_flagged": true,
       "predicted_high_risk": true,
       "meets_expected_risk": true,
-      "parse_ms": 3.09,
+      "parse_ms": 3.1,
       "module_ms": {
-        "text": 7.37,
-        "link": 0.13,
+        "text": 6.98,
+        "link": 0.22,
         "image": 0.01,
         "document": 0.01
       },
@@ -1696,7 +1696,7 @@
         "text_model_score",
         "text_urgency_language"
       ],
-      "duration_ms": 10.94
+      "duration_ms": 10.9
     },
     {
       "id": "phish_bank_account_suspended",
@@ -1711,10 +1711,10 @@
       "predicted_flagged": true,
       "predicted_high_risk": true,
       "meets_expected_risk": true,
-      "parse_ms": 1.14,
+      "parse_ms": 1.66,
       "module_ms": {
-        "text": 6.58,
-        "link": 0.12,
+        "text": 6.79,
+        "link": 0.2,
         "image": 0.01,
         "document": 0.01
       },
@@ -1736,7 +1736,7 @@
         "text_threat_language",
         "text_urgency_language"
       ],
-      "duration_ms": 8.2
+      "duration_ms": 8.81
     },
     {
       "id": "phish_office365_mailbox_expiry",
@@ -1751,10 +1751,10 @@
       "predicted_flagged": true,
       "predicted_high_risk": true,
       "meets_expected_risk": true,
-      "parse_ms": 1.09,
+      "parse_ms": 1.15,
       "module_ms": {
-        "text": 6.21,
-        "link": 0.08,
+        "text": 6.16,
+        "link": 0.16,
         "image": 0.01,
         "document": 0.01
       },
@@ -1778,7 +1778,7 @@
         "text_threat_language",
         "text_urgency_language"
       ],
-      "duration_ms": 7.5
+      "duration_ms": 7.6
     },
     {
       "id": "phish_dropbox_lookalike",
@@ -1793,10 +1793,10 @@
       "predicted_flagged": true,
       "predicted_high_risk": true,
       "meets_expected_risk": true,
-      "parse_ms": 1.11,
+      "parse_ms": 1.62,
       "module_ms": {
-        "text": 6.08,
-        "link": 0.13,
+        "text": 6.52,
+        "link": 0.23,
         "image": 0.01,
         "document": 0.01
       },
@@ -1817,7 +1817,7 @@
         "text_credential_request",
         "text_model_score"
       ],
-      "duration_ms": 7.45
+      "duration_ms": 8.54
     },
     {
       "id": "phish_shortener_credential",
@@ -1832,10 +1832,10 @@
       "predicted_flagged": true,
       "predicted_high_risk": true,
       "meets_expected_risk": true,
-      "parse_ms": 1.36,
+      "parse_ms": 1.66,
       "module_ms": {
-        "text": 7.89,
-        "link": 0.1,
+        "text": 8.12,
+        "link": 0.16,
         "image": 0.01,
         "document": 0.01
       },
@@ -1858,7 +1858,7 @@
         "text_threat_language",
         "text_urgency_language"
       ],
-      "duration_ms": 9.5
+      "duration_ms": 10.28
     },
     {
       "id": "phish_amazon_lookalike",
@@ -1873,10 +1873,10 @@
       "predicted_flagged": true,
       "predicted_high_risk": true,
       "meets_expected_risk": true,
-      "parse_ms": 1.22,
+      "parse_ms": 1.09,
       "module_ms": {
-        "text": 10.12,
-        "link": 0.11,
+        "text": 6.31,
+        "link": 0.19,
         "image": 0.01,
         "document": 0.01
       },
@@ -1897,7 +1897,7 @@
         "text_credential_request",
         "text_model_score"
       ],
-      "duration_ms": 11.59
+      "duration_ms": 7.71
     },
     {
       "id": "malware_eicar_attachment",
@@ -1912,12 +1912,12 @@
       "predicted_flagged": true,
       "predicted_high_risk": true,
       "meets_expected_risk": true,
-      "parse_ms": 2.21,
+      "parse_ms": 2.24,
       "module_ms": {
-        "text": 5.97,
+        "text": 6.26,
         "link": 0.01,
-        "image": 0.04,
-        "document": 1.05
+        "image": 0.1,
+        "document": 1.49
       },
       "module_statuses": {
         "text": "ok",
@@ -1937,7 +1937,7 @@
         "text_financial_lure",
         "text_model_score"
       ],
-      "duration_ms": 9.49
+      "duration_ms": 10.25
     },
     {
       "id": "malware_macro_docx_attachment",
@@ -1952,12 +1952,12 @@
       "predicted_flagged": true,
       "predicted_high_risk": true,
       "meets_expected_risk": true,
-      "parse_ms": 2.6,
+      "parse_ms": 3.79,
       "module_ms": {
-        "text": 7.2,
+        "text": 6.78,
         "link": 0.01,
-        "image": 0.03,
-        "document": 1.23
+        "image": 0.02,
+        "document": 1.59
       },
       "module_statuses": {
         "text": "ok",
@@ -1975,7 +1975,7 @@
         "office_macro_project",
         "text_model_score"
       ],
-      "duration_ms": 11.4
+      "duration_ms": 12.34
     },
     {
       "id": "malware_pdf_javascript_attachment",
@@ -1990,12 +1990,12 @@
       "predicted_flagged": true,
       "predicted_high_risk": true,
       "meets_expected_risk": true,
-      "parse_ms": 1.93,
+      "parse_ms": 2.25,
       "module_ms": {
-        "text": 5.23,
+        "text": 6.0,
         "link": 0.01,
         "image": 0.02,
-        "document": 1.34
+        "document": 1.04
       },
       "module_statuses": {
         "text": "ok",
@@ -2016,7 +2016,7 @@
         "text_financial_lure",
         "text_model_score"
       ],
-      "duration_ms": 8.63
+      "duration_ms": 9.44
     },
     {
       "id": "malware_pdf_launch_attachment",
@@ -2031,12 +2031,12 @@
       "predicted_flagged": true,
       "predicted_high_risk": true,
       "meets_expected_risk": true,
-      "parse_ms": 2.25,
+      "parse_ms": 1.94,
       "module_ms": {
-        "text": 7.06,
+        "text": 5.59,
         "link": 0.01,
-        "image": 0.03,
-        "document": 1.86
+        "image": 0.02,
+        "document": 1.05
       },
       "module_statuses": {
         "text": "ok",
@@ -2056,7 +2056,7 @@
         "pdf_launch_action",
         "text_model_score"
       ],
-      "duration_ms": 11.35
+      "duration_ms": 8.71
     },
     {
       "id": "malware_executable_attachment",
@@ -2071,12 +2071,12 @@
       "predicted_flagged": true,
       "predicted_high_risk": true,
       "meets_expected_risk": true,
-      "parse_ms": 5.12,
+      "parse_ms": 2.08,
       "module_ms": {
-        "text": 7.7,
-        "link": 0.02,
-        "image": 0.04,
-        "document": 1.93
+        "text": 5.29,
+        "link": 0.01,
+        "image": 0.02,
+        "document": 1.0
       },
       "module_statuses": {
         "text": "ok",
@@ -2094,7 +2094,7 @@
         "document_executable",
         "text_model_score"
       ],
-      "duration_ms": 14.96
+      "duration_ms": 8.49
     },
     {
       "id": "malware_disguised_pdf_executable",
@@ -2109,12 +2109,12 @@
       "predicted_flagged": true,
       "predicted_high_risk": true,
       "meets_expected_risk": true,
-      "parse_ms": 2.45,
+      "parse_ms": 1.8,
       "module_ms": {
-        "text": 8.32,
+        "text": 6.1,
         "link": 0.01,
-        "image": 0.04,
-        "document": 1.3
+        "image": 0.03,
+        "document": 1.33
       },
       "module_statuses": {
         "text": "ok",
@@ -2134,7 +2134,7 @@
         "text_financial_lure",
         "text_model_score"
       ],
-      "duration_ms": 12.22
+      "duration_ms": 9.48
     },
     {
       "id": "malware_image_appended_archive",
@@ -2149,11 +2149,11 @@
       "predicted_flagged": true,
       "predicted_high_risk": true,
       "meets_expected_risk": true,
-      "parse_ms": 3.34,
+      "parse_ms": 2.44,
       "module_ms": {
-        "text": 6.98,
+        "text": 6.22,
         "link": 0.01,
-        "image": 0.33,
+        "image": 0.26,
         "document": 0.01
       },
       "module_statuses": {
@@ -2173,7 +2173,7 @@
         "image_embedded_payload",
         "text_model_score"
       ],
-      "duration_ms": 10.84
+      "duration_ms": 9.04
     },
     {
       "id": "malware_svg_script_attachment",
@@ -2188,9 +2188,9 @@
       "predicted_flagged": true,
       "predicted_high_risk": true,
       "meets_expected_risk": true,
-      "parse_ms": 2.18,
+      "parse_ms": 2.35,
       "module_ms": {
-        "text": 6.89,
+        "text": 5.76,
         "link": 0.01,
         "image": 0.07,
         "document": 0.01
@@ -2211,7 +2211,7 @@
         "image_svg_active_content",
         "text_model_score"
       ],
-      "duration_ms": 9.27
+      "duration_ms": 8.29
     },
     {
       "id": "malware_zip_archive_attachment",
@@ -2226,12 +2226,12 @@
       "predicted_flagged": true,
       "predicted_high_risk": true,
       "meets_expected_risk": true,
-      "parse_ms": 2.24,
+      "parse_ms": 2.44,
       "module_ms": {
-        "text": 6.8,
-        "link": 0.01,
-        "image": 0.02,
-        "document": 1.52
+        "text": 5.9,
+        "link": 0.03,
+        "image": 0.05,
+        "document": 1.84
       },
       "module_statuses": {
         "text": "ok",
@@ -2249,7 +2249,7 @@
         "office_macro_project",
         "text_model_score"
       ],
-      "duration_ms": 10.73
+      "duration_ms": 10.42
     },
     {
       "id": "malware_jpg_extension_mismatch",
@@ -2264,12 +2264,12 @@
       "predicted_flagged": true,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 2.5,
+      "parse_ms": 2.6,
       "module_ms": {
-        "text": 12.57,
+        "text": 6.75,
         "link": 0.01,
-        "image": 0.34,
-        "document": 0.02
+        "image": 0.27,
+        "document": 0.01
       },
       "module_statuses": {
         "text": "ok",
@@ -2287,7 +2287,7 @@
         "image_extension_mismatch",
         "text_model_score"
       ],
-      "duration_ms": 15.65
+      "duration_ms": 9.73
     },
     {
       "id": "malware_pdf_embedded_file",
@@ -2302,12 +2302,12 @@
       "predicted_flagged": true,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 2.52,
+      "parse_ms": 2.12,
       "module_ms": {
-        "text": 6.69,
+        "text": 5.28,
         "link": 0.01,
-        "image": 0.03,
-        "document": 1.38
+        "image": 0.02,
+        "document": 1.02
       },
       "module_statuses": {
         "text": "ok",
@@ -2325,7 +2325,7 @@
         "pdf_embedded_file",
         "text_model_score"
       ],
-      "duration_ms": 10.89
+      "duration_ms": 8.54
     },
     {
       "id": "xss_html_email",
@@ -2340,10 +2340,10 @@
       "predicted_flagged": true,
       "predicted_high_risk": false,
       "meets_expected_risk": true,
-      "parse_ms": 1.46,
+      "parse_ms": 1.26,
       "module_ms": {
-        "text": 7.15,
-        "link": 0.11,
+        "text": 6.09,
+        "link": 0.18,
         "image": 0.01,
         "document": 0.01
       },
@@ -2363,7 +2363,7 @@
         "text_credential_request",
         "text_model_score"
       ],
-      "duration_ms": 9.11
+      "duration_ms": 7.85
     },
     {
       "id": "html_hidden_iframe_phishing",
@@ -2378,10 +2378,10 @@
       "predicted_flagged": true,
       "predicted_high_risk": true,
       "meets_expected_risk": true,
-      "parse_ms": 2.07,
+      "parse_ms": 1.12,
       "module_ms": {
-        "text": 8.3,
-        "link": 0.1,
+        "text": 8.11,
+        "link": 0.18,
         "image": 0.01,
         "document": 0.01
       },
@@ -2403,7 +2403,7 @@
         "text_threat_language",
         "text_urgency_language"
       ],
-      "duration_ms": 10.7
+      "duration_ms": 9.6
     }
   ],
   "notes": [

@@ -71,7 +71,9 @@ def _eml(
         message.set_content("")
     for file_name, content_type, data in attachments or []:
         maintype, subtype = content_type.split("/", 1)
-        message.add_attachment(data, maintype=maintype, subtype=subtype, filename=file_name)
+        message.add_attachment(
+            data, maintype=maintype, subtype=subtype, filename=file_name
+        )
     # EmailMessage generates a random multipart boundary by default. Pin one per
     # MIME container so the fixture bytes (and their hashes) are reproducible.
     for index, part in enumerate(message.walk()):
@@ -118,7 +120,9 @@ def _pdf_with_javascript() -> bytes:
 
 
 def _pdf_with_launch() -> bytes:
-    return b"%PDF-1.7\n1 0 obj\n<< /OpenAction 2 0 R /Launch (cmd.exe) >>\nendobj\n%%EOF\n"
+    return (
+        b"%PDF-1.7\n1 0 obj\n<< /OpenAction 2 0 R /Launch (cmd.exe) >>\nendobj\n%%EOF\n"
+    )
 
 
 def _pdf_with_embedded_file() -> bytes:
@@ -128,16 +132,27 @@ def _pdf_with_embedded_file() -> bytes:
     )
 
 
+FIXED_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
+
+
 def _zip(entries: dict[str, bytes]) -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for name, content in entries.items():
-            archive.writestr(name, content)
+            # Pin entry timestamps; writestr(name, ...) uses the current clock and
+            # would make the "deterministic" fixture bytes change between calls.
+            info = zipfile.ZipInfo(name, date_time=FIXED_ZIP_TIME)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o600 << 16
+            archive.writestr(info, content)
     return buffer.getvalue()
 
 
 def _docx(*, macro: bool = False) -> bytes:
-    entries = {"[Content_Types].xml": b"<Types/>", "word/document.xml": b"<w:document/>"}
+    entries = {
+        "[Content_Types].xml": b"<Types/>",
+        "word/document.xml": b"<w:document/>",
+    }
     if macro:
         entries["word/vbaProject.bin"] = b"macro-bytes"
     return _zip(entries)
@@ -153,7 +168,9 @@ def _ole_doc() -> bytes:
 
 def _svg(*, active: bool) -> bytes:
     if active:
-        return b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+        return (
+            b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+        )
     return b'<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>'
 
 

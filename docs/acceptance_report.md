@@ -212,8 +212,8 @@ Evidence:
 | xss.eml | 7.8 | 1.6 | 5.6 | 0.2 | medium | PASS |
 
 - Regression test `backend/tests/test_performance.py` enforces the <=30 s limit offline.
-- Mixed-set evaluation latency (57 fixtures, offline, cold model load): mean 143.7 ms, max
-  7313.3 ms, total 8193.3 ms, all <= 30 s (`ml/reports/e2e_eval.json`).
+- Mixed-set evaluation latency (57 fixtures, offline, cold model load): mean 50.5 ms, max
+  2158.6 ms, total 2881.2 ms, all <= 30 s (`ml/reports/e2e_eval.json`).
 
 ## A16 - Backend coverage >= 70%; e2e demo test passes; `make demo` seeds and runs demo
 

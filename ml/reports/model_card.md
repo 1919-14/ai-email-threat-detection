@@ -157,8 +157,8 @@ Final metrics (2026-12-24):
 | Flagged (medium+ / INCOMPLETE) | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 0.0000 | 24 | 0 | 0 | 33 |
 | High-risk (high/critical band) | 0.7895 | 1.0000 | 0.6364 | 0.7778 | 0.0000 | 24 | 0 | 12 | 21 |
 
-- Severity expectations met: 57/57 (1.0000); INCOMPLETE 0; parse failures 0; latency mean 143.7 ms,
-  max 7313.3 ms (cold model load), all ≤ 30 s.
+- Severity expectations met: 57/57 (1.0000); INCOMPLETE 0; parse failures 0; latency mean 50.5 ms,
+  max 2158.6 ms (cold model load), all ≤ 30 s.
 - By category: benign 24/24 expected risk met (avg 9.4); spam 9/9 flagged (avg 59.4); phishing
   11/11 high/critical (avg 82.0); malicious_attachment 11/11 flagged / 9 high-risk (avg 71.4);
   html_xss 2/2 flagged (avg 62.5).
