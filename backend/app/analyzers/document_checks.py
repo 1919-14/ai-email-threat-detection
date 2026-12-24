@@ -31,13 +31,37 @@ _FLATE_HINT_RE = re.compile(rb"/FlateDecode", re.IGNORECASE)
 _PDF_DEEP_MARKERS: tuple[tuple[str, bytes], ...] = (
     ("pdf_javascript", b"/javascript"),
     ("pdf_javascript", b"/js"),
-    ("pdf_auto_action", b"/openaction"),
     ("pdf_launch_action", b"/launch"),
     ("pdf_embedded_file", b"/embeddedfile"),
     ("pdf_additional_actions", b"/aa"),
     ("pdf_xfa_form", b"/xfa"),
     ("pdf_rich_media", b"/richmedia"),
 )
+_OPEN_ACTION_RE = re.compile(rb"/OpenAction\b", re.IGNORECASE)
+
+
+def pdf_bytes_outside_streams(data: bytes) -> bytes:
+    """Raw PDF bytes with stream payloads removed (avoids binary false hits)."""
+    return _STREAM_RE.sub(b"", data[:MAX_DEEP_SCAN_BYTES])
+
+
+def open_action_is_active(raw: bytes) -> bool:
+    """True unless /OpenAction is a harmless initial-view page destination."""
+    for match in _OPEN_ACTION_RE.finditer(raw[:MAX_DEEP_SCAN_BYTES]):
+        tail = raw[match.end() : match.end() + 512].lstrip()
+        if tail.startswith(b"["):
+            # Page destination array e.g. [3 0 R /Fit] - just initial view.
+            continue
+        if tail.startswith(b"<<"):
+            head = tail.lower()
+            action = re.search(rb"/s\s*/([a-z0-9]+)", head)
+            if action is not None and action.group(1) == b"goto":
+                continue
+            return True
+        return True
+    return False
+
+
 _VBA_SUSPICIOUS_KEYWORDS = frozenset(
     {
         "autoopen",
@@ -194,13 +218,14 @@ def scan_pdf_deep(data: bytes) -> PdfDeepFeatures:
         return PdfDeepFeatures()
     payloads = _pdf_stream_payloads(data)
     stream_blob = b"\n".join(payloads).lower()
+    outside = pdf_bytes_outside_streams(data)
     markers: list[str] = []
     for code, marker in _PDF_DEEP_MARKERS:
         if marker in stream_blob and code not in markers:
             markers.append(code)
 
     javascript = "pdf_javascript" in markers
-    open_action = "pdf_auto_action" in markers
+    open_action = open_action_is_active(outside) or open_action_is_active(stream_blob)
     launch_action = "pdf_launch_action" in markers
     embedded_files: list[str] = []
     xfa = "pdf_xfa_form" in markers
@@ -209,11 +234,9 @@ def scan_pdf_deep(data: bytes) -> PdfDeepFeatures:
     encrypted = False
     page_count = 0
 
-    lowered = data.lower()
+    lowered = outside.lower()
     if b"/javascript" in lowered or re.search(rb"/js(?![a-z0-9])", lowered):
         javascript = True
-    if b"/openaction" in lowered:
-        open_action = True
     if b"/launch" in lowered:
         launch_action = True
     if b"/embeddedfile" in lowered:
@@ -237,11 +260,22 @@ def scan_pdf_deep(data: bytes) -> PdfDeepFeatures:
         root = reader.trailer.get("/Root")
         root_dict = root.get_object() if isinstance(root, IndirectObject) else root
         if isinstance(root_dict, DictionaryObject):
-            if "/OpenAction" in root_dict:
-                open_action = True
 
             def _lookup(value: Any) -> Any:
                 return value.get_object() if isinstance(value, IndirectObject) else value
+
+            if "/OpenAction" in root_dict:
+                resolved = _lookup(root_dict.get("/OpenAction"))
+                if isinstance(resolved, DictionaryObject):
+                    action_name = str(_lookup(resolved.get("/S")) or "")
+                    open_action = action_name not in {"/GoTo"}
+                elif isinstance(resolved, list):
+                    # [page /Fit] or [page /XYZ ...] is only the initial view.
+                    open_action = False
+                else:
+                    open_action = True
+            else:
+                open_action = False
 
             names = _lookup(root_dict.get("/Names"))
             if isinstance(names, DictionaryObject):

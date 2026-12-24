@@ -38,6 +38,76 @@ MODEL_VERSION = "text-model-v0"
 MAX_MATCHES_PER_RULE = 5
 SUSPICIOUS_SCORE = 0.3
 MALICIOUS_SCORE = 0.75
+# Legitimate notices often say "use your password to open the attached PDF".
+# The classifier learned "password" as a strong credential-phishing signal, so
+# this context-aware cap prevents a high score when the password is only for a
+# locally attached protected document and no credential solicitation is present.
+BENIGN_ATTACHMENT_SCORE_CAP = 0.25
+
+_PASSWORD_OPEN_RE = re.compile(
+    r"\b(?:use|enter|type|provide|supply)\s+(?:your\s+|the\s+)?password\s+"
+    r"(?:to|for)\s+(?:open|unlock|view|read|access|decrypt)\b",
+    re.IGNORECASE,
+)
+_PASSWORD_REQUIRED_RE = re.compile(
+    r"\bpassword\s+(?:is\s+|will be\s+)?(?:required\s+)?(?:to|for)\s+"
+    r"(?:open|unlock|view|read|access|decrypt)\b",
+    re.IGNORECASE,
+)
+_PASSWORD_PROTECTED_RE = re.compile(
+    r"\bpassword[- ]protected\s+(?:pdf|document|file|attachment|spreadsheet|workbook|zip)\b",
+    re.IGNORECASE,
+)
+_ATTACHMENT_REFERENCE_RE = re.compile(
+    r"\b(?:attached|attachment|enclosed|enclosure)\b|"
+    r"\b(?:pdf|docx?|xlsx?|pptx?|zip)\s+(?:file|document|attachment)\b",
+    re.IGNORECASE,
+)
+_DOCUMENT_SUFFIXES = frozenset({".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".zip"})
+_CREDENTIAL_SOLICITATION_RE = re.compile(
+    r"\b(?:verify|confirm|update|reset|change|validate|re-?enter|submit|send|share|"
+    r"reply\s+with|email\s+us)\s+(?:us\s+|me\s+)?(?:your\s+|the\s+)?"
+    r"(?:password|passcode|credentials?|pin|otp|2fa)\b|"
+    r"\b(?:enter|type)\s+(?:your\s+)?password\s+(?:on|at|in|into)\s+"
+    r"(?:the\s+)?(?:website|site|page|portal|link|form|window)\b|"
+    r"\b(?:click|tap)\s+(?:here|the\s+link|the\s+button|below|this\s+link)\b|"
+    r"\b(?:log\s*in|login|sign\s*in|authenticate)\s+"
+    r"(?:here|now|to\s+your\s+account|with\s+your\s+password|using\s+your\s+password)\b|"
+    r"\b(?:log\s*in|login|sign\s*in)\b[^.\n]{0,80}\bpassword\b|"
+    r"\bpassword\b[^.\n]{0,80}\b(?:log\s*in|login|sign\s*in)\b|"
+    r"\b(?:access|unlock|verify)\s+your\s+"
+    r"(?:account|online\s+account|profile|wallet|bank(?:ing)?)\b",
+    re.IGNORECASE,
+)
+
+
+def _has_document_attachment(email: EmailContext) -> bool:
+    for attachment in email.attachments:
+        if attachment.is_inline_image:
+            continue
+        file_type = (attachment.file_type or "").lower()
+        name = (attachment.file_name or "").lower()
+        if file_type.startswith(("application/pdf", "application/msword", "application/vnd.")):
+            return True
+        if any(name.endswith(suffix) for suffix in _DOCUMENT_SUFFIXES):
+            return True
+    return False
+
+
+def _password_protected_attachment_context(email: EmailContext, text: str) -> bool:
+    """True for benign 'use your password to open the attached PDF' notices."""
+    if _CREDENTIAL_SOLICITATION_RE.search(text):
+        return False
+    has_instruction = bool(
+        _PASSWORD_OPEN_RE.search(text)
+        or _PASSWORD_REQUIRED_RE.search(text)
+        or _PASSWORD_PROTECTED_RE.search(text)
+    )
+    if not has_instruction:
+        return False
+    if "password" not in text.lower():
+        return False
+    return bool(_ATTACHMENT_REFERENCE_RE.search(text) or _has_document_attachment(email))
 
 
 @dataclass(frozen=True)
@@ -314,16 +384,35 @@ class TextAnalyzer(Analyzer):
                 model_version=model_version,
             )
 
-        score = clamp_score(prediction.p_malicious)
+        raw_score = clamp_score(prediction.p_malicious)
+        benign_attachment = _password_protected_attachment_context(email, text)
+        score = raw_score
+        if benign_attachment and score > BENIGN_ATTACHMENT_SCORE_CAP:
+            score = BENIGN_ATTACHMENT_SCORE_CAP
         version = prediction.model_version or model_version
+        detail = f"P(malicious)={score:.4f} model={version} chunks={prediction.chunks}"
+        if score != raw_score:
+            detail += f" raw_p={raw_score:.4f} context=password_protected_attachment"
         findings: list[Finding] = [
             Finding(
                 code="text_model_score",
                 severity=_score_severity(score),
-                detail=(f"P(malicious)={score:.4f} model={version} chunks={prediction.chunks}"),
+                detail=detail,
                 weight=score,
             )
         ]
+        if benign_attachment:
+            findings.append(
+                Finding(
+                    code="text_password_protected_attachment",
+                    severity="info",
+                    detail=(
+                        "Password refers to opening a protected attachment, "
+                        "not to an account credential request"
+                    ),
+                    weight=0.0,
+                )
+            )
         findings.extend(_signal_findings(prediction))
 
         # SPF/DKIM/DMARC results and suspicious Received chains stay zero-weight evidence.
@@ -331,6 +420,8 @@ class TextAnalyzer(Analyzer):
 
         # Heuristic rules stay as zero-weight supporting evidence only.
         for rule in _TEXT_RULES:
+            if benign_attachment and rule.code == "text_credential_request":
+                continue
             matched = _match_rule(rule, text)
             if not matched:
                 continue
