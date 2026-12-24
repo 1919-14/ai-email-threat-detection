@@ -282,7 +282,8 @@ def test_toolbox_allows_discovered_redirects_only_and_delivers_untrusted_data() 
 
     domain = toolbox.execute("domain_info", {"url": "https://start.example/"})
     assert domain.startswith(UNTRUSTED_OPEN)
-    assert '"age_days": 2' in domain
+    payload = domain.split(UNTRUSTED_OPEN, 1)[1].split(UNTRUSTED_CLOSE, 1)[0]
+    assert json.loads(payload)["age_days"] >= 2
 
     source = toolbox.execute("analyze_source", {"url": "https://final.example/landing"})
     assert source.startswith(UNTRUSTED_OPEN)

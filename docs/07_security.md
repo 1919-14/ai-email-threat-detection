@@ -24,3 +24,6 @@ This system handles hostile input by design.
 - Treat email/page text as untrusted in every LLM prompt (prompt injection).
 - Argon2 passwords, RBAC, parameterised queries, output escaping, upload size limits.
 - Tests use EICAR and synthetic samples only.
+
+- Read/unread state is local app state (email.is_read/ead_at, owner-scoped /read and /unread); Gmail UNREAD labels are not modified automatically. Recipient suggestions only expose addresses already present in the caller's own mailbox senders/allowlist (admins get global SOC scope).
+- Appearance themes and reading preferences are stored only in browser localStorage (etd.preferences), never server-side. Auto-routing moves high/critical spam-style reports to Spam, other high/critical to AI-Quarantine, low to AI-Verified, and trusted allowlist matches to Special Queue; every routing action is audited.

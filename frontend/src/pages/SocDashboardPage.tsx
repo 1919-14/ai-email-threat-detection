@@ -81,6 +81,7 @@ const TABS: Array<{ id: SocTab; label: string; icon: typeof ShieldAlert }> = [
 function folderLabel(folder: string): string {
   const names: Record<string, string> = {
     inbox: 'Inbox',
+    sent: 'Sent',
     special_queue: 'Special Queue',
     verified: 'AI-Verified',
     quarantine: 'AI-Quarantine',
@@ -527,6 +528,7 @@ export function SocDashboardPage({
                   >
                     <option value="">All labels</option>
                     <option value="inbox">Inbox</option>
+                    <option value="sent">Sent</option>
                     <option value="special_queue">Special Queue</option>
                     <option value="verified">AI-Verified</option>
                     <option value="quarantine">AI-Quarantine</option>

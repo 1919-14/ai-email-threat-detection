@@ -41,6 +41,9 @@ const emailDetailPayload = {
   parse_error: null,
   folder: 'quarantine',
   snippet: 'Please verify your account.',
+  is_read: false,
+  read_at: null,
+  recipients: null,
   report: reportBrief,
   body: 'Please verify your account.',
   sender_ip: null,
@@ -110,11 +113,12 @@ const reportDetailPayload = {
 };
 
 const foldersPayload = [
-  { key: 'inbox', name: 'Inbox', label_name: null, count: 2 },
-  { key: 'special_queue', name: 'Special Queue', label_name: 'Special-Queue', count: 0 },
-  { key: 'verified', name: 'AI-Verified', label_name: 'AI-Verified', count: 1 },
-  { key: 'quarantine', name: 'AI-Quarantine', label_name: 'AI-Quarantine', count: 1 },
-  { key: 'spam', name: 'Spam', label_name: 'Spam', count: 0 },
+  { key: 'inbox', name: 'Inbox', label_name: null, count: 2, unread_count: 1 },
+  { key: 'sent', name: 'Sent', label_name: 'SENT', count: 1, unread_count: 0 },
+  { key: 'special_queue', name: 'Special Queue', label_name: 'Special-Queue', count: 0, unread_count: 0 },
+  { key: 'verified', name: 'AI-Verified', label_name: 'AI-Verified', count: 1, unread_count: 1 },
+  { key: 'quarantine', name: 'AI-Quarantine', label_name: 'AI-Quarantine', count: 1, unread_count: 1 },
+  { key: 'spam', name: 'Spam', label_name: 'Spam', count: 0, unread_count: 0 },
 ];
 
 const gmailStatusPayload = {
@@ -163,6 +167,15 @@ function mockApi(options: { exchangeError?: boolean } = {}) {
     }
     if (url === '/api/v1/gmail/status') {
       return jsonResponse(gmailStatusPayload);
+    }
+    if (url === '/api/v1/gmail/accounts/1/sync' && method === 'POST') {
+      return jsonResponse({ account_id: 1, status: 'queued' }, 202);
+    }
+    if (url === '/api/v1/emails/3/read' && method === 'POST') {
+      return jsonResponse({ email_id: 3, is_read: true, read_at: '2026-12-20T14:10:00' });
+    }
+    if (url === '/api/v1/emails/3/unread' && method === 'POST') {
+      return jsonResponse({ email_id: 3, is_read: false, read_at: null });
     }
     if (url === '/api/v1/emails/3' && method === 'GET') {
       return jsonResponse(emailDetailPayload);
@@ -246,6 +259,8 @@ describe('App', () => {
     expect(screen.getByTestId('mail-row-3')).toHaveTextContent(
       'URGENT: Your account will be suspended',
     );
+    expect(screen.getByTestId('mail-row-3')).toHaveAttribute('data-read', 'false');
+    expect(screen.getByTestId('unread-quarantine')).toHaveTextContent('1');
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining('/api/v1/emails?folder=inbox'),
       expect.objectContaining({
@@ -253,8 +268,18 @@ describe('App', () => {
       }),
     );
     expect(screen.getByTestId('gmail-connected')).toBeInTheDocument();
+    // A stale/never-synced Gmail account auto-queues a sync without clicking Sync now.
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/gmail/accounts/1/sync',
+        expect.objectContaining({ method: 'POST' }),
+      ),
+    );
 
-    // Open the reader from the inbox row.
+    // Open the reader from the inbox row; opening marks it read and refreshes folder counts.
+    const foldersCallsBeforeRead = fetchMock.mock.calls.filter(
+      ([url]) => String(url) === '/api/v1/folders',
+    ).length;
     await user.click(screen.getByTestId('mail-row-3'));
     await waitFor(() =>
       expect(
@@ -262,12 +287,25 @@ describe('App', () => {
       ).toBeInTheDocument(),
     );
     expect(window.location.hash).toBe('#/emails/3');
+    expect(screen.getByTestId('email-body')).toHaveTextContent('Please verify your account.');
+    // Forensic report starts closed with score/category + INCOMPLETE, content is visible first.
+    expect(screen.getByTestId('forensic-collapsed')).toHaveTextContent(/INCOMPLETE · not fully verified/i);
+    expect(screen.queryByTestId('forensic-diagnosis')).not.toBeInTheDocument();
+    await user.click(screen.getByTestId('forensic-toggle'));
     expect(screen.getByTestId('forensic-diagnosis')).toBeInTheDocument();
     expect(screen.getByTestId('forensic-overall')).toHaveTextContent(/needs caution/i);
     expect(screen.getByTestId('forensic-incomplete')).toHaveTextContent(/NOT fully verified/i);
-    expect(screen.getByTestId('email-body')).toHaveTextContent('Please verify your account.');
     expect(screen.getByRole('heading', { level: 3, name: /link analysis/i })).toBeInTheDocument();
     expect(screen.getAllByText(/verify your password/i).length).toBeGreaterThan(0);
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.filter(([url]) => String(url) === '/api/v1/folders').length,
+      ).toBeGreaterThan(foldersCallsBeforeRead),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/emails/3/read',
+      expect.objectContaining({ method: 'POST' }),
+    );
 
     // Back to the inbox and then sign out.
     await user.click(screen.getByRole('button', { name: /back to inbox/i }));
@@ -405,6 +443,60 @@ describe('App', () => {
       '/api/v1/soc/overview',
       expect.anything(),
     );
+  });
+
+  it('opens Settings from the sidebar, applies a theme and persists reading preferences', async () => {
+    window.localStorage.setItem('aetd.token', 'user-token');
+    window.localStorage.setItem('aetd.user', JSON.stringify(userPayload));
+    window.location.hash = '#/inbox';
+    const fetchMock = mockApi();
+    const user = userEvent.setup();
+    render(<App />);
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: /^inbox$/i })).toBeInTheDocument(),
+    );
+    expect(screen.getByTestId('mail-layout')).toHaveAttribute('data-theme', 'contrast');
+    await user.click(screen.getByTestId('settings-link'));
+    await waitFor(() => expect(screen.getByTestId('settings-page')).toBeInTheDocument());
+    expect(window.location.hash).toBe('#/settings');
+    await user.click(screen.getByTestId('theme-option-sketch'));
+    expect(screen.getByTestId('mail-layout')).toHaveAttribute('data-theme', 'sketch');
+    expect(window.localStorage.getItem('aetd.preferences')).toContain('"theme":"sketch"');
+    await user.click(screen.getByTestId('pref-mark-read-on-open'));
+    expect(window.localStorage.getItem('aetd.preferences')).toContain('"markReadOnOpen":false');
+    await user.click(screen.getByRole('button', { name: /back to inbox/i }));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: /^inbox$/i })).toBeInTheDocument(),
+    );
+    await waitFor(() => expect(screen.getByTestId('mail-row-3')).toBeInTheDocument());
+    await user.click(screen.getByTestId('mail-row-3'));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { level: 1, name: /urgent: your account/i }),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByTestId('reader-read-state')).toHaveTextContent('Unread');
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      '/api/v1/emails/3/read',
+      expect.anything(),
+    );
+  });
+
+  it('opens the Analyse custom mail dialog from the sidebar instead of an inbox bar', async () => {
+    window.localStorage.setItem('aetd.token', 'user-token');
+    window.localStorage.setItem('aetd.user', JSON.stringify(userPayload));
+    window.location.hash = '#/inbox';
+    mockApi();
+    const user = userEvent.setup();
+    render(<App />);
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: /^inbox$/i })).toBeInTheDocument(),
+    );
+    expect(screen.queryByLabelText(/upload an email/i)).not.toBeInTheDocument();
+    await user.click(screen.getByTestId('analyse-custom-mail'));
+    expect(screen.getByRole('dialog')).toHaveTextContent(/Analyse custom mail/i);
+    await user.click(screen.getByRole('button', { name: /close analyse custom mail/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('lets an admin toggle into the SOC view and back to the inbox', async () => {

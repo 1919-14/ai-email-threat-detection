@@ -22,6 +22,8 @@ const emailDetail: EmailDetail = {
   parse_error: null,
   folder: 'inbox',
   snippet: 'Please verify your account.',
+  is_read: false,
+  read_at: null,
   report: { report_id: 7, risk_score: 85, risk_level: 'critical', is_incomplete: false },
   body: 'Please verify your account.\nDo not share your password.',
   sender_ip: '203.0.113.10',
@@ -113,6 +115,16 @@ function mockReader(overrides: Partial<EmailDetail> = {}) {
     if (url === '/api/v1/reports/7' && method === 'GET') {
       return jsonResponse({ ...reportDetail, email: detail });
     }
+    if (url === '/api/v1/emails/3/read' && method === 'POST') {
+      return jsonResponse({
+        email_id: 3,
+        is_read: true,
+        read_at: '2026-12-20T14:10:00',
+      });
+    }
+    if (url === '/api/v1/emails/3/unread' && method === 'POST') {
+      return jsonResponse({ email_id: 3, is_read: false, read_at: null });
+    }
     if (url === '/api/v1/emails/3/quarantine' && method === 'POST') {
       return jsonResponse({
         email_id: 3,
@@ -164,6 +176,18 @@ describe('MailReaderPage', () => {
         screen.getByRole('heading', { level: 1, name: /urgent: your account/i }),
       ).toBeInTheDocument(),
     );
+    // The message content is first and the full forensic report starts collapsed.
+    expect(screen.getByTestId('email-body')).toHaveTextContent('Do not share your password.');
+    expect(screen.getByTestId('forensic-collapsed')).toHaveTextContent(/High risk/i);
+    expect(screen.getByTestId('forensic-collapsed')).toHaveTextContent(/category: critical risk/i);
+    expect(screen.queryByTestId('forensic-diagnosis')).not.toBeInTheDocument();
+    expect(screen.getByTestId('reader-read-state')).toHaveTextContent('Read');
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/emails/3/read',
+      expect.objectContaining({ method: 'POST' }),
+    );
+
+    await user.click(screen.getByTestId('forensic-toggle'));
     expect(screen.getByTestId('forensic-diagnosis')).toHaveTextContent(/High risk/i);
     expect(screen.getByTestId('forensic-finding-credential_request')).toBeInTheDocument();
     expect(screen.getByTestId('email-body')).toHaveTextContent('Do not share your password.');
@@ -176,6 +200,8 @@ describe('MailReaderPage', () => {
     expect(screen.getByText(/application\/pdf/)).toBeInTheDocument();
     expect(screen.getByText(/2\.0 KB/)).toBeInTheDocument();
     expect(screen.getByTestId('reader-folder')).toHaveTextContent('Inbox');
+    // Feedback is only shown for AI spam/quarantine folders, not every mail.
+    expect(screen.queryByTestId('feedback-card')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /^quarantine$/i }));
     await waitFor(() =>
@@ -189,6 +215,84 @@ describe('MailReaderPage', () => {
     expect(actionCall).toBeTruthy();
     expect(actionCall?.[1]?.headers).toEqual(
       expect.objectContaining({ Authorization: 'Bearer test-token' }),
+    );
+  });
+
+  it('shows feedback only on quarantine/spam mail and lets any message be replied to', async () => {
+    const fetchMock = mockReader({ folder: 'quarantine', gmail_thread_id: null });
+    const user = userEvent.setup();
+    render(
+      <MailReaderPage
+        token="test-token"
+        emailId={3}
+        navigate={vi.fn()}
+        onUnauthorized={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(screen.getByTestId('feedback-card')).toBeInTheDocument());
+    expect(screen.getByTestId('feedback-card')).toHaveTextContent(
+      /AI automatically moved this message to AI-Quarantine/i,
+    );
+    expect(screen.getByRole('button', { name: /^reply$/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^reply$/i }));
+    const dialog = screen.getByRole('dialog');
+    expect(screen.getByLabelText(/^to$/i)).toHaveValue(
+      'Account Security <security-alert@paypa1.example>',
+    );
+    expect(screen.getByLabelText(/^subject$/i)).toHaveValue(
+      'Re: URGENT: Your account will be suspended',
+    );
+    expect(dialog).toHaveTextContent(/remain editable/i);
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/emails/3/read',
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it('marks a message read manually when markReadOnOpen is off', async () => {
+    const fetchMock = mockReader();
+    const user = userEvent.setup();
+    render(
+      <MailReaderPage
+        token="test-token"
+        emailId={3}
+        navigate={vi.fn()}
+        onUnauthorized={vi.fn()}
+        markReadOnOpen={false}
+      />,
+    );
+    await waitFor(() => expect(screen.getByTestId('reader-read-state')).toHaveTextContent('Unread'));
+    expect(
+      fetchMock.mock.calls.some(([url]) => String(url) === '/api/v1/emails/3/read'),
+    ).toBe(false);
+    await user.click(screen.getByRole('button', { name: /mark read/i }));
+    await waitFor(() => expect(screen.getByTestId('reader-read-state')).toHaveTextContent('Read'));
+    expect(screen.getByTestId('reader-action-notice')).toHaveTextContent(/Marked as read/i);
+  });
+
+  it('marks a read message unread from the reader toolbar', async () => {
+    const fetchMock = mockReader();
+    const onMailboxChanged = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <MailReaderPage
+        token="test-token"
+        emailId={3}
+        navigate={vi.fn()}
+        onUnauthorized={vi.fn()}
+        onMailboxChanged={onMailboxChanged}
+      />,
+    );
+    await waitFor(() => expect(screen.getByTestId('reader-read-state')).toHaveTextContent('Read'));
+    await waitFor(() => expect(onMailboxChanged).toHaveBeenCalled());
+    await user.click(screen.getByRole('button', { name: /mark unread/i }));
+    await waitFor(() =>
+      expect(screen.getByTestId('reader-read-state')).toHaveTextContent('Unread'),
+    );
+    expect(screen.getByTestId('reader-action-notice')).toHaveTextContent(/Marked as unread/i);
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/emails/3/unread',
+      expect.objectContaining({ method: 'POST' }),
     );
   });
 
@@ -231,7 +335,12 @@ describe('MailReaderPage', () => {
 
     await user.click(screen.getByRole('button', { name: /^reply$/i }));
     expect(screen.getByRole('dialog')).toHaveTextContent(/Reply with Gmail/i);
-    expect(screen.getByText(/To: Account Security/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^to$/i)).toHaveValue(
+      'Account Security <security-alert@paypa1.example>',
+    );
+    expect(screen.getByLabelText(/^subject$/i)).toHaveValue(
+      'Re: URGENT: Your account will be suspended',
+    );
   });
 
   it('surfaces retryable action failures without pretending the folder changed', async () => {
@@ -282,8 +391,35 @@ describe('MailReaderPage', () => {
       />,
     );
     await waitFor(() => expect(screen.getByText(/Analysis is still running/i)).toBeInTheDocument());
+    expect(screen.getByTestId('forensic-collapsed')).toHaveTextContent(/Analysis pending/i);
+    await userEvent.setup().click(screen.getByTestId('forensic-toggle'));
     expect(screen.getByTestId('forensic-overall')).toHaveTextContent(/Not analysed yet/i);
     expect(screen.getByTestId('forensic-diagnosis')).toBeInTheDocument();
+  });
+
+  it('renders a Sent mailbox copy with To, content and no forensic/analysis pending block', async () => {
+    mockReader({
+      folder: 'sent',
+      recipients: 'priya@example.org, bob@example.com',
+      sender: 'me@example.com',
+      report: null,
+      gmail_thread_id: null,
+    });
+    render(
+      <MailReaderPage
+        token="test-token"
+        emailId={3}
+        navigate={vi.fn()}
+        onUnauthorized={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(screen.getByTestId('mail-reader')).toBeInTheDocument());
+    expect(screen.getByText(/To: priya@example\.org, bob@example\.com/i)).toBeInTheDocument();
+    expect(screen.getByTestId('reader-folder')).toHaveTextContent('Sent');
+    expect(screen.getByTestId('email-body')).toBeInTheDocument();
+    expect(screen.queryByTestId('forensic-collapsed')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Analysis is still running/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^reply$/i })).not.toBeInTheDocument();
   });
 
   it('renders hostile fields as inert text with no anchors or executable elements', async () => {

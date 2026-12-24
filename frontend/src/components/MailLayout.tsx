@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import type { CSSProperties, FormEvent, ReactNode } from 'react';
 import {
   AlertOctagon,
   AlertTriangle,
   Ban,
   BadgeCheck,
+  FilePlus2,
   Folder,
   Inbox,
   LogOut,
@@ -12,6 +13,8 @@ import {
   PenLine,
   RefreshCw,
   Search,
+  Send,
+  Settings as SettingsIcon,
   ShieldCheck,
   Star,
 } from 'lucide-react';
@@ -22,10 +25,13 @@ import {
   fetchGmailStatus,
   syncGmailAccount,
 } from '../api';
+import { AnalyseMailModal } from './AnalyseMailModal';
 import { ComposeModal } from './ComposeModal';
 import { WobblyButton } from './WobblyButton';
 import { WobblyCard } from './WobblyCard';
 import { parseHashRoute } from '../routing';
+import { themeCssVars } from '../theme/preferences';
+import type { ShellTheme } from '../theme/preferences';
 import { wobblyMd, wobblySm } from '../theme/tokens';
 import type { FolderOut, GmailStatusOut, User } from '../types';
 
@@ -38,18 +44,23 @@ interface MailLayoutProps {
   onSignOut: () => void;
   children: ReactNode;
   onNavigateExternal?: (url: string) => void;
+  refreshSignal?: number;
+  onMailboxChanged?: () => void;
+  theme?: ShellTheme;
 }
 
 const DEFAULT_FOLDERS: FolderOut[] = [
-  { key: 'inbox', name: 'Inbox', label_name: null, count: 0 },
-  { key: 'special_queue', name: 'Special Queue', label_name: 'Special-Queue', count: 0 },
-  { key: 'verified', name: 'AI-Verified', label_name: 'AI-Verified', count: 0 },
-  { key: 'quarantine', name: 'AI-Quarantine', label_name: 'AI-Quarantine', count: 0 },
-  { key: 'spam', name: 'Spam', label_name: 'Spam', count: 0 },
+  { key: 'inbox', name: 'Inbox', label_name: null, count: 0, unread_count: 0 },
+  { key: 'sent', name: 'Sent', label_name: 'SENT', count: 0, unread_count: 0 },
+  { key: 'special_queue', name: 'Special Queue', label_name: 'Special-Queue', count: 0, unread_count: 0 },
+  { key: 'verified', name: 'AI-Verified', label_name: 'AI-Verified', count: 0, unread_count: 0 },
+  { key: 'quarantine', name: 'AI-Quarantine', label_name: 'AI-Quarantine', count: 0, unread_count: 0 },
+  { key: 'spam', name: 'Spam', label_name: 'Spam', count: 0, unread_count: 0 },
 ];
 
 const FOLDER_ICONS: Record<string, typeof Inbox> = {
   inbox: Inbox,
+  sent: Send,
   special_queue: BadgeCheck,
   verified: ShieldCheck,
   quarantine: AlertOctagon,
@@ -73,6 +84,9 @@ export function MailLayout({
   onSignOut,
   children,
   onNavigateExternal,
+  refreshSignal = 0,
+  onMailboxChanged,
+  theme = 'contrast',
 }: MailLayoutProps) {
   const parsed = parseHashRoute(route);
   const currentFolder = parsed.params.get('folder') || 'inbox';
@@ -81,6 +95,8 @@ export function MailLayout({
   const onAllowlistPage = parsed.path === '/allowlist';
   const onAdminPage = parsed.path === '/admin';
   const onSocPage = parsed.path === '/soc' || parsed.path.startsWith('/soc/');
+  const onSettingsPage = parsed.path === '/settings';
+  const themeVars = themeCssVars(theme) as CSSProperties;
   const searchRef = useRef<HTMLInputElement>(null);
   const [folders, setFolders] = useState<FolderOut[] | null>(null);
   const [foldersError, setFoldersError] = useState<string | null>(null);
@@ -90,7 +106,9 @@ export function MailLayout({
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [composeOpen, setComposeOpen] = useState(false);
+  const [analyseOpen, setAnalyseOpen] = useState(false);
   const [foldersReloadKey, setFoldersReloadKey] = useState(0);
+  const autoSyncAttemptedFor = useRef<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -113,9 +131,37 @@ export function MailLayout({
       });
     fetchGmailStatus(token)
       .then((payload) => {
-        if (active) {
-          setGmail(payload);
-          setGmailError(null);
+        if (!active) {
+          return;
+        }
+        setGmail(payload);
+        setGmailError(null);
+        const account = payload.accounts[0];
+        if (
+          payload.connected &&
+          account &&
+          autoSyncAttemptedFor.current !== account.account_id
+        ) {
+          autoSyncAttemptedFor.current = account.account_id;
+          const lastSyncTime = account.last_sync ? new Date(account.last_sync).getTime() : 0;
+          const stale = !lastSyncTime || Date.now() - lastSyncTime > 60_000;
+          if (stale && account.sync_status !== 'syncing') {
+            setSyncBusy(true);
+            syncGmailAccount(token, account.account_id)
+              .then((result) => {
+                if (active) {
+                  setSyncNotice(`Auto-syncing Gmail... (${result.status})`);
+                }
+              })
+              .catch(() => {
+                // Manual Sync now remains available if the queue is temporarily down.
+              })
+              .finally(() => {
+                if (active) {
+                  setSyncBusy(false);
+                }
+              });
+          }
         }
       })
       .catch((caught: unknown) => {
@@ -131,7 +177,7 @@ export function MailLayout({
     return () => {
       active = false;
     };
-  }, [token, foldersReloadKey, onUnauthorized]);
+  }, [token, foldersReloadKey, refreshSignal, onUnauthorized]);
 
   const visibleFolders = folders ?? DEFAULT_FOLDERS;
 
@@ -166,6 +212,11 @@ export function MailLayout({
     },
     [navigate, currentFolder],
   );
+
+  const handleMailboxChanged = useCallback(() => {
+    setFoldersReloadKey((value) => value + 1);
+    onMailboxChanged?.();
+  }, [onMailboxChanged]);
 
   const handleConnectGmail = useCallback(async () => {
     setConnectBusy(true);
@@ -217,8 +268,13 @@ export function MailLayout({
   }, [gmail, token, onUnauthorized]);
 
   return (
-    <div data-testid="mail-layout" className="min-h-screen bg-paper text-pencil">
-      <header className="flex flex-wrap items-center gap-3 border-b-2 border-pencil bg-white px-4 py-3 shadow-sketch-card">
+    <div
+      data-testid="mail-layout"
+      data-theme={theme}
+      className="min-h-screen bg-[var(--shell-bg)] text-[var(--chrome-text)]"
+      style={themeVars}
+    >
+      <header className="flex flex-wrap items-center gap-3 border-b-2 border-[var(--chrome-border)] bg-[var(--chrome-bg)] px-4 py-3 text-[var(--chrome-text)] shadow-sketch-card">
         <button
           type="button"
           onClick={() => navigate('/inbox')}
@@ -226,12 +282,14 @@ export function MailLayout({
           aria-label="MailSketch home"
         >
           <span
-            className="flex h-10 w-10 -rotate-3 items-center justify-center border-[3px] border-pencil bg-postit shadow-sketch-sm"
+            className="flex h-10 w-10 -rotate-3 items-center justify-center border-[3px] border-white/80 bg-postit text-pencil shadow-sketch-sm"
             style={{ borderRadius: '60% 40% 55% 45% / 45% 55% 40% 60%' }}
           >
             <Mail strokeWidth={2.5} aria-hidden="true" />
           </span>
-          <span className="font-heading text-2xl leading-none">MailSketch</span>
+          <span className="font-heading text-2xl leading-none text-[var(--chrome-text)]">
+            MailSketch
+          </span>
         </button>
 
         <form
@@ -247,7 +305,7 @@ export function MailLayout({
               size={18}
               strokeWidth={2.5}
               aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-pencil/50"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--chrome-muted)]"
             />
             <input
               key={currentSearch}
@@ -256,7 +314,7 @@ export function MailLayout({
               type="search"
               defaultValue={currentSearch}
               placeholder="Search mail by sender, subject or text"
-              className="h-11 w-full border-2 border-pencil bg-paper pl-10 pr-3 font-body text-base text-pencil placeholder:text-pencil/45 focus:border-ballpoint focus:outline-none focus:ring-2 focus:ring-ballpoint/20"
+              className="h-11 w-full border-2 border-[var(--chrome-border)] bg-[var(--chrome-input-bg)] pl-10 pr-3 font-body text-base text-[var(--chrome-text)] placeholder:text-[var(--chrome-muted)] focus:border-postit focus:outline-none focus:ring-2 focus:ring-postit/25"
               style={{ borderRadius: wobblySm }}
             />
           </div>
@@ -267,11 +325,11 @@ export function MailLayout({
 
         <div className="order-2 ml-auto flex flex-wrap items-center gap-2 md:order-3">
           <span
-            className="inline-flex items-center gap-2 border-2 border-pencil bg-white px-3 py-1 font-body text-sm shadow-sketch-sm"
+            className="inline-flex items-center gap-2 border-2 border-[var(--chrome-border)] bg-[var(--chrome-input-bg)] px-3 py-1 font-body text-sm text-[var(--chrome-text)] shadow-sketch-sm"
             style={{ borderRadius: wobblySm }}
           >
             <span className="font-heading">{user.name || user.email}</span>
-            <span className="text-pencil/55">({user.role})</span>
+            <span className="text-[var(--chrome-muted)]">({user.role})</span>
           </span>
           {user.role === 'admin' && (
             <WobblyButton
@@ -314,10 +372,10 @@ export function MailLayout({
       </header>
 
       <div className="flex min-h-[calc(100vh-72px)] flex-col md:flex-row">
-        <aside className="w-full shrink-0 border-b-2 border-pencil bg-white/70 p-3 md:w-64 md:border-b-0 md:border-r-2">
+        <aside className="w-full shrink-0 border-b-2 border-[var(--chrome-border)] bg-[var(--chrome-bg)] p-3 text-[var(--chrome-text)] md:w-64 md:border-b-0 md:border-r-2">
           <WobblyButton
             type="button"
-            className="mb-4 w-full justify-start"
+            className="mb-4 w-full justify-start !border-white !bg-white !text-pencil"
             onClick={() => setComposeOpen(true)}
             data-testid="compose-button"
           >
@@ -331,10 +389,10 @@ export function MailLayout({
               data-testid="folder-all"
               onClick={() => chooseFolder('all')}
               aria-current={currentFolder === 'all' ? 'page' : undefined}
-              className={`flex h-11 items-center justify-between gap-2 border-2 px-3 text-left font-body text-base transition-transform duration-100 hover:-rotate-[0.4deg] focus-visible:ring-2 focus-visible:ring-ballpoint/40 ${
+              className={`flex h-11 items-center justify-between gap-2 border-2 px-3 text-left font-body text-base transition-transform duration-100 hover:-rotate-[0.4deg] focus-visible:ring-2 focus-visible:ring-postit/50 ${
                 currentFolder === 'all'
-                  ? 'border-pencil bg-postit shadow-sketch-sm'
-                  : 'border-transparent hover:border-pencil hover:bg-paper'
+                  ? 'border-pencil bg-postit text-pencil shadow-sketch-sm'
+                  : 'border-transparent text-[var(--chrome-text)] hover:border-[var(--chrome-border)] hover:bg-[var(--chrome-hover)]'
               }`}
               style={{ borderRadius: wobblySm }}
             >
@@ -342,24 +400,39 @@ export function MailLayout({
                 <Search size={18} strokeWidth={2.5} aria-hidden="true" />
                 <span className="truncate font-heading">All mail</span>
               </span>
-              <span className="text-sm text-pencil/65">
-                {visibleFolders.reduce((sum, item) => sum + item.count, 0)}
+              <span
+                data-testid="unread-all"
+                className="inline-flex min-w-6 justify-center border border-[var(--chrome-border)] px-1.5 text-sm"
+                style={{ borderRadius: wobblySm }}
+                title="Unread messages"
+              >
+                {visibleFolders.reduce(
+                  (sum, item) =>
+                    sum +
+                    (item.key === 'sent'
+                      ? 0
+                      : (item.unread_count ?? item.count)),
+                  0,
+                )}
               </span>
             </button>
             {visibleFolders.map((folder) => {
               const Icon = folderIcon(folder.key);
               const active = currentFolder === folder.key;
+              const unreadCount = folder.unread_count ?? folder.count;
+              const badgeCount = folder.key === 'sent' ? folder.count : unreadCount;
               return (
                 <button
                   key={folder.key}
                   type="button"
                   data-testid={`folder-${folder.key}`}
+                  data-unread={unreadCount}
                   onClick={() => chooseFolder(folder.key)}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex h-11 items-center justify-between gap-2 border-2 px-3 text-left font-body text-base transition-transform duration-100 hover:-rotate-[0.4deg] focus-visible:ring-2 focus-visible:ring-ballpoint/40 ${
+                  className={`flex h-11 items-center justify-between gap-2 border-2 px-3 text-left font-body text-base transition-transform duration-100 hover:-rotate-[0.4deg] focus-visible:ring-2 focus-visible:ring-postit/50 ${
                     active
-                      ? 'border-pencil bg-postit shadow-sketch-sm'
-                      : 'border-transparent hover:border-pencil hover:bg-paper'
+                      ? 'border-pencil bg-postit text-pencil shadow-sketch-sm'
+                      : 'border-transparent text-[var(--chrome-text)] hover:border-[var(--chrome-border)] hover:bg-[var(--chrome-hover)]'
                   }`}
                   style={{ borderRadius: wobblySm }}
                 >
@@ -367,7 +440,24 @@ export function MailLayout({
                     <Icon size={18} strokeWidth={2.5} aria-hidden="true" />
                     <span className="truncate font-heading">{folder.name}</span>
                   </span>
-                  <span className="text-sm text-pencil/65">{folder.count}</span>
+                  <span
+                    data-testid={`unread-${folder.key}`}
+                    title={
+                      folder.key === 'sent'
+                        ? `${badgeCount} sent message(s)`
+                        : `${unreadCount} unread of ${folder.count}`
+                    }
+                    className={`inline-flex min-w-6 justify-center border px-1.5 text-sm ${
+                      badgeCount > 0
+                        ? 'border-ballpoint bg-[#dbe7ff] font-heading text-[#17335f]'
+                        : active
+                          ? 'border-pencil/30 text-pencil/50'
+                          : 'border-[var(--chrome-border)] text-[var(--chrome-muted)]'
+                    }`}
+                    style={{ borderRadius: wobblySm }}
+                  >
+                    {badgeCount}
+                  </span>
                 </button>
               );
             })}
@@ -378,44 +468,72 @@ export function MailLayout({
             </p>
           )}
 
-          <nav aria-label="Mail tools" className="mt-4 grid gap-1.5 border-t-2 border-dashed border-pencil/30 pt-3">
+          <nav
+            aria-label="Mail tools"
+            className="mt-4 grid gap-1.5 border-t-2 border-dashed border-[var(--chrome-border)] pt-3"
+          >
+            <button
+              type="button"
+              data-testid="analyse-custom-mail"
+              onClick={() => setAnalyseOpen(true)}
+              className="flex h-11 items-center gap-2 border-2 border-transparent px-3 text-left font-body text-base text-[var(--chrome-text)] transition-transform duration-100 hover:-rotate-[0.4deg] hover:border-[var(--chrome-border)] hover:bg-[var(--chrome-hover)] focus-visible:ring-2 focus-visible:ring-postit/50"
+              style={{ borderRadius: wobblySm }}
+            >
+              <FilePlus2 size={18} strokeWidth={2.5} aria-hidden="true" />
+              <span className="font-heading">Analyse custom mail</span>
+            </button>
             <button
               type="button"
               data-testid="trusted-senders-link"
               onClick={() => navigate('/allowlist')}
               aria-current={onAllowlistPage ? 'page' : undefined}
-              className={`flex h-11 items-center gap-2 border-2 px-3 text-left font-body text-base transition-transform duration-100 hover:-rotate-[0.4deg] focus-visible:ring-2 focus-visible:ring-ballpoint/40 ${
+              className={`flex h-11 items-center gap-2 border-2 px-3 text-left font-body text-base transition-transform duration-100 hover:-rotate-[0.4deg] focus-visible:ring-2 focus-visible:ring-postit/50 ${
                 onAllowlistPage
-                  ? 'border-pencil bg-postit shadow-sketch-sm'
-                  : 'border-transparent hover:border-pencil hover:bg-paper'
+                  ? 'border-pencil bg-postit text-pencil shadow-sketch-sm'
+                  : 'border-transparent text-[var(--chrome-text)] hover:border-[var(--chrome-border)] hover:bg-[var(--chrome-hover)]'
               }`}
               style={{ borderRadius: wobblySm }}
             >
               <Star size={18} strokeWidth={2.5} aria-hidden="true" />
               <span className="font-heading">Trusted senders</span>
             </button>
+            <button
+              type="button"
+              data-testid="settings-link"
+              onClick={() => navigate('/settings')}
+              aria-current={onSettingsPage ? 'page' : undefined}
+              className={`flex h-11 items-center gap-2 border-2 px-3 text-left font-body text-base transition-transform duration-100 hover:-rotate-[0.4deg] focus-visible:ring-2 focus-visible:ring-postit/50 ${
+                onSettingsPage
+                  ? 'border-pencil bg-postit text-pencil shadow-sketch-sm'
+                  : 'border-transparent text-[var(--chrome-text)] hover:border-[var(--chrome-border)] hover:bg-[var(--chrome-hover)]'
+              }`}
+              style={{ borderRadius: wobblySm }}
+            >
+              <SettingsIcon size={18} strokeWidth={2.5} aria-hidden="true" />
+              <span className="font-heading">Settings</span>
+            </button>
           </nav>
 
-          <div className="mt-6 border-t-2 border-dashed border-pencil/30 pt-3">
+          <div className="mt-6 border-t-2 border-dashed border-[var(--chrome-border)] pt-3">
             {gmail === null && !gmailError && (
-              <p role="status" className="font-body text-sm text-pencil/65">
+              <p role="status" className="font-body text-sm text-[var(--chrome-muted)]">
                 Checking Gmail...
               </p>
             )}
             {gmailError && (
-              <p role="alert" className="font-body text-sm text-marker">
+              <p role="alert" className="font-body text-sm text-[#ff8a8a]">
                 {gmailError}
               </p>
             )}
             {gmail && !gmail.connected && (
-              <WobblyCard tone="postit" className="p-3">
-                <p className="font-heading text-lg">Connect Gmail</p>
-                <p className="mt-1 font-body text-sm text-pencil/75">
+              <WobblyCard tone="postit" className="p-3 !text-pencil">
+                <p className="font-heading text-lg text-pencil">Connect Gmail</p>
+                <p className="mt-1 font-body text-sm text-pencil/80">
                   Sync your inbox and keep Gmail labels in step with quarantine and Special Queue.
                 </p>
                 <WobblyButton
                   type="button"
-                  className="mt-3 h-10 w-full px-3 text-base"
+                  className="mt-3 h-10 w-full px-3 text-base !text-pencil"
                   disabled={connectBusy}
                   onClick={() => void handleConnectGmail()}
                   data-testid="gmail-connect-button"
@@ -426,13 +544,15 @@ export function MailLayout({
             )}
             {gmail && gmail.connected && (
               <div data-testid="gmail-connected" className="grid gap-2 font-body text-sm">
-                <p className="flex items-center gap-2 font-heading text-base text-ballpoint">
+                <p className="flex items-center gap-2 font-heading text-base text-[var(--chrome-accent)]">
                   <BadgeCheck size={18} strokeWidth={2.5} aria-hidden="true" />
                   Gmail connected
                 </p>
-                <p className="break-all text-pencil/70">{gmail.accounts[0]?.address}</p>
+                <p className="break-all text-[var(--chrome-text)]">
+                  {gmail.accounts[0]?.address}
+                </p>
                 {gmail.accounts[0]?.sync_status === 'error' && (
-                  <p role="alert" className="text-marker">
+                  <p role="alert" className="text-[#ff8a8a]">
                     Last sync had trouble: {gmail.accounts[0]?.last_error || 'unknown error'}
                   </p>
                 )}
@@ -447,7 +567,7 @@ export function MailLayout({
                   {syncBusy ? 'Queuing sync...' : 'Sync now'}
                 </WobblyButton>
                 {syncNotice && (
-                  <p role="status" className="text-ballpoint">
+                  <p role="status" className="text-[var(--chrome-accent)]">
                     {syncNotice}
                   </p>
                 )}
@@ -455,13 +575,17 @@ export function MailLayout({
             )}
           </div>
 
-          <p className="mt-5 flex items-start gap-2 font-body text-xs text-pencil/55">
+          <p className="mt-5 flex items-start gap-2 font-body text-xs text-[var(--chrome-muted)]">
             <AlertTriangle size={14} strokeWidth={2.5} aria-hidden="true" className="mt-0.5 shrink-0" />
             Sketchbook layout — links stay non-clickable and emails show as plain text.
           </p>
         </aside>
 
-        <main className="min-w-0 flex-1 p-3 md:p-6" style={{ borderRadius: wobblyMd }}>
+        <main
+          data-testid="mail-content-pane"
+          className="m-2 min-w-0 flex-1 border-2 border-pencil bg-paper p-3 text-pencil shadow-sketch-lg md:m-4 md:p-6"
+          style={{ borderRadius: wobblyMd }}
+        >
           {gmailJustConnected && (
             <p
               role="status"
@@ -482,7 +606,15 @@ export function MailLayout({
           mode="compose"
           onClose={() => setComposeOpen(false)}
           onUnauthorized={onUnauthorized}
-          onSent={() => setFoldersReloadKey((value) => value + 1)}
+          onSent={handleMailboxChanged}
+        />
+      )}
+      {analyseOpen && (
+        <AnalyseMailModal
+          token={token}
+          onClose={() => setAnalyseOpen(false)}
+          onUnauthorized={onUnauthorized}
+          onUploaded={handleMailboxChanged}
         />
       )}
     </div>

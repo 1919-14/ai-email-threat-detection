@@ -7,7 +7,13 @@ import type { Session } from './pages/LoginPage';
 import { MailInboxPage } from './pages/MailInboxPage';
 import { MailReaderPage } from './pages/MailReaderPage';
 import { OAuthCallbackPage } from './pages/OAuthCallbackPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { SocDashboardPage } from './pages/SocDashboardPage';
+import {
+  loadPreferences,
+  savePreferences,
+} from './theme/preferences';
+import type { AppPreferences } from './theme/preferences';
 import { ReportDetailPage } from './pages/ReportDetailPage';
 import { ReportListPage } from './pages/ReportListPage';
 import { TrustedSendersPage } from './pages/TrustedSendersPage';
@@ -66,6 +72,13 @@ function currentRoute(): string {
 export default function App() {
   const [session, setSession] = useState<Session | null>(() => loadSession());
   const [route, setRoute] = useState<string>(() => currentRoute());
+  const [mailboxVersion, setMailboxVersion] = useState(0);
+  const [preferences, setPreferences] = useState<AppPreferences>(() => loadPreferences());
+  const handleMailboxChanged = useCallback(() => setMailboxVersion((value) => value + 1), []);
+  const handlePreferencesChange = useCallback((next: AppPreferences) => {
+    setPreferences(next);
+    savePreferences(next);
+  }, []);
 
   useEffect(() => {
     const handleHashChange = () => setRoute(currentRoute());
@@ -130,6 +143,9 @@ export default function App() {
       navigate={navigate}
       onUnauthorized={handleUnauthorized}
       onSignOut={handleSignOut}
+      refreshSignal={mailboxVersion}
+      onMailboxChanged={handleMailboxChanged}
+      theme={preferences.theme}
     >
       {isSocRoute ? (
         session.user.role === 'admin' ? (
@@ -175,12 +191,21 @@ export default function App() {
           emailId={emailId}
           navigate={navigate}
           onUnauthorized={handleUnauthorized}
+          onMailboxChanged={handleMailboxChanged}
+          markReadOnOpen={preferences.markReadOnOpen}
         />
       ) : path === '/allowlist' ? (
         <TrustedSendersPage
           token={session.token}
           userEmail={session.user.email}
           onUnauthorized={handleUnauthorized}
+        />
+      ) : path === '/settings' ? (
+        <SettingsPage
+          user={session.user}
+          preferences={preferences}
+          onChange={handlePreferencesChange}
+          navigate={navigate}
         />
       ) : legacyReportId !== null ? (
         <ReportDetailPage
@@ -201,6 +226,7 @@ export default function App() {
           route={route}
           navigate={navigate}
           onUnauthorized={handleUnauthorized}
+          onMailboxChanged={handleMailboxChanged}
         />
       )}
       <footer className="mt-10 border-t-2 border-dashed border-pencil/50 pt-4 font-body text-base text-pencil/70">

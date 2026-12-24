@@ -3,12 +3,16 @@ import type { FormEvent } from 'react';
 import {
   ArrowLeft,
   Ban,
+  ChevronDown,
+  ChevronUp,
   Globe2,
+  MailOpen,
   MapPin,
   MessageSquare,
   Paperclip,
   RefreshCw,
   Reply,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Star,
@@ -19,6 +23,8 @@ import {
   explainReport,
   fetchEmailDetail,
   fetchReport,
+  markEmailRead,
+  markEmailUnread,
   markSpamEmail,
   quarantineEmail,
   submitFeedback,
@@ -27,14 +33,13 @@ import {
 } from '../api';
 import { ComposeModal } from '../components/ComposeModal';
 import { ForensicDiagnosisPanel } from '../components/ForensicDiagnosisPanel';
-import { IncompleteBanner } from '../components/IncompleteBanner';
 import { ModuleCard } from '../components/ModuleCard';
 import { RiskBadge } from '../components/RiskBadge';
 import { SenderMap } from '../components/SenderMap';
 import { WobblyButton } from '../components/WobblyButton';
 import { WobblyCard } from '../components/WobblyCard';
 import { formatDate, formatFileSize } from '../format';
-import { senderDomain, senderEmailAddress } from '../forensic';
+import { buildForensicDiagnosis, senderDomain, senderEmailAddress } from '../forensic';
 import { buildInboxRoute } from '../routing';
 import { wobblyMd, wobblySm } from '../theme/tokens';
 import type {
@@ -60,6 +65,7 @@ const FEEDBACK_OPTIONS: Array<{ value: FeedbackLabel; label: string; hint: strin
 
 const FOLDER_NAMES: Record<string, string> = {
   inbox: 'Inbox',
+  sent: 'Sent',
   special_queue: 'Special Queue',
   verified: 'AI-Verified',
   quarantine: 'AI-Quarantine',
@@ -81,6 +87,8 @@ interface MailReaderPageProps {
   emailId: number;
   navigate: (next: string) => void;
   onUnauthorized: () => void;
+  onMailboxChanged?: () => void;
+  markReadOnOpen?: boolean;
 }
 
 interface ReaderResult {
@@ -91,16 +99,19 @@ interface ReaderResult {
   error: string | null;
 }
 
-/** Gmail-like reader: plain-text message, actions and Forensic Diagnosis X-Ray. */
+/** Gmail-like reader: bright message first, collapsed Forensic Diagnosis X-Ray, then details. */
 export function MailReaderPage({
   token,
   emailId,
   navigate,
   onUnauthorized,
+  onMailboxChanged,
+  markReadOnOpen = true,
 }: MailReaderPageProps) {
   const [result, setResult] = useState<ReaderResult | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const requestKey = `${token}|${emailId}|${reloadKey}`;
+  const [forensicOpen, setForensicOpen] = useState(false);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -118,7 +129,21 @@ export function MailReaderPage({
     let active = true;
     async function load() {
       try {
-        const email = await fetchEmailDetail(token, emailId);
+        let email = await fetchEmailDetail(token, emailId);
+        // Opening a message marks it read when the preference is on; counts drop immediately.
+        if (!email.is_read && markReadOnOpen) {
+          try {
+            const readState = await markEmailRead(token, emailId);
+            email = { ...email, is_read: true, read_at: readState.read_at };
+            if (active) {
+              onMailboxChanged?.();
+            }
+          } catch (readError) {
+            if (readError instanceof ApiError && readError.status === 401) {
+              throw readError;
+            }
+          }
+        }
         let report: ReportDetail | null = null;
         let reportError: string | null = null;
         const reportId = email.report?.report_id;
@@ -159,7 +184,15 @@ export function MailReaderPage({
     return () => {
       active = false;
     };
-  }, [token, emailId, reloadKey, requestKey, onUnauthorized]);
+  }, [
+    token,
+    emailId,
+    reloadKey,
+    requestKey,
+    onUnauthorized,
+    onMailboxChanged,
+    markReadOnOpen,
+  ]);
 
   const current = result?.key === requestKey ? result : null;
   const loading = current === null;
@@ -171,7 +204,11 @@ export function MailReaderPage({
   const retry = useCallback(() => setReloadKey((value) => value + 1), []);
 
   const runAction = useCallback(
-    async (action: string, actionFn: () => Promise<{ folder: string; changed: boolean }>, label: string) => {
+    async (
+      action: string,
+      actionFn: () => Promise<{ folder: string; changed: boolean }>,
+      label: string,
+    ) => {
       setActionBusy(action);
       setActionNotice(null);
       setActionError(null);
@@ -183,6 +220,7 @@ export function MailReaderPage({
           }`,
         );
         setReloadKey((value) => value + 1);
+        onMailboxChanged?.();
         return true;
       } catch (caught) {
         if (caught instanceof ApiError && caught.status === 401) {
@@ -199,8 +237,62 @@ export function MailReaderPage({
         setActionBusy(null);
       }
     },
-    [onUnauthorized],
+    [onUnauthorized, onMailboxChanged],
   );
+
+  const handleMarkRead = useCallback(async () => {
+    if (!email) {
+      return;
+    }
+    setActionBusy('read');
+    setActionNotice(null);
+    setActionError(null);
+    try {
+      const state = await markEmailRead(token, email.email_id);
+      setResult((previous) =>
+        previous && previous.key === requestKey && previous.email
+          ? { ...previous, email: { ...previous.email, is_read: true, read_at: state.read_at } }
+          : previous,
+      );
+      setActionNotice('Marked as read. Sidebar unread count reduced.');
+      onMailboxChanged?.();
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      setActionError(caught instanceof Error ? caught.message : 'Could not mark as read');
+    } finally {
+      setActionBusy(null);
+    }
+  }, [token, email, requestKey, onUnauthorized, onMailboxChanged]);
+
+  const handleMarkUnread = useCallback(async () => {
+    if (!email) {
+      return;
+    }
+    setActionBusy('unread');
+    setActionNotice(null);
+    setActionError(null);
+    try {
+      await markEmailUnread(token, email.email_id);
+      setResult((previous) =>
+        previous && previous.key === requestKey && previous.email
+          ? { ...previous, email: { ...previous.email, is_read: false, read_at: null } }
+          : previous,
+      );
+      setActionNotice('Marked as unread. Sidebar unread count increased.');
+      onMailboxChanged?.();
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      setActionError(caught instanceof Error ? caught.message : 'Could not mark as unread');
+    } finally {
+      setActionBusy(null);
+    }
+  }, [token, email, requestKey, onUnauthorized, onMailboxChanged]);
 
   const allow = useCallback(
     async (kind: 'email' | 'domain', value: string) => {
@@ -329,6 +421,10 @@ export function MailReaderPage({
     );
   }
 
+  const diagnosis = buildForensicDiagnosis(report, email);
+  const riskCategory = report ? `${report.risk_level} risk` : 'pending analysis';
+  const isSent = email.folder === 'sent';
+
   return (
     <div data-testid="mail-reader">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -339,64 +435,51 @@ export function MailReaderPage({
           <ArrowLeft size={20} strokeWidth={3} aria-hidden="true" />
           Back to inbox
         </WobblyButton>
-        <span
-          data-testid="reader-folder"
-          className="inline-block rotate-1 border-2 border-pencil bg-postit px-3 py-1 font-heading text-base shadow-sketch-sm"
-          style={{ borderRadius: wobblySm }}
-        >
-          {folderName(email.folder)}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            data-testid="reader-read-state"
+            className={`inline-block border-2 px-2 py-0.5 font-heading text-sm uppercase ${
+              email.is_read
+                ? 'border-pencil/35 text-pencil/55'
+                : 'border-ballpoint bg-paper text-ballpoint'
+            }`}
+            style={{ borderRadius: wobblySm }}
+          >
+            {email.is_read ? 'Read' : 'Unread'}
+          </span>
+          <span
+            data-testid="reader-folder"
+            className="inline-block rotate-1 border-2 border-pencil bg-postit px-3 py-1 font-heading text-base shadow-sketch-sm"
+            style={{ borderRadius: wobblySm }}
+          >
+            {folderName(email.folder)}
+          </span>
+        </div>
       </div>
 
-      <article className="mt-5">
-        <header className="border-b-2 border-dashed border-pencil/40 pb-4">
+      <article className="mt-4">
+        <header className="border-b-2 border-dashed border-pencil/40 pb-3">
           <p className="font-body text-base uppercase tracking-wide text-ballpoint">
             Message #{email.email_id}
           </p>
-          <h1 className="mt-1 break-words font-heading text-4xl leading-tight md:text-5xl">
+          <h1 className="mt-1 break-words font-heading text-3xl leading-tight md:text-4xl">
             {email.subject || '(no subject)'}
           </h1>
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-body text-lg text-pencil/80">
-            <span className="break-words">From: {email.sender || 'unknown sender'}</span>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-body text-base text-pencil/80">
+            {isSent ? (
+              <span className="break-words">To: {email.recipients || 'recipient'}</span>
+            ) : (
+              <span className="break-words">From: {email.sender || 'unknown sender'}</span>
+            )}
             <span>
               {email.received_at ? formatDate(email.received_at) : 'received time unknown'}
             </span>
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            {report ? (
-              <RiskBadge level={report.risk_level} score={report.risk_score} />
-            ) : (
-              <span
-                className="border-2 border-dashed border-pencil/50 px-2 py-0.5 font-heading text-sm uppercase text-pencil/70"
-                style={{ borderRadius: wobblySm }}
-              >
-                {email.status === 'failed' ? 'Parse failed' : 'Analysis pending'}
-              </span>
-            )}
-            {report?.is_incomplete && (
-              <span
-                className="inline-block -rotate-2 border-2 border-dashed border-marker bg-white px-2 py-0.5 font-heading text-base uppercase text-marker"
-                style={{ borderRadius: wobblySm }}
-              >
-                INCOMPLETE
-              </span>
-            )}
-            {report?.summary && (
-              <span className="font-body text-base text-pencil/70">
-                {report.risk_score.toFixed(1)} / 100
-              </span>
-            )}
-          </div>
         </header>
 
-        {report?.is_incomplete && (
-          <div className="mt-5">
-            <IncompleteBanner />
-          </div>
-        )}
-
+        {!isSent && (
         <section
-          className="mt-5 flex flex-wrap items-center gap-2 border-2 border-dashed border-pencil/40 bg-white/80 p-3"
+          className="mt-3 flex flex-wrap items-center gap-2 border-2 border-dashed border-pencil/40 bg-white p-3"
           style={{ borderRadius: wobblyMd }}
           aria-label="Mailbox actions"
         >
@@ -466,7 +549,31 @@ export function MailReaderPage({
               {actionBusy === 'inbox' ? 'Moving...' : 'Move to Inbox'}
             </WobblyButton>
           )}
-          {email.gmail_thread_id && (
+          {!email.is_read && (
+            <WobblyButton
+              type="button"
+              variant="secondary"
+              className="h-10 px-3 text-base"
+              disabled={actionBusy !== null}
+              onClick={() => void handleMarkRead()}
+            >
+              <MailOpen size={18} strokeWidth={2.5} aria-hidden="true" />
+              {actionBusy === 'read' ? 'Marking...' : 'Mark read'}
+            </WobblyButton>
+          )}
+          {email.is_read && (
+            <WobblyButton
+              type="button"
+              variant="secondary"
+              className="h-10 px-3 text-base"
+              disabled={actionBusy !== null}
+              onClick={() => void handleMarkUnread()}
+            >
+              <MailOpen size={18} strokeWidth={2.5} aria-hidden="true" />
+              {actionBusy === 'unread' ? 'Marking...' : 'Mark unread'}
+            </WobblyButton>
+          )}
+          {senderEmail && !isSent && (
             <WobblyButton
               type="button"
               variant="secondary"
@@ -478,7 +585,7 @@ export function MailReaderPage({
               Reply
             </WobblyButton>
           )}
-          {senderEmail && (
+          {senderEmail && !isSent && (
             <WobblyButton
               type="button"
               variant="secondary"
@@ -491,7 +598,7 @@ export function MailReaderPage({
               {actionBusy === 'allow-email' ? 'Adding...' : 'Always allow sender'}
             </WobblyButton>
           )}
-          {domain && (
+          {domain && !isSent && (
             <WobblyButton
               type="button"
               variant="secondary"
@@ -505,8 +612,9 @@ export function MailReaderPage({
             </WobblyButton>
           )}
         </section>
+        )}
 
-        <div className="mt-3" aria-live="polite">
+        <div className="mt-2" aria-live="polite">
           {actionNotice && (
             <p
               role="status"
@@ -529,129 +637,190 @@ export function MailReaderPage({
           )}
         </div>
 
-        <div className="mt-6">
-          <ForensicDiagnosisPanel
-            report={report}
-            email={email}
-            reportError={reportError}
-          />
-        </div>
-
-        <section className="mt-8 grid gap-6 md:grid-cols-[1.3fr_1fr]">
-          <WobblyCard className="p-5">
-            <h2 className="font-heading text-2xl">Message (plain text)</h2>
-            <p className="mt-1 font-body text-base text-pencil/65">
-              Shown as sanitised plain text &mdash; raw HTML and remote images never load.
-            </p>
-            {email.body ? (
-              <div
-                data-testid="email-body"
-                className="mt-3 whitespace-pre-wrap break-words border-2 border-dashed border-pencil/40 bg-paper p-4 font-body text-lg leading-relaxed"
+        {!isSent && (
+        <section
+          data-testid="forensic-collapsed"
+          className="mt-4 border-[3px] border-pencil bg-white p-3 shadow-sketch-card"
+          style={{ borderRadius: wobblyMd }}
+        >
+          <button
+            type="button"
+            data-testid="forensic-toggle"
+            aria-expanded={forensicOpen}
+            aria-controls="forensic-full-report"
+            onClick={() => setForensicOpen((value) => !value)}
+            className="flex w-full flex-wrap items-center justify-between gap-3 text-left focus-visible:ring-2 focus-visible:ring-ballpoint/40"
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <span
+                aria-hidden="true"
+                className={`flex h-10 w-10 shrink-0 -rotate-3 items-center justify-center border-[3px] border-pencil shadow-sketch-sm ${
+                  diagnosis.overall.tone === 'danger'
+                    ? 'bg-marker text-white'
+                    : diagnosis.overall.tone === 'trusted'
+                      ? 'bg-postit text-ballpoint'
+                      : 'bg-postit text-pencil'
+                }`}
+                style={{ borderRadius: '60% 40% 55% 45% / 45% 55% 40% 60%' }}
+              >
+                <ShieldAlert size={20} strokeWidth={2.5} />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-heading text-lg leading-tight">
+                  Forensic Diagnosis X-Ray
+                </span>
+                <span className="block font-body text-sm text-pencil/70">
+                  {report
+                    ? `${diagnosis.overall.label} · category: ${riskCategory}`
+                    : 'Analysis pending'}
+                </span>
+              </span>
+            </span>
+            <span className="flex flex-wrap items-center gap-2">
+              {report && <RiskBadge level={report.risk_level} score={report.risk_score} />}
+              {report?.is_incomplete && (
+                <span
+                  data-testid="forensic-collapsed-incomplete"
+                  className="inline-block -rotate-2 border-2 border-dashed border-marker bg-white px-2 py-0.5 font-heading text-xs uppercase text-marker"
+                  style={{ borderRadius: wobblySm }}
+                >
+                  INCOMPLETE · not fully verified
+                </span>
+              )}
+              <span
+                data-testid="forensic-toggle-label"
+                className="inline-flex items-center gap-1 border-2 border-pencil bg-paper px-2 py-1 font-heading text-sm"
                 style={{ borderRadius: wobblySm }}
               >
-                {email.body}
+                {forensicOpen ? 'Hide report' : 'View report'}
+                {forensicOpen ? (
+                  <ChevronUp size={16} strokeWidth={3} aria-hidden="true" />
+                ) : (
+                  <ChevronDown size={16} strokeWidth={3} aria-hidden="true" />
+                )}
+              </span>
+            </span>
+          </button>
+          {forensicOpen && (
+            <div id="forensic-full-report" className="mt-3">
+              <ForensicDiagnosisPanel report={report} email={email} reportError={reportError} />
+            </div>
+          )}
+        </section>
+        )}
+
+        <WobblyCard className="mt-4 border-[3px] border-pencil !bg-white p-4 shadow-sketch md:p-5">
+          <h2 className="font-heading text-2xl">Message</h2>
+          <p className="mt-1 font-body text-sm text-pencil/65">
+            Sanitised plain text only &mdash; raw HTML and remote images never load.
+          </p>
+          {email.body ? (
+            <div
+              data-testid="email-body"
+              className="mt-3 whitespace-pre-wrap break-words border-2 border-dashed border-pencil/30 bg-paper p-4 font-body text-lg leading-relaxed"
+              style={{ borderRadius: wobblySm }}
+            >
+              {email.body}
+            </div>
+          ) : (
+            <p className="mt-3 font-body text-lg text-pencil/70">
+              No readable body could be extracted.
+            </p>
+          )}
+          {email.parse_error && (
+            <p
+              role="status"
+              className="mt-3 border-2 border-dashed border-marker bg-white p-3 font-body text-base text-marker"
+              style={{ borderRadius: wobblySm }}
+            >
+              Parse note: {email.parse_error}
+            </p>
+          )}
+        </WobblyCard>
+
+        {!isSent && (
+        <section className="mt-6 grid gap-6 md:grid-cols-[1fr_1fr]">
+          <WobblyCard className="p-5">
+            <h2 className="font-heading flex items-center gap-2 text-2xl">
+              <MapPin size={22} strokeWidth={2.5} aria-hidden="true" />
+              Sender authentication &amp; location
+            </h2>
+            <div className="mt-3 grid grid-cols-3 gap-2 font-body text-sm">
+              {(
+                [
+                  ['SPF', email.auth_results?.spf],
+                  ['DKIM', email.auth_results?.dkim],
+                  ['DMARC', email.auth_results?.dmarc],
+                ] as const
+              ).map(([label, value]) => (
+                <div
+                  key={label}
+                  className="border-2 border-dashed border-pencil/30 px-2 py-1"
+                  style={{ borderRadius: wobblySm }}
+                >
+                  <span className="block font-heading text-xs uppercase text-pencil/60">
+                    {label}
+                  </span>
+                  <span
+                    className={
+                      value && value !== 'pass'
+                        ? 'font-heading text-marker'
+                        : 'font-heading text-ballpoint'
+                    }
+                  >
+                    {value || 'not provided'}
+                  </span>
+                </div>
+              ))}
+            </div>
+            {email.sender_geo ? (
+              <div data-testid="sender-geo" className="mt-3 font-body text-base">
+                <p className="break-all font-heading text-lg">{email.sender_geo.sender_ip}</p>
+                <p className="mt-1 text-pencil/80">
+                  {[email.sender_geo.city, email.sender_geo.country].filter(Boolean).join(', ') ||
+                    'Location details unavailable for this IP'}
+                </p>
+                {email.sender_geo.latitude !== null && email.sender_geo.longitude !== null && (
+                  <>
+                    <p className="mt-1 text-pencil/65">
+                      {email.sender_geo.latitude.toFixed(4)},{' '}
+                      {email.sender_geo.longitude.toFixed(4)}
+                    </p>
+                    <SenderMap
+                      latitude={email.sender_geo.latitude}
+                      longitude={email.sender_geo.longitude}
+                      placeLabel={
+                        [email.sender_geo.city, email.sender_geo.country]
+                          .filter(Boolean)
+                          .join(', ') || email.sender_geo.sender_ip
+                      }
+                    />
+                  </>
+                )}
               </div>
             ) : (
-              <p className="mt-3 font-body text-lg text-pencil/70">
-                No readable body could be extracted.
-              </p>
-            )}
-            {email.parse_error && (
               <p
-                role="status"
-                className="mt-3 border-2 border-dashed border-marker bg-white p-3 font-body text-base text-marker"
-                style={{ borderRadius: wobblySm }}
+                data-testid="sender-geo-unavailable"
+                className="mt-3 font-body text-base text-pencil/75"
               >
-                Parse note: {email.parse_error}
+                Unavailable &mdash; no public sending IP was found in the headers.
               </p>
             )}
+            {(email.header_anomalies ?? []).length > 0 && (
+              <ul className="mt-3 space-y-1 font-body text-sm text-marker">
+                {(email.header_anomalies ?? []).map((anomaly) => (
+                  <li key={`${anomaly.code}-${anomaly.detail}`}>
+                    {anomaly.code}: {anomaly.detail}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-3 font-body text-sm text-pencil/60">
+              Sending server location comes from mail headers and can be forged.
+            </p>
           </WobblyCard>
 
           <div className="flex flex-col gap-6">
-            <WobblyCard className="p-5">
-              <h2 className="font-heading flex items-center gap-2 text-2xl">
-                <MapPin size={22} strokeWidth={2.5} aria-hidden="true" />
-                Sender authentication &amp; location
-              </h2>
-              <div className="mt-3 grid grid-cols-3 gap-2 font-body text-sm">
-                {(
-                  [
-                    ['SPF', email.auth_results?.spf],
-                    ['DKIM', email.auth_results?.dkim],
-                    ['DMARC', email.auth_results?.dmarc],
-                  ] as const
-                ).map(([label, value]) => (
-                  <div
-                    key={label}
-                    className="border-2 border-dashed border-pencil/30 px-2 py-1"
-                    style={{ borderRadius: wobblySm }}
-                  >
-                    <span className="block font-heading text-xs uppercase text-pencil/60">
-                      {label}
-                    </span>
-                    <span
-                      className={
-                        value && value !== 'pass'
-                          ? 'font-heading text-marker'
-                          : 'font-heading text-ballpoint'
-                      }
-                    >
-                      {value || 'not provided'}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              {email.sender_geo ? (
-                <div data-testid="sender-geo" className="mt-3 font-body text-base">
-                  <p className="break-all font-heading text-lg">
-                    {email.sender_geo.sender_ip}
-                  </p>
-                  <p className="mt-1 text-pencil/80">
-                    {[email.sender_geo.city, email.sender_geo.country]
-                      .filter(Boolean)
-                      .join(', ') || 'Location details unavailable for this IP'}
-                  </p>
-                  {email.sender_geo.latitude !== null &&
-                    email.sender_geo.longitude !== null && (
-                      <>
-                        <p className="mt-1 text-pencil/65">
-                          {email.sender_geo.latitude.toFixed(4)},{' '}
-                          {email.sender_geo.longitude.toFixed(4)}
-                        </p>
-                        <SenderMap
-                          latitude={email.sender_geo.latitude}
-                          longitude={email.sender_geo.longitude}
-                          placeLabel={
-                            [email.sender_geo.city, email.sender_geo.country]
-                              .filter(Boolean)
-                              .join(', ') || email.sender_geo.sender_ip
-                          }
-                        />
-                      </>
-                    )}
-                </div>
-              ) : (
-                <p
-                  data-testid="sender-geo-unavailable"
-                  className="mt-3 font-body text-base text-pencil/75"
-                >
-                  Unavailable &mdash; no public sending IP was found in the headers.
-                </p>
-              )}
-              {(email.header_anomalies ?? []).length > 0 && (
-                <ul className="mt-3 space-y-1 font-body text-sm text-marker">
-                  {(email.header_anomalies ?? []).map((anomaly) => (
-                    <li key={`${anomaly.code}-${anomaly.detail}`}>
-                      {anomaly.code}: {anomaly.detail}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className="mt-3 font-body text-sm text-pencil/60">
-                Sending server location comes from mail headers and can be forged.
-              </p>
-            </WobblyCard>
-
             <WobblyCard className="p-5">
               <h2 className="font-heading text-2xl">Links ({email.links.length})</h2>
               {email.links.length === 0 ? (
@@ -733,6 +902,7 @@ export function MailReaderPage({
             </WobblyCard>
           </div>
         </section>
+        )}
 
         {report && (
           <>
@@ -831,13 +1001,15 @@ export function MailReaderPage({
               </div>
             </section>
 
+            {(email.folder === 'quarantine' || email.folder === 'spam') && (
             <WobblyCard decoration="tape" className="mt-10 p-5" data-testid="feedback-card">
               <h2 className="font-heading flex items-center gap-2 text-2xl">
                 <MessageSquare size={22} strokeWidth={2.5} aria-hidden="true" />
-                Was this verdict right?
+                Was this AI verdict right?
               </h2>
               <p className="mt-1 font-body text-base text-pencil/70">
-                Your feedback is saved for retraining and can be exported as CSV or JSON.
+                AI automatically moved this message to {folderName(email.folder)}. Tell us if that
+                verdict was right &mdash; feedback is saved for retraining.
               </p>
               <form
                 className="mt-4 grid gap-4"
@@ -916,20 +1088,21 @@ export function MailReaderPage({
                 </div>
               </form>
             </WobblyCard>
+            )}
           </>
         )}
 
-        {!report && !reportError && (
+        {!isSent && !report && !reportError && (
           <div
-            className="mt-8 border-2 border-dashed border-pencil/50 bg-white/70 p-5 font-body text-lg shadow-sketch-card"
+            className="mt-4 border-2 border-dashed border-pencil/50 bg-white/70 p-4 font-body text-base shadow-sketch-card"
             style={{ borderRadius: wobblyMd }}
           >
-            <p className="font-heading text-2xl">Analysis is still running</p>
+            <p className="font-heading text-xl">Analysis is still running</p>
             <p className="mt-1 text-pencil/75">
               Refresh in a moment to see the threat report and Forensic Diagnosis.
             </p>
-            <WobblyButton variant="secondary" className="mt-4" onClick={retry}>
-              <RefreshCw size={20} strokeWidth={2.5} aria-hidden="true" />
+            <WobblyButton variant="secondary" className="mt-3 h-10 px-3 text-base" onClick={retry}>
+              <RefreshCw size={18} strokeWidth={2.5} aria-hidden="true" />
               Refresh
             </WobblyButton>
           </div>
@@ -947,7 +1120,6 @@ export function MailReaderPage({
           onUnauthorized={onUnauthorized}
           onSent={(resultPayload) => {
             setActionNotice(`Reply sent to Gmail (id ${resultPayload.message_id}).`);
-            setReplyOpen(false);
           }}
         />
       )}

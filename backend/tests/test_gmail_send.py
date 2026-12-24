@@ -286,6 +286,16 @@ def test_compose_and_reply_endpoints_explicit_confirmation_audit_and_errors(
     assert next(iter(sent.iter_attachments())).get_filename() == "note.txt"
     for secret in ("refresh-secret", "access-secret"):
         assert secret not in composed.text
+    sent_copy = db_session.scalar(
+        select(Email)
+        .where(Email.account_id == account.account_id, Email.folder == "sent")
+        .order_by(Email.email_id.desc())
+    )
+    assert sent_copy is not None
+    assert sent_copy.gmail_message_id == "sent-1"
+    assert sent_copy.recipients == "bob@example.com, carol@example.com"
+    assert sent_copy.is_read is True
+    assert "Plain body" in (sent_copy.body or "")
 
     audit = db_session.scalar(
         select(MailboxActionAudit)
@@ -395,6 +405,100 @@ def test_compose_and_reply_endpoints_explicit_confirmation_audit_and_errors(
         )
         == 2
     )
+
+
+def test_reply_subject_and_recipient_are_editable_and_saved_in_sent(
+    api_client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    owner = _user(db_session, "editable-reply@example.com")
+    account = _account(db_session, owner)
+    email_row = _email_row(
+        db_session,
+        account,
+        hash_char="e",
+        sender="Sender <sender@example.test>",
+        subject="Original invoice thread",
+    )
+    fake = FakeSendApi()
+    monkeypatch.setattr(send_module, "build_gmail_api_client", lambda *_a, **_k: fake)
+    response = api_client.post(
+        f"/api/v1/emails/{email_row.email_id}/reply",
+        headers=_headers(owner),
+        json={
+            "body": "Updated answer.",
+            "to": "billing@example.com",
+            "subject": "Re: Invoice 42 updated",
+            "confirmed": True,
+        },
+    )
+    assert response.status_code == 200, response.text
+    raw_b64, thread_id = fake.send_calls[0]
+    assert thread_id == "thread-1"
+    sent = _decode_raw(raw_b64)
+    assert sent["To"] == "billing@example.com"
+    assert sent["Subject"] == "Re: Invoice 42 updated"
+    sent_copy = db_session.scalar(
+        select(Email).where(Email.account_id == account.account_id, Email.folder == "sent")
+    )
+    assert sent_copy is not None
+    assert sent_copy.recipients == "billing@example.com"
+    assert sent_copy.subject == "Re: Invoice 42 updated"
+    assert sent_copy.gmail_thread_id == "thread-1"
+    folders = api_client.get("/api/v1/folders", headers=_headers(owner)).json()
+    sent_folder = next(item for item in folders if item["key"] == "sent")
+    assert sent_folder["count"] == 1
+    listed = api_client.get("/api/v1/emails?folder=sent", headers=_headers(owner)).json()
+    assert listed["total"] == 1
+    assert listed["items"][0]["recipients"] == "billing@example.com"
+    assert listed["items"][0]["subject"] == "Re: Invoice 42 updated"
+
+
+def test_reply_to_non_gmail_mailbox_uses_users_connected_gmail_account(
+    api_client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    owner = _user(db_session, "local-reply@example.com")
+    gmail = _account(db_session, owner)
+    local = MailAccount(
+        provider="eml",
+        address="/data/mail/local-reply",
+        auth_type="none",
+        owner_user_id=owner.analyst_id,
+        status="active",
+    )
+    db_session.add(local)
+    db_session.flush()
+    local_email = _email_row(
+        db_session,
+        local,
+        hash_char="l",
+        sender="Helpdesk <help@example.test>",
+        subject="Local copy question",
+        gmail_id="ignored",
+    )
+    local_email.gmail_thread_id = None
+    db_session.flush()
+    fake = FakeSendApi()
+    monkeypatch.setattr(send_module, "build_gmail_api_client", lambda *_a, **_k: fake)
+    headers = _headers(owner)
+
+    replied = api_client.post(
+        f"/api/v1/emails/{local_email.email_id}/reply",
+        headers=headers,
+        json={"body": "Answer from connected Gmail.", "confirmed": True},
+    )
+    assert replied.status_code == 200, replied.text
+    assert len(fake.send_calls) == 1
+    raw_b64, thread_id = fake.send_calls[0]
+    assert thread_id is None
+    sent = _decode_raw(raw_b64)
+    assert sent["From"] == gmail.address
+    assert sent["To"] == "help@example.test"
+    assert sent["Subject"] == "Re: Local copy question"
+    assert sent["In-Reply-To"] == "<l@example.test>"
 
 
 def test_send_rate_limit_and_dedicated_rate_limiter(

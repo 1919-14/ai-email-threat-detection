@@ -6,10 +6,11 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
-from app.db.models import Email, MailAccount, MailboxActionAudit, ThreatReport
+from app.db.models import AnalysisResult, Email, MailAccount, MailboxActionAudit, ThreatReport
 from app.gmail.client import GmailApiClient, GmailApiError
 from app.gmail.factory import build_gmail_api_client
 from app.gmail.labels import (
@@ -23,12 +24,14 @@ from app.gmail.labels import (
 logger = logging.getLogger(__name__)
 
 FOLDER_INBOX = "inbox"
+FOLDER_SENT = "sent"
 FOLDER_SPECIAL_QUEUE = "special_queue"
 FOLDER_VERIFIED = "verified"
 FOLDER_QUARANTINE = "quarantine"
 FOLDER_SPAM = "spam"
 STANDARD_FOLDERS: tuple[str, ...] = (
     FOLDER_INBOX,
+    FOLDER_SENT,
     FOLDER_SPECIAL_QUEUE,
     FOLDER_VERIFIED,
     FOLDER_QUARANTINE,
@@ -36,6 +39,7 @@ STANDARD_FOLDERS: tuple[str, ...] = (
 )
 FOLDER_DISPLAY_NAMES: dict[str, str] = {
     FOLDER_INBOX: "Inbox",
+    FOLDER_SENT: "Sent",
     FOLDER_SPECIAL_QUEUE: "Special Queue",
     FOLDER_VERIFIED: "AI-Verified",
     FOLDER_QUARANTINE: "AI-Quarantine",
@@ -43,6 +47,7 @@ FOLDER_DISPLAY_NAMES: dict[str, str] = {
 }
 FOLDER_LABEL_NAMES: dict[str, str | None] = {
     FOLDER_INBOX: None,
+    FOLDER_SENT: "SENT",
     FOLDER_SPECIAL_QUEUE: SPECIAL_QUEUE,
     FOLDER_VERIFIED: AI_VERIFIED,
     FOLDER_QUARANTINE: AI_QUARANTINE,
@@ -105,6 +110,10 @@ def _folder_plan(
         add = {"INBOX"}
         remove = {AI_QUARANTINE, "SPAM", SPECIAL_QUEUE}
         label_name = None
+    elif folder == FOLDER_SENT:
+        add = {"SENT"}
+        remove = {AI_QUARANTINE, AI_VERIFIED, SPECIAL_QUEUE, "SPAM", "INBOX"}
+        label_name = "SENT"
     elif folder.startswith("custom:") and custom_label_name:
         add = {custom_label_name}
         remove = {AI_QUARANTINE, "SPAM"}
@@ -289,6 +298,59 @@ def apply_folder(
     )
 
 
+PHISHING_EVIDENCE_CODES: frozenset[str] = frozenset(
+    {
+        "text_credential_request",
+        "text_q_credential_request",
+        "text_q_is_phishing",
+        "brand_clone_wrong_domain",
+        "link_brand_lookalike",
+        "link_brand_clone",
+    }
+)
+
+
+def _looks_like_spam(session: Session, report: ThreatReport) -> bool:
+    """Return True for high/critical bulk-spam style reports (not phishing/credential bait).
+
+    Spam signals are a Laya spam category / high p(is_spam), or a financial lure combined
+    with urgency/threat wording. Any credential or brand-clone phishing signal keeps the
+    message in AI-Quarantine instead.
+    """
+    if report.risk_level not in ("high", "critical"):
+        return False
+    results = session.scalars(
+        select(AnalysisResult).where(AnalysisResult.report_id == report.report_id)
+    ).all()
+    codes: set[str] = set()
+    for result in results:
+        raw_evidence: Any = result.evidence
+        if isinstance(raw_evidence, list):
+            items: list[Any] = raw_evidence
+        elif isinstance(raw_evidence, dict):
+            items = [raw_evidence]
+        else:
+            items = []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            code = str(item.get("code") or "").lower()
+            detail = str(item.get("detail") or "").lower()
+            severity = str(item.get("severity") or "").lower()
+            if not code:
+                continue
+            codes.add(code)
+            if code == "text_q_category" and "category=spam" in detail:
+                return True
+            if code == "text_q_is_spam" and severity in ("high", "critical"):
+                return True
+    if codes & PHISHING_EVIDENCE_CODES:
+        return False
+    return "text_financial_lure" in codes and bool(
+        codes & {"text_urgency_language", "text_threat_language", "text_spam"}
+    )
+
+
 def route_after_report(
     session: Session,
     email_row: Email,
@@ -299,17 +361,24 @@ def route_after_report(
     client: GmailApiClient | None = None,
     audit: bool = True,
 ) -> RoutingResult | None:
-    """Risk-based auto routing: high/critical -> quarantine, low -> AI-Verified."""
-    folders: dict[str, str] = {
-        "high": FOLDER_QUARANTINE,
-        "critical": FOLDER_QUARANTINE,
-        "low": FOLDER_VERIFIED,
-    }
-    folder = folders.get(str(report.risk_level))
-    if folder is None:
-        return None
+    """Risk-based auto routing: spam -> Spam, high/critical -> AI-Quarantine, low -> AI-Verified."""
     extra: tuple[str, ...] = ("SPAM",) if str(report.risk_level) == "critical" else ()
-    action = "route_quarantine" if folder == FOLDER_QUARANTINE else "route_verified"
+    folder: str | None
+    action: str
+    if _looks_like_spam(session, report):
+        folder = FOLDER_SPAM
+        action = "route_spam"
+        extra = ()
+    else:
+        folders: dict[str, str] = {
+            "high": FOLDER_QUARANTINE,
+            "critical": FOLDER_QUARANTINE,
+            "low": FOLDER_VERIFIED,
+        }
+        folder = folders.get(str(report.risk_level))
+        if folder is None:
+            return None
+        action = "route_quarantine" if folder == FOLDER_QUARANTINE else "route_verified"
     try:
         return apply_folder(
             session,
@@ -335,6 +404,7 @@ __all__ = [
     "FOLDER_INBOX",
     "FOLDER_LABEL_NAMES",
     "FOLDER_QUARANTINE",
+    "FOLDER_SENT",
     "FOLDER_SPAM",
     "FOLDER_SPECIAL_QUEUE",
     "FOLDER_VERIFIED",

@@ -1,4 +1,32 @@
+x-e2e-google-env: &e2e-google-env
+  GOOGLE_CLIENT_ID: e2e-google-client-id
+  GOOGLE_CLIENT_SECRET: e2e-google-client-secret
+  GOOGLE_REDIRECT_URI: http://127.0.0.1:3000/api/v1/auth/google/callback
+  GOOGLE_AUTH_URI: http://127.0.0.1:18081/o/oauth2/v2/auth
+  GOOGLE_TOKEN_URI: http://mock-google:8000/token
+  GOOGLE_USERINFO_URI: http://mock-google:8000/userinfo
+  GOOGLE_REVOKE_URI: http://mock-google:8000/revoke
+  GMAIL_API_BASE_URL: http://mock-google:8000/gmail/v1
+  GMAIL_PUBSUB_TOPIC: projects/e2e/topics/gmail
+  GMAIL_PUBSUB_SHARED_SECRET: e2e-pubsub-secret
+  FRONTEND_BASE_URL: http://127.0.0.1:3000
+  GROQ_API_BASE_URL: http://mock-groq:8000/openai/v1
+  GROQ_API_KEY: e2e-mock-key
+  LINK_AGENT_ENABLED: "false"
+  LIVE_LINK_RENDERING: "false"
+
 services:
+  api:
+    environment:
+      <<: *e2e-google-env
+  worker:
+    environment:
+      <<: *e2e-google-env
+  beat:
+    environment:
+      <<: *e2e-google-env
+    networks: [core, outbound]
+
   mock-groq:
     image: python:3.12-slim
     command: ["python", "/app/mock_groq.py"]
@@ -8,6 +36,39 @@ services:
       - "127.0.0.1:18080:8000"
     networks: [outbound]
     read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test:
+        - "CMD"
+        - "python"
+        - "-c"
+        - "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).status == 200 else 1)"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 2s
+
+  mock-google:
+    image: python:3.12-slim
+    command: ["python", "/app/mock_google.py"]
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      MOCK_GOOGLE_CLIENT_ID: e2e-google-client-id
+      MOCK_GOOGLE_CLIENT_SECRET: e2e-google-client-secret
+      MOCK_GOOGLE_REDIRECT_URI: http://127.0.0.1:3000/api/v1/auth/google/callback
+      MOCK_GOOGLE_SUB: e2e-google-sub-1
+      MOCK_GOOGLE_EMAIL: e2e.customer@example.test
+      MOCK_GOOGLE_NAME: E2E Customer
+    volumes:
+      - ./e2e:/app:ro
+      - ./samples:/samples:ro
+    ports:
+      - "127.0.0.1:18081:8000"
+    networks: [outbound]
+    read_only: true
+    tmpfs:
+      - /tmp
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     healthcheck:

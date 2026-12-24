@@ -26,6 +26,8 @@ Use utf8mb4, UTC times, JSON for evidence. Raw mail and files live on volumes, p
   indexes on user/account/action/created_at. Every mailbox, allowlist, OAuth connect/disconnect and send
   action is recorded here.
 - Migration `0006_p9_gmail_sync`: `email.gmail_message_id`/`gmail_thread_id`/`gmail_label_ids` JSON/`folder` (default `inbox`, unique per account+message id, indexed folder); `gmail_label` per-account label name/ID cache (unique account/name); `gmail_push_event` processed Pub/Sub message IDs for replay suppression.
+- Migration `0007_p9_read_state`: `email.is_read` Boolean (default false, indexed) and `email.read_at` DateTime nullable; drives unread counts per folder (`GET /folders` returns total `count` and `unread_count`) and inbox unread/read filters; `POST /emails/{id}/read` and `/unread` set/clear them owner-scoped. Read state is local app state (Gmail UNREAD labels are not modified).
+- Migration `0008_p9_sent_mail`: `email.recipients` VARCHAR(2048) nullable stores To/Cc summary for sent copies; successful Gmail compose/reply saves a local Sent folder copy (`folder='sent'`, read, no report) so users see their sent mail in the sidebar Sent folder.
 - `oauth_state`: single-use server-side OAuth state (`state_hash` CHAR(64) PK, `provider`, `purpose`,
   optional `user_id` FK CASCADE, encrypted PKCE `code_verifier_encrypted`, validated `next_path`,
   `created_at`, `expires_at` indexed). Expired/consumed rows are rejected/deleted.

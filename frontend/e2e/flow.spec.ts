@@ -6,11 +6,20 @@ const XSS_SAMPLE = fileURLToPath(new URL('../../samples/xss.eml', import.meta.ur
 const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL ?? 'e2e-admin@example.com';
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? 'e2e-admin-password';
 const MOCK_GROQ_URL = process.env.E2E_MOCK_GROQ_URL ?? 'http://127.0.0.1:18080';
+const MOCK_GOOGLE_URL = process.env.E2E_MOCK_GOOGLE_URL ?? 'http://127.0.0.1:18081';
 
-async function openUploadForm(page: import('@playwright/test').Page) {
-  await page.locator('details').first().evaluate((element: HTMLDetailsElement) => {
-    element.open = true;
-  });
+async function uploadSample(page: import('@playwright/test').Page, file: string) {
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByTestId('analyse-custom-mail').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Analyse custom mail');
+  await dialog.locator('#eml-upload').setInputFiles(file);
+  await dialog.getByRole('button', { name: /upload & queue analysis/i }).click();
+  await expect(
+    dialog.getByRole('status').filter({ hasText: /Uploaded|Already in the casebook/ }),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
 async function waitForMailRow(page: import('@playwright/test').Page, text?: string) {
@@ -40,15 +49,10 @@ test('upload, reader, Forensic Diagnosis, cached explain, feedback and inert XSS
   await page.getByRole('button', { name: /sign in with password/i }).click();
   await expect(page.getByRole('heading', { level: 1, name: /^inbox$/i })).toBeVisible();
 
-  // 1) Upload the phishing sample through the real Gmail-like inbox UI.
-  await openUploadForm(page);
-  await page.setInputFiles('#eml-upload', PHISHING_SAMPLE);
-  await page.getByRole('button', { name: /upload & queue analysis/i }).click();
-  await expect(
-    page.getByRole('status').filter({ hasText: /Uploaded|Already in the casebook/ }),
-  ).toBeVisible();
+  // 1) Upload the phishing sample through the sidebar Analyse custom mail dialog.
+  await uploadSample(page, PHISHING_SAMPLE);
 
-  // All mail shows every folder regardless of automatic quarantine/verified routing.
+  // All mail shows every folder regardless of automatic quarantine/verified/spam routing.
   await page.getByTestId('folder-all').click();
   await expect(page.getByRole('heading', { level: 1, name: /all mail/i })).toBeVisible();
   const row = await waitForMailRow(page, 'URGENT');
@@ -57,6 +61,11 @@ test('upload, reader, Forensic Diagnosis, cached explain, feedback and inert XSS
   await expect(
     page.getByRole('heading', { level: 1, name: /URGENT: Your account will be suspended/i }),
   ).toBeVisible();
+  // Content is visible immediately; the forensic report starts collapsed.
+  await expect(page.getByTestId('email-body')).toBeVisible();
+  await expect(page.getByTestId('forensic-collapsed')).toBeVisible();
+  await expect(page.getByTestId('forensic-diagnosis')).toHaveCount(0);
+  await page.getByTestId('forensic-toggle').click();
   await expect(page.getByTestId('forensic-diagnosis')).toBeVisible();
   for (const moduleName of ['text', 'link', 'image', 'document']) {
     await expect(
@@ -87,9 +96,7 @@ test('upload, reader, Forensic Diagnosis, cached explain, feedback and inert XSS
   // 4) Upload the hostile XSS fixture and verify it displays as inert text in the reader.
   await page.getByTestId('folder-all').click();
   await expect(page.getByRole('heading', { level: 1, name: /all mail/i })).toBeVisible();
-  await openUploadForm(page);
-  await page.setInputFiles('#eml-upload', XSS_SAMPLE);
-  await page.getByRole('button', { name: /upload & queue analysis/i }).click();
+  await uploadSample(page, XSS_SAMPLE);
   const xssRow = await waitForMailRow(page, 'alert(1)');
   await xssRow.click();
   await expect(
@@ -126,4 +133,150 @@ test('admin toggles into the SOC control room and back to the inbox', async ({ p
 
   await page.getByTestId('soc-toggle').click();
   await expect(page.getByRole('heading', { level: 1, name: /^inbox$/i })).toBeVisible();
+});
+
+async function waitForAutoMailRow(page: import('@playwright/test').Page, text: string) {
+  const row = page.locator('[data-testid^="mail-row-"][data-has-report="true"]', {
+    hasText: text,
+  });
+  await expect(row.first()).toBeVisible({ timeout: 45_000 });
+  return row.first();
+}
+
+test('Google mock sign-in, Gmail sync, reader actions, reply/compose attachments, unread filters and SOC audit', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /sign in with google/i }).click();
+  await expect(page.getByRole('heading', { name: /Mock Google sign-in/i })).toBeVisible();
+  await page.getByRole('button', { name: /allow access/i }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /^inbox$/i })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByTestId('gmail-connected')).toBeVisible();
+  await expect(page.getByTestId('gmail-connected')).toContainText('e2e.customer@example.test');
+
+  // Gmail auto-syncs and the inbox auto-refreshes; no manual Sync now/Refresh needed.
+  await page.getByTestId('folder-all').click();
+  await expect(page.getByRole('heading', { level: 1, name: /all mail/i })).toBeVisible();
+  const cleanRow = await waitForAutoMailRow(page, 'Project sync notes - Friday');
+  await expect(cleanRow).toHaveAttribute('data-read', 'false');
+  await expect(page.getByTestId('unread-all')).not.toHaveText('0');
+  await expect(page.getByTestId('mail-inbox')).not.toContainText('Upload an email (.eml)');
+
+  await cleanRow.click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: /Project sync notes - Friday/i }),
+  ).toBeVisible();
+  await expect(page.getByTestId('email-body')).toContainText("Here are the notes from Friday's project sync");
+  await expect(page.getByTestId('forensic-collapsed')).toBeVisible();
+  await page.getByTestId('forensic-toggle').click();
+  await expect(page.getByTestId('forensic-diagnosis')).toBeVisible();
+
+  await page.getByRole('button', { name: /always allow priya\.sharma@example\.org/i }).click();
+  await expect(page.getByTestId('reader-action-notice')).toContainText(
+    'priya.sharma@example.org added to Special Queue',
+  );
+  await page.getByRole('button', { name: /^quarantine$/i }).click();
+  await expect(page.getByTestId('reader-action-notice')).toContainText('Moved to AI-Quarantine');
+  await expect(page.getByTestId('feedback-card')).toBeVisible();
+
+  // Reply auto-fills sender and Re: subject, and both stay editable.
+  await page.getByRole('button', { name: /^reply$/i }).click();
+  const replyDialog = page.getByRole('dialog');
+  await expect(replyDialog.getByLabel(/^to$/i)).toHaveValue(
+    'Priya Sharma <priya.sharma@example.org>',
+  );
+  await expect(replyDialog.getByLabel(/^subject$/i)).toHaveValue(
+    'Re: Project sync notes - Friday',
+  );
+  await replyDialog.getByLabel(/^subject$/i).fill('Re: Updated project sync notes');
+  await replyDialog.locator('#compose-body').fill('Thanks Priya, reviewing the notes.');
+  await replyDialog.getByRole('checkbox', { name: /confirm i want to send/i }).check();
+  await replyDialog.getByRole('button', { name: /^send$/i }).click();
+  await expect(replyDialog.getByRole('status')).toContainText(/Message sent to Gmail/);
+  await replyDialog.getByRole('button', { name: 'Close', exact: true }).click();
+
+  // Compose with recipient suggestions and an attachment.
+  await page.getByTestId('compose-button').click();
+  const composeDialog = page.getByRole('dialog');
+  await composeDialog.getByLabel(/^to$/i).fill('pri');
+  const suggestions = composeDialog.getByTestId('recipient-suggestions');
+  await expect(suggestions).toContainText('priya.sharma@example.org');
+  await suggestions.getByRole('button', { name: /priya\.sharma@example\.org/i }).first().click();
+  await expect(composeDialog.getByLabel(/^to$/i)).toHaveValue('priya.sharma@example.org');
+  await composeDialog.getByLabel(/^subject$/i).fill('Follow-up notes');
+  await composeDialog.locator('#compose-body').fill('Attached is the short note.');
+  await composeDialog.locator('#compose-attachments').setInputFiles({
+    name: 'note.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('attachment body'),
+  });
+  await expect(composeDialog.getByRole('list', { name: /selected attachments/i })).toContainText(
+    'note.txt',
+  );
+  await composeDialog.getByRole('checkbox', { name: /confirm i want to send/i }).check();
+  await composeDialog.getByRole('button', { name: /^send$/i }).click();
+  await expect(composeDialog.getByRole('status')).toContainText(/Message sent to Gmail/);
+  await composeDialog.getByRole('button', { name: 'Close', exact: true }).click();
+
+  const simState = await request.get(`${MOCK_GOOGLE_URL}/__sim/state`);
+  expect(simState.ok()).toBeTruthy();
+  const sim = (await simState.json()) as { send_count: number; modify_calls: number };
+  expect(sim.send_count).toBeGreaterThanOrEqual(2);
+  expect(sim.modify_calls).toBeGreaterThanOrEqual(1);
+
+  // Read mail becomes muted, marked READ and unread counts drop.
+  await page.getByRole('button', { name: /back to inbox/i }).click();
+  await expect(page.getByTestId('unread-all')).toHaveText('2');
+  await page.getByTestId('folder-all').click();
+  const readRow = await waitForMailRow(page, 'Project sync notes - Friday');
+  await expect(readRow).toHaveAttribute('data-read', 'true');
+  await expect(readRow).toContainText('READ');
+
+  // Sent folder shows every message we composed/replied to, with To and editable subject.
+  await page.getByTestId('folder-sent').click();
+  await expect(page.getByRole('heading', { level: 1, name: /^Sent$/i })).toBeVisible();
+  const sentRows = page.locator('[data-testid^="mail-row-"]');
+  await expect(sentRows.filter({ hasText: 'Re: Updated project sync notes' })).toBeVisible();
+  await expect(sentRows.filter({ hasText: 'Follow-up notes' })).toBeVisible();
+  await expect(sentRows.filter({ hasText: 'To: priya.sharma@example.org' }).first()).toBeVisible();
+  await page.getByTestId('folder-all').click();
+  await expect(page.getByRole('heading', { level: 1, name: /all mail/i })).toBeVisible();
+
+  // Inbox filters (unread/risk/INCOMPLETE) are wired through the route.
+  await page.getByLabel(/read state/i).selectOption('unread');
+  await expect(page).toHaveURL(/status=unread/);
+  await page.getByLabel(/risk level/i).selectOption('critical');
+  await expect(page).toHaveURL(/level=critical/);
+  await page.getByLabel(/incomplete only/i).check();
+  await expect(page).toHaveURL(/incomplete=1/);
+
+  // Settings theme option persists and updates the shell.
+  await page.getByTestId('settings-link').click();
+  await expect(page.getByRole('heading', { level: 1, name: /^settings$/i })).toBeVisible();
+  await page.getByTestId('theme-option-blackout').click();
+  await expect(page.getByTestId('mail-layout')).toHaveAttribute('data-theme', 'blackout');
+  await page.getByTestId('settings-link').click();
+  await expect(page.getByTestId('mail-layout')).toHaveAttribute('data-theme', 'blackout');
+
+  // Sign out, admin signs in and checks SOC oversight/audit.
+  await page.getByRole('button', { name: /sign out/i }).click();
+  await page.getByLabel(/email/i).fill(ADMIN_EMAIL);
+  await page.getByLabel(/password/i).fill(ADMIN_PASSWORD);
+  await page.getByRole('button', { name: /sign in with password/i }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /^inbox$/i })).toBeVisible();
+  await page.getByTestId('soc-toggle').click();
+  await expect(page.getByRole('heading', { level: 1, name: /SOC control room/i })).toBeVisible();
+  await expect(page.getByTestId('soc-metric-allowlisted')).not.toHaveText(/^Allowlisted0$/);
+  await page.getByTestId('soc-tab-accounts').click();
+  await expect(page.getByText('e2e.customer@example.test').first()).toBeVisible();
+  await expect(page.getByText(/watch active/i).first()).toBeVisible();
+  await page.getByTestId('soc-tab-audit').click();
+  await page.getByLabel(/^action$/i).fill('send');
+  await page.getByRole('button', { name: /filter audit/i }).click();
+  await expect(
+    page.locator('[data-testid^="soc-audit-row-"]').filter({ hasText: 'send' }).first(),
+  ).toBeVisible();
 });

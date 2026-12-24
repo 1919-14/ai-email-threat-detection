@@ -32,6 +32,9 @@ export interface EmailListItem {
   parse_error: string | null;
   folder?: string;
   snippet?: string | null;
+  is_read?: boolean;
+  read_at?: string | null;
+  recipients?: string | null;
   report: ReportBrief | null;
 }
 
@@ -215,6 +218,8 @@ export interface ComposeRequest {
 export interface ReplyRequest {
   body: string;
   attachments?: AttachmentInput[];
+  to?: string | null;
+  subject?: string | null;
   confirmed: boolean;
 }
 
@@ -223,6 +228,11 @@ export interface SendResponse {
   thread_id: string | null;
   status: string;
   audit_id: number | null;
+}
+
+export interface RecipientSuggestion {
+  email: string;
+  name: string | null;
 }
 
 export interface StatusOut {
@@ -238,6 +248,13 @@ export interface FolderOut {
   name: string;
   label_name: string | null;
   count: number;
+  unread_count?: number;
+}
+
+export interface EmailReadOut {
+  email_id: number;
+  is_read: boolean;
+  read_at: string | null;
 }
 
 export interface GmailAccountStatus {
@@ -249,6 +266,7 @@ export interface GmailAccountStatus {
   sync_status: string;
   token_expires_at: string | null;
   watch_expires_at: string | null;
+  last_sync?: string | null;
   last_error: string | null;
 }
 

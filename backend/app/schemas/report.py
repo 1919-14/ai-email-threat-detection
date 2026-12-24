@@ -25,6 +25,9 @@ class EmailListItem(BaseModel):
     parse_error: str | None = None
     folder: str = "inbox"
     snippet: str | None = None
+    is_read: bool = False
+    read_at: datetime | None = None
+    recipients: str | None = None
     report: ReportBrief | None = None
 
 
@@ -141,6 +144,18 @@ class FolderOut(BaseModel):
     name: str
     label_name: str | None = None
     count: int = 0
+    unread_count: int = 0
+
+
+class RecipientSuggestionOut(BaseModel):
+    email: str
+    name: str | None = None
+
+
+class EmailReadOut(BaseModel):
+    email_id: int
+    is_read: bool
+    read_at: datetime | None = None
 
 
 class MoveRequest(BaseModel):
