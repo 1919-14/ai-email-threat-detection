@@ -115,6 +115,12 @@ function mockReader(overrides: Partial<EmailDetail> = {}) {
     if (url === '/api/v1/reports/7' && method === 'GET') {
       return jsonResponse({ ...reportDetail, email: detail });
     }
+    if (url.startsWith('/api/v1/attachments/') && url.endsWith('/content') && method === 'GET') {
+      return new Response(new Blob(['png-bytes'], { type: 'image/png' }), {
+        status: 200,
+        headers: { 'Content-Type': 'image/png' },
+      });
+    }
     if (url === '/api/v1/emails/3/read' && method === 'POST') {
       return jsonResponse({
         email_id: 3,
@@ -456,5 +462,127 @@ describe('MailReaderPage', () => {
       `<script>alert('body')</script>`,
     );
     expect(screen.getByText(`javascript:alert('link')`).tagName).toBe('SPAN');
+  });
+});
+
+
+describe('MailReaderPage conversation thread and verified images', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('shows the earlier sent mail above the received reply like a conversation', async () => {
+    mockReader({
+      subject: 'Re: testing',
+      body: 'Reply below the previous mail.',
+      thread: [
+        {
+          email_id: 2,
+          subject: 'testing',
+          sender: 'me@example.com',
+          recipients: 'friend@example.com',
+          received_at: '2026-12-24T18:04:22',
+          status: 'done',
+          folder: 'sent',
+          is_read: true,
+          read_at: '2026-12-24T18:04:22',
+          body: 'Original sent message body.',
+          sender_ip: null,
+          sender_geo: null,
+          auth_results: null,
+          header_anomalies: [],
+          links: [],
+          attachments: [],
+          report: null,
+          gmail_thread_id: 'thread-1',
+        },
+        {
+          email_id: 3,
+          subject: 'Re: testing',
+          sender: 'Friend <friend@example.com>',
+          recipients: null,
+          received_at: '2026-12-24T18:09:41',
+          status: 'done',
+          folder: 'verified',
+          is_read: true,
+          read_at: '2026-12-24T18:09:41',
+          body: 'Reply below the previous mail.',
+          sender_ip: null,
+          sender_geo: null,
+          auth_results: null,
+          header_anomalies: [],
+          links: [],
+          attachments: [],
+          report: emailDetail.report,
+          gmail_thread_id: 'thread-1',
+        },
+      ],
+    });
+    const { container } = render(
+      <MailReaderPage
+        token="test-token"
+        emailId={3}
+        navigate={vi.fn()}
+        onUnauthorized={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(screen.getByTestId('thread-history')).toBeInTheDocument());
+    const history = screen.getByTestId('thread-history');
+    expect(history).toHaveTextContent(/Conversation/);
+    expect(history).toHaveTextContent('2 messages');
+    expect(screen.getByTestId('thread-message-2')).toHaveTextContent('To: friend@example.com');
+    expect(screen.getByTestId('thread-body-2')).toHaveTextContent('Original sent message body.');
+    expect(screen.getByTestId('email-body')).toHaveTextContent('Reply below the previous mail.');
+    const article = container.querySelector('article');
+    expect(article).not.toBeNull();
+    if (article) {
+      expect(history.compareDocumentPosition(article) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it('renders only images verified safe and hides unsafe images', async () => {
+    const createObjectURL = vi.fn(() => 'blob:safe-image');
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', { value: createObjectURL, configurable: true });
+    Object.defineProperty(URL, 'revokeObjectURL', { value: revokeObjectURL, configurable: true });
+    mockReader({
+      attachments: [
+        {
+          attachment_id: 21,
+          file_name: 'logo.png',
+          file_type: 'image/png',
+          sha256: 'a'.repeat(64),
+          size: 2048,
+          is_inline_image: true,
+          safe_image: true,
+        },
+        {
+          attachment_id: 22,
+          file_name: 'suspicious.png',
+          file_type: 'image/png',
+          sha256: 'b'.repeat(64),
+          size: 100,
+          is_inline_image: true,
+          safe_image: false,
+        },
+      ],
+    });
+    render(
+      <MailReaderPage
+        token="test-token"
+        emailId={3}
+        navigate={vi.fn()}
+        onUnauthorized={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(screen.getByTestId('safe-image-21')).toBeInTheDocument());
+    const image = screen.getByTestId('safe-image-21').querySelector('img');
+    expect(image).not.toBeNull();
+    expect(image?.getAttribute('src')).toBe('blob:safe-image');
+    expect(image?.getAttribute('alt')).toBe('logo.png');
+    expect(screen.getByTestId('image-not-rendered-22')).toHaveTextContent(
+      /not verified safe/i,
+    );
+    expect(screen.getByTestId('safe-image-21')).toHaveTextContent('Verified safe image');
   });
 });

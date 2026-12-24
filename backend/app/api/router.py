@@ -8,6 +8,7 @@ from app.api import (
     accounts,
     actions,
     allowlist,
+    attachments,
     auth,
     emails,
     feedback,
@@ -29,6 +30,7 @@ api_router.include_router(gmail.router)
 api_router.include_router(accounts.router)
 api_router.include_router(status.router)
 api_router.include_router(emails.router)
+api_router.include_router(attachments.router)
 api_router.include_router(actions.router)
 api_router.include_router(send.router)
 api_router.include_router(allowlist.router)

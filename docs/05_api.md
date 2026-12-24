@@ -7,7 +7,7 @@ the user id; the old `analyst` role is invalid and migrates to `user`.
 | POST | /auth/login | all |
 | GET | /auth/google/status (public readiness probe: `{configured}`) | public |
 | GET | /auth/google/start (302 consent with PKCE/state), GET /auth/google/callback, POST /auth/google/exchange | public (single-use state + PKCE, exchange code; login also auto-connects Gmail) |
-| GET | /gmail/status, POST /gmail/connect, POST /gmail/disconnect | admin, user (own accounts) |
+| GET | /gmail/status (includes live sync/analysis progress fields `sync_status`, `sync_phase`, `sync_total`, `sync_processed`, `analysis_total`, `analysis_processed`, `pending_analysis`), POST /gmail/connect, POST /gmail/disconnect | admin, user (own accounts) |
 | POST | /gmail/accounts/{id}/sync | owner/admin (queues Gmail sync) |
 | GET | /allowlist (own entries; admin oversight all), POST /allowlist ({kind?: email\|domain, value, note?}), DELETE /allowlist/{id} (own only) | admin, user |
 | POST | /emails/compose ({to, cc?, bcc?, subject?, body, attachments?, confirmed:true}); /emails/{id}/reply ({body, attachments?, to?, subject?, confirmed:true} — `to`/`subject` prefilled but editable; explicit user action only, audited; successful sends save a local Sent copy) | admin, user (own Gmail) |
@@ -18,7 +18,8 @@ the user id; the old `analyst` role is invalid and migrates to `user`.
 | GET/POST | /accounts, POST /accounts/{id}/sync | admin (Gmail create rejected 400: connect via Google OAuth; IMAP/EML remain read-only) |
 | GET | /status (queue, services, last sync) | admin |
 | POST | /emails/upload (.eml; per-user upload account) | admin, user |
-| GET | /emails, /emails/{id} (pagination `limit` 1..100, `offset`; `folder` incl. `custom:*`; `search` subject/sender/body; `unread=true\|false`; `level=low..critical`; `incomplete=true\|false`; `snippet`, `is_read`, `read_at`; own rows for users, all for admin) | admin, user |
+| GET | /emails, /emails/{id} (pagination `limit` 1..100, `offset`; `folder` incl. `unverified`, `sent`, `custom:*`; `search` subject/sender/body; `unread=true\|false`; `level=low..critical`; `incomplete=true\|false`; `snippet`, `is_read`, `read_at`; detail includes chronological `thread`, attachments with `safe_image`, own rows for users, all for admin) | admin, user |
+| GET | /attachments/{id}/content (verified-safe raster image only: complete report + image analyzer clean + owner/admin scope + magic-byte/path/size revalidation; 403 otherwise) | admin, user |
 | POST | /emails/{id}/read, /emails/{id}/unread (owner-scoped read state; drives folder `unread_count`; local app state) | owner/admin |
 | GET | /emails/recipient-suggestions?q= (owner-scoped known sender/allowlist email suggestions for compose/reply To field) | admin, user |
 | GET | /reports, /reports/{id} (filters level/date/folder/search; own rows for users, all for admin) | admin, user |

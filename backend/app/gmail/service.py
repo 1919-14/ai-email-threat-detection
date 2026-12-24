@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.core.security import create_access_token, hash_password
-from app.db.models import Analyst, MailAccount, MailboxActionAudit
+from app.db.models import Analyst, Email, MailAccount, MailboxActionAudit
 from app.gmail.vault import (
     clear_tokens,
     decrypt_access_token,
@@ -356,11 +356,29 @@ class GmailConnectionService:
             "granted_scopes": scopes_to_list(account.granted_scopes),
             "status": account.status,
             "sync_status": account.sync_status,
+            "sync_total": account.sync_total,
+            "sync_processed": account.sync_processed,
+            "sync_started_at": account.sync_started_at,
+            "sync_phase": account.sync_phase,
+            "analysis_total": account.analysis_total,
+            "analysis_processed": account.analysis_processed,
             "token_expires_at": account.token_expires_at,
             "watch_expires_at": account.watch_expires_at,
             "last_sync": account.last_sync,
             "last_error": account.last_error,
         }
+
+    def _pending_analysis_count(self, user: Analyst) -> int:
+        statement = (
+            select(func.count())
+            .select_from(Email)
+            .join(MailAccount, MailAccount.account_id == Email.account_id)
+            .where(
+                MailAccount.owner_user_id == user.analyst_id,
+                Email.status.in_(("fetched", "parsed", "analyzing")),
+            )
+        )
+        return int(self._session.scalar(statement) or 0)
 
     def status(self, user: Analyst) -> dict[str, object]:
         accounts = self._owned_gmail_accounts(user)
@@ -369,6 +387,7 @@ class GmailConnectionService:
             "connected": connected,
             "required_scopes": self.scopes() if self.configured() else list(REQUIRED_GOOGLE_SCOPES),
             "accounts": [self._account_status(account) for account in accounts],
+            "pending_analysis": self._pending_analysis_count(user),
         }
 
     def disconnect(self, user: Analyst, account_id: int | None = None) -> dict[str, object] | None:

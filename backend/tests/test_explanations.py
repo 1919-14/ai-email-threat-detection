@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 
 import httpx
 import pytest
@@ -596,3 +597,56 @@ def test_explanation_service_falls_back_from_deepseek_to_groq(
         assert groq.models == [settings.groq_model_explain]
     finally:
         clear_provider_cooldown()
+
+
+def test_explanation_includes_redacted_previous_thread_context(
+    db_session: Session,
+) -> None:
+    from app.db.models import MailAccount
+
+    analyst = _make_user(db_session, "thread-explain@example.com", "user")
+    report = _seed_report(db_session, owner_user_id=analyst.analyst_id)
+    current = db_session.get(Email, report.email_id)
+    assert current is not None
+    account = db_session.get(MailAccount, current.account_id)
+    assert account is not None
+    current.gmail_thread_id = "thread-explain-1"
+    previous = Email(
+        account_id=account.account_id,
+        message_id="<previous-thread@example.test>",
+        sender="Original Sender <original@example.org>",
+        subject="Original subject",
+        body=(
+            "Please send the contract to alice@example.com using "
+            "https://evil.example/path?token=threadsecret before Friday."
+        ),
+        message_hash="c" * 64,
+        status="done",
+        folder="sent",
+        is_read=True,
+        gmail_thread_id="thread-explain-1",
+        received_at=datetime(2026, 12, 24, 18, 0, 0),
+    )
+    db_session.add(previous)
+    db_session.flush()
+    fake = _FakeGroq(result="Thread-aware explanation.")
+    service = ExplanationService(
+        db_session,
+        groq_client=fake,
+        settings=get_settings(),
+        sleep=lambda _s: None,
+        max_attempts=1,
+        backoff_seconds=0.0,
+    )
+    result = service.explain(report.report_id)
+    assert result is not None and result.explanation_text == "Thread-aware explanation."
+    assert len(fake.calls) == 1
+    sent = str(fake.calls[0]["messages"])
+    assert "thread_context" in sent
+    assert "Original subject" in sent
+    assert "before Friday" in sent
+    assert "alice@example.com" not in sent
+    assert "threadsecret" not in sent
+    assert "[redacted-email]" in sent
+    assert "[redacted-token]" in sent
+    assert "SECRET BODY SHOULD NEVER BE SENT TO GROQ" not in sent

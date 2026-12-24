@@ -60,6 +60,7 @@ export interface EmailAttachment {
   sha256: string;
   size: number | null;
   is_inline_image: boolean;
+  safe_image?: boolean;
 }
 
 export interface SenderGeo {
@@ -82,6 +83,27 @@ export interface HeaderAnomaly {
   detail: string;
 }
 
+export interface ThreadMessage {
+  email_id: number;
+  subject: string | null;
+  sender: string | null;
+  recipients: string | null;
+  received_at: string | null;
+  status: string;
+  folder: string;
+  is_read: boolean;
+  read_at: string | null;
+  body: string | null;
+  sender_ip: string | null;
+  sender_geo: SenderGeo | null;
+  auth_results: AuthResults | null;
+  header_anomalies: HeaderAnomaly[];
+  links: EmailLink[];
+  attachments: EmailAttachment[];
+  report: ReportBrief | null;
+  gmail_thread_id?: string | null;
+}
+
 export interface EmailDetail extends EmailListItem {
   body: string | null;
   sender_ip: string | null;
@@ -91,6 +113,7 @@ export interface EmailDetail extends EmailListItem {
   links: EmailLink[];
   attachments: EmailAttachment[];
   gmail_thread_id?: string | null;
+  thread?: ThreadMessage[];
 }
 
 export interface EvidenceItem {
@@ -264,6 +287,12 @@ export interface GmailAccountStatus {
   granted_scopes: string[];
   status: string;
   sync_status: string;
+  sync_total?: number | null;
+  sync_processed?: number | null;
+  sync_started_at?: string | null;
+  sync_phase?: string | null;
+  analysis_total?: number | null;
+  analysis_processed?: number | null;
   token_expires_at: string | null;
   watch_expires_at: string | null;
   last_sync?: string | null;
@@ -274,6 +303,7 @@ export interface GmailStatusOut {
   connected: boolean;
   required_scopes: string[];
   accounts: GmailAccountStatus[];
+  pending_analysis?: number;
 }
 
 export interface GmailConnectOut {

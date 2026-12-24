@@ -24,8 +24,14 @@ noted. Architecture diagram: `docs/diagrams/15_architecture.png`; acceptance evi
 
 ## Gmail sync, routing and mailbox actions
 
-- `GmailSyncService` persists Gmail message/thread ids, label ids and folder; `GmailApiClient`
-  reads raw MIME/history and caches label IDs in `gmail_label`.
+- `GmailSyncService` uses two-phase sync: phase 1 ingests/parses all listed messages quickly into
+  the local **Unverified** holding folder (committing per message; newest visible immediately);
+  phase 2 analyses pending Unverified messages one by one (newest first), and each finished report
+  auto-routes to AI-Verified / AI-Quarantine / Spam / Special Queue / Inbox (medium or failed-routing
+  falls back to Inbox locally). Live progress (`sync_total`/`sync_processed`, `sync_phase`,
+  `analysis_total`/`analysis_processed`) is exposed via `/gmail/status` for the non-hiding top loading
+  bar (`x of y emails synced`, then `a of n analysed`). It persists Gmail message/thread ids, label
+  ids and folder; `GmailApiClient` reads raw MIME/history and caches label IDs in `gmail_label`.
 - Auto-routing after report finalisation: low → AI-Verified; high/critical phishing →
   AI-Quarantine; high/critical spam-style → Spam; trusted allowlist → Special Queue; medium/pending
   stays Inbox. Changes use diff-only `messages.modify` (never delete/trash), update local folder and
@@ -135,8 +141,10 @@ flag EICAR, macro and PDF-JavaScript; clean documents stay low.
 
 ## Explanation (DeepSeek via TokenRouter primary, Groq fallback, optional)
 
-Only on click. Sends structured evidence, not the full email; redacts addresses/tokens/query.
-Primary model `deepseek/deepseek-v4.1-flash-1214-free` at `https://api.tokenrouter.com/v1`
+Only on click. Sends structured evidence for the current report plus bounded, redacted context from
+the other messages in the same conversation thread (subject, role, timestamp, risk level/summary,
+findings and redacted plain-text excerpt, max 12 messages / 6000 chars); redacts addresses/URL
+queries/tokens. Primary model `deepseek/deepseek-v4.1-flash-1214-free` at `https://api.tokenrouter.com/v1`
 (`DEEPSEEK_API_KEY`, `DEEPSEEK_REASONING_EFFORT`, 60 s timeout, 2000 max tokens for slow TTFT/thinking);
 automatic fallback to Groq `openai/gpt-oss-120b` (`GROQ_API_KEY`, 15 s timeout) if DeepSeek is
 missing/unavailable/errors. Saved once (`explanation` table) and returned on later clicks with no new

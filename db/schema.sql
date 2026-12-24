@@ -21,6 +21,12 @@ CREATE TABLE mail_account (
   history_cursor VARCHAR(64) NULL,
   sync_status VARCHAR(20) NOT NULL DEFAULT 'idle',
   last_error VARCHAR(500) NULL,
+  sync_total INT NULL,
+  sync_processed INT NULL,
+  sync_started_at DATETIME NULL,
+  sync_phase VARCHAR(20) NULL,
+  analysis_total INT NULL,
+  analysis_processed INT NULL,
   CONSTRAINT uq_mail_account_gmail_account_id UNIQUE (gmail_account_id),
   KEY ix_mail_account_owner_user_id (owner_user_id),
   CONSTRAINT fk_mail_account_owner_user FOREIGN KEY (owner_user_id)

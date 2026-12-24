@@ -30,6 +30,7 @@ const PAGE_SIZE = 25;
 const FOLDER_TITLES: Record<string, string> = {
   all: 'All mail',
   inbox: 'Inbox',
+  unverified: 'Unverified',
   sent: 'Sent',
   special_queue: 'Special Queue',
   verified: 'AI-Verified',

@@ -53,6 +53,7 @@ class AttachmentOut(BaseModel):
     sha256: str
     size: int | None = None
     is_inline_image: bool
+    safe_image: bool = False
 
 
 class SenderGeoOut(BaseModel):
@@ -77,6 +78,29 @@ class HeaderAnomalyOut(BaseModel):
     detail: str
 
 
+class ThreadMessageOut(BaseModel):
+    """One message in a conversation thread for Gmail-like stacked reading."""
+
+    email_id: int
+    subject: str | None = None
+    sender: str | None = None
+    recipients: str | None = None
+    received_at: datetime | None = None
+    status: str
+    folder: str = "inbox"
+    is_read: bool = False
+    read_at: datetime | None = None
+    body: str | None = None
+    sender_ip: str | None = None
+    sender_geo: SenderGeoOut | None = None
+    auth_results: AuthResultsOut | None = None
+    header_anomalies: list[HeaderAnomalyOut] = []
+    links: list[LinkOut] = []
+    attachments: list[AttachmentOut] = []
+    report: ReportBrief | None = None
+    gmail_thread_id: str | None = None
+
+
 class EmailDetailOut(EmailListItem):
     """Email with plain-text body and link/attachment metadata (never raw HTML or file paths)."""
 
@@ -88,6 +112,7 @@ class EmailDetailOut(EmailListItem):
     links: list[LinkOut] = []
     attachments: list[AttachmentOut] = []
     gmail_thread_id: str | None = None
+    thread: list[ThreadMessageOut] = []
 
 
 class EvidenceOut(BaseModel):

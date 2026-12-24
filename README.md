@@ -306,26 +306,34 @@ Ingest (Gmail sync / .eml upload / IMAP / EML folder)
 - **Gmail sync & push:** full + incremental history sync (404/410 fallback), bounded retries,
   idempotent ingest, Pub/Sub webhook with shared-secret or OIDC JWT verification + messageId dedupe,
   watch creation/renewal, Sync now button.
-- **Folders and labels:** Inbox, Special Queue, AI-Verified, AI-Quarantine, Spam, custom
-  `AI-Folder-*`; diff-only `messages.modify`; failures audited and returned retryable 503 without DB
-  change; no delete/trash endpoints anywhere.
+- **Folders and labels:** Inbox, **Unverified** (two-phase sync holding folder), Sent, Special Queue,
+  AI-Verified, AI-Quarantine, Spam, custom `AI-Folder-*`; diff-only `messages.modify`; failures audited
+  and returned retryable 503 without DB change; no delete/trash endpoints anywhere. Gmail full sync
+  ingests and parses the whole batch into **Unverified** first (newest mail visible immediately), then
+  analyses messages one by one and auto-routes each finished report out of Unverified; a non-hiding
+  progress bar shows live `x of y emails synced` / `a of n analysed` progress.
 - **Unread / read & auto-sync:** bright UNREAD rows vs muted READ rows; sidebar unread numbers drop
   when a message is opened (or use Mark read / Mark unread; setting can disable auto-read on open);
   Inbox filters for read state, risk level, INCOMPLETE plus search. Gmail accounts auto-sync on load
-  when stale, the inbox auto-refreshes every 5 seconds, and manual Refresh, a pull-down swipe on a
-  touchscreen or a downward trackpad/mouse overscroll at the top shows a smooth Gmail-style pull
-  spinner (circular rotating sketch ring, held at least ~1.1 s so it never flashes or looks like an
-  error/reset) while keeping existing rows visible.
+  when stale (and every ~20 s while visible), the inbox auto-refreshes every 5 seconds, and manual
+  Refresh, a pull-down swipe on a touchscreen or a downward trackpad/mouse overscroll at the top shows
+  a smooth Gmail-style pull spinner (circular rotating sketch ring, held at least ~1.1 s so it never
+  flashes or looks like an error/reset) while keeping existing rows visible.
 - **Sent folder:** every successful compose/reply saves a read local copy in the sidebar **Sent**
   folder with `To:` recipients and the subject actually sent (including edited `Re:` subjects);
   Gmail messages carrying the `SENT` label are also synced into Sent as read/done history without
   analysis or auto-routing; sent copies are excluded from unread counts and open content-first
   without analysis pending cards. Full Gmail sync commits each message separately so large
   mailboxes appear progressively and never block compose/send.
-- **Reader:** sanitized plain text only (never raw HTML), non-clickable link spans with anchor-mismatch
-  marks, attachment metadata, SPF/DKIM/DMARC + sender server location/Leaflet map (offline fallback),
-  actions (Quarantine, Verify safe, Mark spam, Move to Inbox, Reply, Always allow sender/domain, Mark
-  unread/read), feedback appears only on AI spam/quarantine mail.
+- **Reader:** sanitized plain text only (never raw HTML), Gmail-like conversation threading (earlier
+  sent/received messages shown above the current reply; local subject fallback for uploads),
+  non-clickable link spans with anchor-mismatch marks, attachment metadata, **verified-safe inline
+  images** (raster PNG/JPEG/GIF/WebP only; rendered only when the image analyzer verdict is clean in
+  a complete report, fetched with JWT auth and revalidated bytes; SVG/unsafe/unanalysed images stay
+  metadata-only and remote images never load), SPF/DKIM/DMARC + sender server location/Leaflet map
+  (offline fallback), actions (Quarantine, Verify safe, Mark spam, Move to Inbox, Reply, Always allow
+  sender/domain, Mark unread/read), feedback appears only on AI spam/quarantine mail. Explanation
+  includes redacted, bounded context from earlier messages in the thread.
 - **Compose / reply / send:** explicit confirmation checkbox, connected Gmail + `gmail.send`, per-user
   rate limit, plain-text HTML stripping, thread headers (`In-Reply-To`/`References`) + auto-filled but
   **editable** To and `Re:` subject, safe attachments (5 files, 2 MB each / 5 MB total), recipient

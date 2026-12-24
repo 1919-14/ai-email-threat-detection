@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Select, case, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.sanitize import plain_text_body
 from app.db.models import Email, MailAccount, ThreatReport
 from app.intel.headers import analyze_headers
+from app.reports.safe_images import safe_image_attachment_ids
 from app.schemas.report import (
     AttachmentOut,
     AuthResultsOut,
@@ -25,6 +27,7 @@ from app.schemas.report import (
     ReportDetailOut,
     ReportListItem,
     SenderGeoOut,
+    ThreadMessageOut,
 )
 from app.schemas.verdict import VERDICT_MODULES
 
@@ -120,29 +123,105 @@ def list_emails(
     return [_email_base(email_row, report) for email_row, report in rows], total
 
 
-def get_email_detail(
-    session: Session,
-    email_id: int,
-    *,
-    owner_user_id: int | None = None,
-) -> EmailDetailOut | None:
-    statement = select(Email).where(Email.email_id == email_id)
-    if owner_user_id is not None:
-        statement = statement.join(MailAccount, MailAccount.account_id == Email.account_id).where(
-            MailAccount.owner_user_id == owner_user_id
+_SUBJECT_PREFIX_RE = re.compile(r"^\s*((re|fwd|fw)\s*:\s*)+", re.IGNORECASE)
+_THREAD_LOAD_OPTIONS = (
+    selectinload(Email.links),
+    selectinload(Email.attachments),
+    selectinload(Email.sender_geo),
+    selectinload(Email.threat_report),
+)
+_THREAD_ORDER = (
+    case((Email.received_at.is_(None), 1), else_=0),
+    Email.received_at.asc(),
+    Email.email_id.asc(),
+)
+
+
+def normalize_thread_subject(subject: str | None) -> str:
+    """Subject key used for local/upload threads without a Gmail thread id."""
+    cleaned = _SUBJECT_PREFIX_RE.sub("", (subject or "").strip())
+    return " ".join(cleaned.split()).casefold()
+
+
+def get_thread_emails(session: Session, email_row: Email, *, limit: int = 50) -> list[Email]:
+    """Return conversation messages in chronological order (oldest first)."""
+    if email_row.gmail_thread_id:
+        statement = (
+            select(Email)
+            .where(
+                Email.account_id == email_row.account_id,
+                Email.gmail_thread_id == email_row.gmail_thread_id,
+            )
+            .options(*_THREAD_LOAD_OPTIONS)
+            .order_by(*_THREAD_ORDER)
+            .limit(limit)
         )
-    email_row = session.scalar(
-        statement.options(
-            selectinload(Email.links),
-            selectinload(Email.attachments),
-            selectinload(Email.sender_geo),
-            selectinload(Email.threat_report),
+        rows = list(session.scalars(statement).all())
+        if email_row not in rows:
+            rows.append(email_row)
+            rows.sort(
+                key=lambda row: (
+                    row.received_at is None,
+                    row.received_at or datetime.max,
+                    row.email_id or 0,
+                )
+            )
+        return rows
+    key = normalize_thread_subject(email_row.subject)
+    if not key:
+        return [email_row]
+    candidates = session.scalars(
+        select(Email)
+        .where(Email.account_id == email_row.account_id, Email.subject.is_not(None))
+        .options(*_THREAD_LOAD_OPTIONS)
+        .order_by(*_THREAD_ORDER)
+    ).all()
+    rows = [row for row in candidates if normalize_thread_subject(row.subject) == key]
+    if email_row not in rows:
+        rows.append(email_row)
+        rows.sort(
+            key=lambda row: (
+                row.received_at is None,
+                row.received_at or datetime.max,
+                row.email_id or 0,
+            )
         )
+    return rows[:limit]
+
+
+def _thread_message_out(session: Session, email_row: Email) -> ThreadMessageOut:
+    detail = _build_email_detail(session, email_row)
+    return ThreadMessageOut(
+        email_id=detail.email_id,
+        subject=detail.subject,
+        sender=detail.sender,
+        recipients=detail.recipients,
+        received_at=detail.received_at,
+        status=detail.status,
+        folder=detail.folder,
+        is_read=detail.is_read,
+        read_at=detail.read_at,
+        body=detail.body,
+        sender_ip=detail.sender_ip,
+        sender_geo=detail.sender_geo,
+        auth_results=detail.auth_results,
+        header_anomalies=detail.header_anomalies,
+        links=detail.links,
+        attachments=detail.attachments,
+        report=detail.report,
+        gmail_thread_id=detail.gmail_thread_id,
     )
-    if email_row is None:
-        return None
+
+
+def _build_email_detail(
+    session: Session,
+    email_row: Email,
+    *,
+    thread: list[ThreadMessageOut] | None = None,
+) -> EmailDetailOut:
     links = sorted(email_row.links, key=lambda item: item.link_id or 0)
     attachments = sorted(email_row.attachments, key=lambda item: item.attachment_id or 0)
+    safe_images = safe_image_attachment_ids(session, email_row) if attachments else set()
     header_analysis = analyze_headers(email_row.raw_headers or "")
     geo_row = email_row.sender_geo
     sender_ip = (
@@ -193,11 +272,32 @@ def get_email_detail(
                 sha256=item.sha256,
                 size=item.size,
                 is_inline_image=bool(item.is_inline_image),
+                safe_image=item.attachment_id in safe_images,
             )
             for item in attachments
         ],
         gmail_thread_id=email_row.gmail_thread_id,
+        thread=thread or [],
     )
+
+
+def get_email_detail(
+    session: Session,
+    email_id: int,
+    *,
+    owner_user_id: int | None = None,
+) -> EmailDetailOut | None:
+    statement = select(Email).where(Email.email_id == email_id)
+    if owner_user_id is not None:
+        statement = statement.join(MailAccount, MailAccount.account_id == Email.account_id).where(
+            MailAccount.owner_user_id == owner_user_id
+        )
+    email_row = session.scalar(statement.options(*_THREAD_LOAD_OPTIONS))
+    if email_row is None:
+        return None
+    thread_rows = get_thread_emails(session, email_row)
+    thread = [_thread_message_out(session, row) for row in thread_rows]
+    return _build_email_detail(session, email_row, thread=thread)
 
 
 def _report_filters(

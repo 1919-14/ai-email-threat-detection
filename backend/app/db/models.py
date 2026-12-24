@@ -20,6 +20,7 @@ from sqlalchemy import (
     Enum,
     ForeignKey,
     Index,
+    Integer,
     Numeric,
     String,
     Text,
@@ -67,6 +68,12 @@ class MailAccount(Base):
         String(20), nullable=False, default="idle", server_default="idle"
     )
     last_error: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    sync_total: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    sync_processed: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    sync_started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    sync_phase: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    analysis_total: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    analysis_processed: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     emails: Mapped[list[Email]] = relationship(back_populates="account", passive_deletes=True)
     owner: Mapped[Analyst | None] = relationship(foreign_keys=[owner_user_id])

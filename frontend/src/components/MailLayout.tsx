@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   Ban,
   BadgeCheck,
+  Clock,
   FilePlus2,
   Folder,
   Inbox,
@@ -50,6 +51,7 @@ interface MailLayoutProps {
 
 const DEFAULT_FOLDERS: FolderOut[] = [
   { key: 'inbox', name: 'Inbox', label_name: null, count: 0, unread_count: 0 },
+  { key: 'unverified', name: 'Unverified', label_name: null, count: 0, unread_count: 0 },
   { key: 'sent', name: 'Sent', label_name: 'SENT', count: 0, unread_count: 0 },
   { key: 'special_queue', name: 'Special Queue', label_name: 'Special-Queue', count: 0, unread_count: 0 },
   { key: 'verified', name: 'AI-Verified', label_name: 'AI-Verified', count: 0, unread_count: 0 },
@@ -59,6 +61,7 @@ const DEFAULT_FOLDERS: FolderOut[] = [
 
 const FOLDER_ICONS: Record<string, typeof Inbox> = {
   inbox: Inbox,
+  unverified: Clock,
   sent: Send,
   special_queue: BadgeCheck,
   verified: ShieldCheck,
@@ -108,6 +111,8 @@ export function MailLayout({
   const [analyseOpen, setAnalyseOpen] = useState(false);
   const [foldersReloadKey, setFoldersReloadKey] = useState(0);
   const autoSyncAttemptedFor = useRef<number | null>(null);
+  const lastAutoQueueRef = useRef(0);
+  const previousSyncingRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -145,6 +150,7 @@ export function MailLayout({
           const lastSyncTime = account.last_sync ? new Date(account.last_sync).getTime() : 0;
           const stale = !lastSyncTime || Date.now() - lastSyncTime > 60_000;
           if (stale && account.sync_status !== 'syncing') {
+            lastAutoQueueRef.current = Date.now();
             setSyncBusy(true);
             syncGmailAccount(token, account.account_id)
               .then((result) => {
@@ -177,6 +183,79 @@ export function MailLayout({
       active = false;
     };
   }, [token, foldersReloadKey, refreshSignal, onUnauthorized]);
+
+  const syncingAccount =
+    gmail?.accounts.find(
+      (account) => account.sync_status === 'syncing' || Boolean(account.sync_phase),
+    ) ?? null;
+  const syncing = syncingAccount !== null;
+  const pendingAnalysis = gmail?.pending_analysis ?? 0;
+  const analysingPhase = syncingAccount?.sync_phase === 'analysing';
+  const syncTotal = syncingAccount?.sync_total ?? null;
+  const syncProcessed = syncingAccount?.sync_processed ?? 0;
+  const analysisTotal = syncingAccount?.analysis_total ?? null;
+  const analysisProcessed = syncingAccount?.analysis_processed ?? 0;
+  const progressDone = analysingPhase ? analysisProcessed : syncProcessed;
+  const progressTotal = analysingPhase ? analysisTotal : syncTotal;
+  const progressPercent =
+    progressTotal && progressTotal > 0
+      ? Math.min(100, Math.round((progressDone / progressTotal) * 100))
+      : null;
+
+  // While Gmail is connected: poll progress while syncing; otherwise check for new
+  // replies every ~10 s and queue an incremental sync when the last sync is stale.
+  useEffect(() => {
+    if (!gmail?.connected) {
+      previousSyncingRef.current = false;
+      return;
+    }
+    let active = true;
+    const poll = async () => {
+      if (!active || document.visibilityState === 'hidden') {
+        return;
+      }
+      try {
+        const status = await fetchGmailStatus(token);
+        if (!active) {
+          return;
+        }
+        setGmail(status);
+        setGmailError(null);
+        const nowSyncing = status.accounts.some((account) => account.sync_status === 'syncing');
+        if (previousSyncingRef.current && !nowSyncing) {
+          setFoldersReloadKey((value) => value + 1);
+          onMailboxChanged?.();
+        }
+        previousSyncingRef.current = nowSyncing;
+        const account = status.accounts[0];
+        if (account && account.sync_status !== 'syncing' && account.last_sync) {
+          const lastSyncTime = new Date(account.last_sync).getTime();
+          const now = Date.now();
+          const stale = now - lastSyncTime > 20_000;
+          if (stale && now - lastAutoQueueRef.current > 20_000) {
+            lastAutoQueueRef.current = now;
+            try {
+              await syncGmailAccount(token, account.account_id);
+            } catch {
+              // Keep polling; manual Sync now remains available.
+            }
+          }
+        }
+      } catch (caught) {
+        if (!active) {
+          return;
+        }
+        if (caught instanceof ApiError && caught.status === 401) {
+          onUnauthorized();
+        }
+      }
+    };
+    const interval = window.setInterval(() => void poll(), syncing ? 2000 : 10000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [gmail?.connected, syncing, token, onUnauthorized, onMailboxChanged]);
 
   const visibleFolders = folders ?? DEFAULT_FOLDERS;
 
@@ -251,6 +330,7 @@ export function MailLayout({
     setSyncBusy(true);
     setSyncNotice(null);
     setGmailError(null);
+    lastAutoQueueRef.current = Date.now();
     try {
       const result = await syncGmailAccount(token, account.account_id);
       setSyncNotice(`Sync ${result.status}. Refresh in a moment for new mail.`);
@@ -368,6 +448,51 @@ export function MailLayout({
           </WobblyButton>
         </div>
       </header>
+
+      {(syncingAccount || pendingAnalysis > 0) && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="sync-progress-bar"
+          data-phase={analysingPhase ? 'analysing' : 'syncing'}
+          className="sticky top-0 z-30 border-b-2 border-[var(--chrome-border)] bg-[var(--chrome-bg)] px-4 py-2 text-[var(--chrome-text)] shadow-sketch-card"
+        >
+          <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-2 font-body text-sm">
+            <RefreshCw
+              size={16}
+              strokeWidth={2.5}
+              aria-hidden="true"
+              className="animate-spin"
+            />
+            <span>
+              {syncingAccount
+                ? analysingPhase && analysisTotal !== null
+                  ? `Analysing mail from ${syncingAccount.address} ? ${analysisProcessed} of ${analysisTotal} analysed`
+                  : syncTotal !== null && syncTotal > 0
+                    ? `Syncing Gmail from ${syncingAccount.address} ? ${syncProcessed} of ${syncTotal} emails synced`
+                    : `Syncing Gmail from ${syncingAccount.address} ? checking mailbox?`
+                : `Analysing ${pendingAnalysis} email${pendingAnalysis === 1 ? '' : 's'}?`}
+            </span>
+            {progressPercent !== null && (
+              <span className="ml-auto font-heading" data-testid="sync-progress-count">
+                {progressPercent}%
+              </span>
+            )}
+          </div>
+          <div
+            className="mt-1 h-2 w-full overflow-hidden rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-input-bg)]"
+            aria-hidden="true"
+          >
+            <div
+              data-testid="sync-progress-fill"
+              className={`h-full bg-postit transition-[width] duration-500 ${
+                progressPercent !== null ? '' : 'animate-pulse'
+              }`}
+              style={{ width: progressPercent !== null ? `${progressPercent}%` : '35%' }}
+            />
+          </div>
+        </div>
+      )}
 
       <div className="flex min-h-[calc(100vh-72px)] flex-col md:flex-row">
         <aside className="w-full shrink-0 border-b-2 border-[var(--chrome-border)] bg-[var(--chrome-bg)] p-3 text-[var(--chrome-text)] md:w-64 md:border-b-0 md:border-r-2">
