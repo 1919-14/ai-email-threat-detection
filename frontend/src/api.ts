@@ -2,11 +2,18 @@ import type {
   AccountCreatePayload,
   AccountOut,
   AccountSyncOut,
+  AllowlistCreate,
+  AllowlistOut,
   ComposeRequest,
+  EmailDetail,
+  EmailListOut,
   EmailUploadOut,
   ExplanationOut,
   FeedbackLabel,
   FeedbackOut,
+  FolderOut,
+  GmailConnectOut,
+  GmailStatusOut,
   LoginResponse,
   ReferencePageCreatePayload,
   ReferencePageOut,
@@ -31,7 +38,7 @@ export class ApiError extends Error {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'DELETE';
   token?: string;
   body?: unknown;
 }
@@ -181,6 +188,148 @@ export function replyEmail(
     method: 'POST',
     token,
     body: payload,
+  });
+}
+
+export function exchangeGoogleCode(code: string): Promise<LoginResponse> {
+  return request<LoginResponse>('/auth/google/exchange', {
+    method: 'POST',
+    body: { code },
+  });
+}
+
+export function fetchGoogleLoginStatus(): Promise<{ configured: boolean }> {
+  return request<{ configured: boolean }>('/auth/google/status');
+}
+
+export function googleSignInUrl(next = '/inbox'): string {
+  return `${API_BASE}/auth/google/start?next=${encodeURIComponent(next)}`;
+}
+
+export function fetchGmailStatus(token: string): Promise<GmailStatusOut> {
+  return request<GmailStatusOut>('/gmail/status', { token });
+}
+
+export function connectGmail(token: string, next = '/inbox'): Promise<GmailConnectOut> {
+  return request<GmailConnectOut>('/gmail/connect', {
+    method: 'POST',
+    token,
+    body: { next },
+  });
+}
+
+export function disconnectGmail(token: string): Promise<GmailStatusOut> {
+  return request<GmailStatusOut>('/gmail/disconnect', {
+    method: 'POST',
+    token,
+    body: {},
+  });
+}
+
+export function syncGmailAccount(token: string, accountId: number): Promise<{ account_id: number; status: string }> {
+  return request<{ account_id: number; status: string }>(`/gmail/accounts/${accountId}/sync`, {
+    method: 'POST',
+    token,
+  });
+}
+
+export interface EmailQuery {
+  folder?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export function fetchEmails(token: string, query: EmailQuery = {}): Promise<EmailListOut> {
+  const params = new URLSearchParams();
+  if (query.folder) {
+    params.set('folder', query.folder);
+  }
+  if (query.search) {
+    params.set('search', query.search);
+  }
+  if (query.limit !== undefined) {
+    params.set('limit', String(query.limit));
+  }
+  if (query.offset !== undefined) {
+    params.set('offset', String(query.offset));
+  }
+  const qs = params.toString();
+  return request<EmailListOut>(`/emails${qs ? `?${qs}` : ''}`, { token });
+}
+
+export function fetchEmailDetail(token: string, emailId: number): Promise<EmailDetail> {
+  return request<EmailDetail>(`/emails/${emailId}`, { token });
+}
+
+export function fetchFolders(token: string): Promise<FolderOut[]> {
+  return request<FolderOut[]>('/folders', { token });
+}
+
+export interface MailboxActionResponse {
+  email_id: number;
+  folder: string;
+  action: string;
+  changed: boolean;
+  labels_before: string[];
+  labels_after: string[];
+}
+
+function emailAction(
+  token: string,
+  emailId: number,
+  action: string,
+  body?: unknown,
+): Promise<MailboxActionResponse> {
+  return request<MailboxActionResponse>(`/emails/${emailId}/${action}`, {
+    method: 'POST',
+    token,
+    body,
+  });
+}
+
+export function quarantineEmail(token: string, emailId: number) {
+  return emailAction(token, emailId, 'quarantine');
+}
+
+export function verifyEmail(token: string, emailId: number) {
+  return emailAction(token, emailId, 'verify');
+}
+
+export function unquarantineEmail(token: string, emailId: number) {
+  return emailAction(token, emailId, 'unquarantine');
+}
+
+export function markSpamEmail(token: string, emailId: number) {
+  return emailAction(token, emailId, 'mark-spam');
+}
+
+export function moveEmail(token: string, emailId: number, folder: string) {
+  return emailAction(token, emailId, 'move', { folder });
+}
+
+export function fetchAllowlist(token: string): Promise<AllowlistOut[]> {
+  return request<AllowlistOut[]>('/allowlist', { token });
+}
+
+export function createAllowlistEntry(
+  token: string,
+  payload: AllowlistCreate,
+): Promise<AllowlistOut> {
+  return request<AllowlistOut>('/allowlist', {
+    method: 'POST',
+    token,
+    body: payload,
+  });
+}
+
+export function deleteAllowlistEntry(
+  token: string,
+  allowedId: number,
+): Promise<{ allowed_id: number; deleted: boolean }> {
+  return request<{ allowed_id: number; deleted: boolean }>(`/allowlist/${allowedId}`, {
+    method: 'DELETE',
+    token,
   });
 }
 

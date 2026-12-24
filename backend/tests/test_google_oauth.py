@@ -279,6 +279,15 @@ def test_google_login_callback_exchange_and_state_replay_rejected(
         assert body["access_token"].count(".") == 2
         user = db_session.scalar(select(Analyst).where(Analyst.email == "google.user@example.com"))
         assert user is not None and user.google_sub == "google-sub-1"
+        # Google sign-in also connects the customer's Gmail mailbox automatically.
+        connected = db_session.scalar(
+            select(MailAccount).where(MailAccount.owner_user_id == user.analyst_id)
+        )
+        assert connected is not None
+        assert connected.provider == "gmail"
+        assert connected.auth_type == "oauth"
+        assert connected.gmail_account_id == "google-sub-1"
+        assert connected.refresh_token_encrypted not in (None, "refresh-secret-123")
 
         me = api_client.get(
             "/api/v1/auth/me",
@@ -309,13 +318,19 @@ def test_google_login_requires_configuration_and_handles_exchange_failure(
     monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "")
     get_settings.cache_clear()
     try:
-        missing = api_client.get("/api/v1/auth/google/start", follow_redirects=False)
-        assert missing.status_code == 503
-        assert "not configured" in missing.json()["detail"].lower()
+        missing = api_client.get("/api/v1/auth/google/status")
+        assert missing.status_code == 200
+        assert missing.json() == {"configured": False}
+        start_missing = api_client.get("/api/v1/auth/google/start", follow_redirects=False)
+        assert start_missing.status_code == 503
+        assert "not configured" in start_missing.json()["detail"].lower()
     finally:
         get_settings.cache_clear()
 
     _configure_google(monkeypatch)
+    ready = api_client.get("/api/v1/auth/google/status")
+    assert ready.status_code == 200
+    assert ready.json() == {"configured": True}
     fake = FakeGoogleOAuthClient()
     fake.exchange_error = GoogleOAuthError("token_exchange_failed")
     app.dependency_overrides[get_google_oauth_client] = lambda: fake

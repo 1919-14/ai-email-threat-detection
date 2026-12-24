@@ -24,6 +24,7 @@ class EmailListItem(BaseModel):
     status: str
     parse_error: str | None = None
     folder: str = "inbox"
+    snippet: str | None = None
     report: ReportBrief | None = None
 
 

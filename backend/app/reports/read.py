@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.sanitize import plain_text_body
@@ -48,6 +48,16 @@ def _brief_from_report(report: ThreatReport | None) -> ReportBrief | None:
     )
 
 
+def _snippet(body: str | None, limit: int = 180) -> str | None:
+    text = plain_text_body(body)
+    if not text:
+        return None
+    compact = " ".join(text.split())
+    if not compact:
+        return None
+    return compact[:limit] + ("..." if len(compact) > limit else "")
+
+
 def _email_base(email_row: Email, report: ThreatReport | None) -> EmailListItem:
     return EmailListItem(
         email_id=email_row.email_id,
@@ -59,6 +69,7 @@ def _email_base(email_row: Email, report: ThreatReport | None) -> EmailListItem:
         status=email_row.status,
         parse_error=email_row.parse_error,
         folder=email_row.folder or "inbox",
+        snippet=_snippet(email_row.body),
         report=_brief_from_report(report),
     )
 
@@ -70,6 +81,7 @@ def list_emails(
     offset: int = 0,
     owner_user_id: int | None = None,
     folder: str | None = None,
+    search: str | None = None,
 ) -> tuple[list[EmailListItem], int]:
     """Newest first; each row carries its report summary when one exists."""
     base = select(Email, ThreatReport).outerjoin(
@@ -81,6 +93,15 @@ def list_emails(
         )
     if folder:
         base = base.where(Email.folder == folder)
+    if search and search.strip():
+        term = search.strip()[:200]
+        base = base.where(
+            or_(
+                Email.subject.contains(term, autoescape=True),
+                Email.sender.contains(term, autoescape=True),
+                Email.body.contains(term, autoescape=True),
+            )
+        )
     total = int(session.scalar(select(func.count()).select_from(base.subquery())) or 0)
     rows = session.execute(base.order_by(Email.email_id.desc()).limit(limit).offset(offset)).all()
     return [_email_base(email_row, report) for email_row, report in rows], total
@@ -194,6 +215,7 @@ def list_reports(
     offset: int = 0,
     owner_user_id: int | None = None,
     folder: str | None = None,
+    search: str | None = None,
 ) -> tuple[list[ReportListItem], int]:
     """Reports newest first with optional risk-level and received-date filters."""
     base = select(ThreatReport, Email).join(Email, Email.email_id == ThreatReport.email_id)
@@ -203,6 +225,15 @@ def list_reports(
         )
     if folder:
         base = base.where(Email.folder == folder)
+    if search and search.strip():
+        term = search.strip()[:200]
+        base = base.where(
+            or_(
+                Email.subject.contains(term, autoescape=True),
+                Email.sender.contains(term, autoescape=True),
+                Email.body.contains(term, autoescape=True),
+            )
+        )
     filtered = _report_filters(base, level=level, date_from=date_from, date_to=date_to)
     count_statement = select(func.count()).select_from(filtered.subquery())
     total = int(session.scalar(count_statement) or 0)

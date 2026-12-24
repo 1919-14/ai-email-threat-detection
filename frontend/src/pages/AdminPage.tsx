@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import {
   ApiError,
+  connectGmail,
   createAccount,
   createReferencePage,
   fetchAccounts,
@@ -35,6 +36,7 @@ type AdminTab = 'accounts' | 'reference' | 'status';
 interface AdminPageProps {
   token: string;
   onUnauthorized: () => void;
+  onNavigateExternal?: (url: string) => void;
 }
 
 const TABS: Array<{ id: AdminTab; label: string; icon: typeof Users }> = [
@@ -51,18 +53,20 @@ const selectClass =
   'h-12 w-full border-2 border-pencil bg-white px-4 font-body text-lg text-pencil focus:border-ballpoint focus:outline-none focus:ring-2 focus:ring-ballpoint/20';
 
 /** Admin-only accounts panel: list, add and queue read-only syncs. */
-function AccountsPanel({ token, onUnauthorized }: AdminPageProps) {
+function AccountsPanel({ token, onUnauthorized, onNavigateExternal }: AdminPageProps) {
   const [accounts, setAccounts] = useState<AccountOut[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [provider, setProvider] = useState<'gmail' | 'imap' | 'eml'>('imap');
+  const [provider, setProvider] = useState<'imap' | 'eml'>('imap');
   const [address, setAddress] = useState('');
-  const [authType, setAuthType] = useState<'password' | 'oauth' | 'none'>('password');
   const [secret, setSecret] = useState('');
   const [busy, setBusy] = useState(false);
+  const [gmailBusy, setGmailBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [gmailError, setGmailError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [syncingId, setSyncingId] = useState<number | null>(null);
+  const authType = provider === 'eml' ? 'none' : 'password';
 
   useEffect(() => {
     let active = true;
@@ -99,7 +103,7 @@ function AccountsPanel({ token, onUnauthorized }: AdminPageProps) {
         address: address.trim(),
         auth_type: authType,
       };
-      if (secret.trim() !== '') {
+      if (provider === 'imap' && secret.trim() !== '') {
         payload.secret = secret;
       }
       try {
@@ -120,6 +124,28 @@ function AccountsPanel({ token, onUnauthorized }: AdminPageProps) {
     },
     [token, provider, address, authType, secret, onUnauthorized],
   );
+
+  const connectGmailOauth = useCallback(async () => {
+    setGmailBusy(true);
+    setGmailError(null);
+    setNotice(null);
+    try {
+      const result = await connectGmail(token, '/admin');
+      if (onNavigateExternal) {
+        onNavigateExternal(result.authorize_url);
+      } else if (result.authorize_url) {
+        window.location.assign(result.authorize_url);
+      }
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      setGmailError(errorMessage(caught, 'Could not start Gmail OAuth connection'));
+    } finally {
+      setGmailBusy(false);
+    }
+  }, [token, onUnauthorized, onNavigateExternal]);
 
   const sync = useCallback(
     async (account: AccountOut) => {
@@ -145,13 +171,43 @@ function AccountsPanel({ token, onUnauthorized }: AdminPageProps) {
 
   return (
     <div className="grid gap-6">
+      <WobblyCard decoration="tack" tone="postit" className="p-5">
+        <h2 className="font-heading flex items-center gap-2 text-2xl">
+          <ShieldCheck size={22} strokeWidth={2.5} aria-hidden="true" />
+          Connect Gmail with Google OAuth
+        </h2>
+        <p className="mt-1 font-body text-base text-pencil/70">
+          Gmail mailboxes connect only with Google OAuth 2.0 (modify, labels, send scopes for
+          explicit user actions). No Gmail app password or raw auth token is ever collected in this
+          form.
+        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <WobblyButton
+            type="button"
+            disabled={gmailBusy}
+            onClick={() => void connectGmailOauth()}
+            data-testid="admin-gmail-connect"
+          >
+            {gmailBusy ? 'Opening Google...' : 'Connect Gmail with Google'}
+          </WobblyButton>
+          <div className="min-w-0 flex-1" aria-live="polite">
+            {gmailError && (
+              <p role="alert" className="font-body text-base text-marker">
+                {gmailError}
+              </p>
+            )}
+          </div>
+        </div>
+      </WobblyCard>
+
       <WobblyCard decoration="tape" className="p-5">
         <h2 className="font-heading flex items-center gap-2 text-2xl">
           <UserPlus size={22} strokeWidth={2.5} aria-hidden="true" />
-          Add mail account
+          Add read-only mail account
         </h2>
         <p className="mt-1 font-body text-base text-pencil/70">
-          Secrets are encrypted at rest and never shown again. Sync is read-only.
+          Legacy IMAP and local EML folders remain read-only. Secrets are encrypted at rest and
+          never shown again.
         </p>
         <form className="mt-4 grid gap-4 md:grid-cols-2" onSubmit={submit} aria-label="Add mail account">
           <div className="flex flex-col gap-1">
@@ -161,31 +217,12 @@ function AccountsPanel({ token, onUnauthorized }: AdminPageProps) {
             <select
               id="account-provider"
               value={provider}
-              onChange={(event) => setProvider(event.target.value as AccountCreatePayload['provider'])}
+              onChange={(event) => setProvider(event.target.value as 'imap' | 'eml')}
               className={selectClass}
               style={{ borderRadius: wobblySm }}
             >
-              <option value="imap">IMAP</option>
-              <option value="gmail">Gmail</option>
+              <option value="imap">IMAP (read-only)</option>
               <option value="eml">EML folder</option>
-            </select>
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="account-auth-type" className="font-heading text-lg">
-              Authentication
-            </label>
-            <select
-              id="account-auth-type"
-              value={authType}
-              onChange={(event) =>
-                setAuthType(event.target.value as AccountCreatePayload['auth_type'])
-              }
-              className={selectClass}
-              style={{ borderRadius: wobblySm }}
-            >
-              <option value="password">App password</option>
-              <option value="oauth">OAuth token</option>
-              <option value="none">None (local EML)</option>
             </select>
           </div>
           <WobblyInput
@@ -196,15 +233,17 @@ function AccountsPanel({ token, onUnauthorized }: AdminPageProps) {
             placeholder="inbox@example.com"
             required
           />
-          <WobblyInput
-            label="App password or token (optional)"
-            type="password"
-            autoComplete="new-password"
-            value={secret}
-            onChange={(event) => setSecret(event.target.value)}
-            placeholder="Stored encrypted, never displayed"
-            hint="Leave blank for EML folders or accounts without a secret."
-          />
+          {provider === 'imap' && (
+            <WobblyInput
+              label="IMAP app password (optional)"
+              type="password"
+              autoComplete="new-password"
+              value={secret}
+              onChange={(event) => setSecret(event.target.value)}
+              placeholder="Stored encrypted, never displayed"
+              hint="Leave blank for accounts without a secret."
+            />
+          )}
           <div className="flex flex-wrap items-center gap-3 md:col-span-2">
             <WobblyButton type="submit" disabled={busy}>
               <UserPlus size={20} strokeWidth={2.5} aria-hidden="true" />
@@ -588,7 +627,7 @@ function StatusPanel({ token, onUnauthorized }: AdminPageProps) {
 }
 
 /** Admin workspace: accounts, reference pages and system status. */
-export function AdminPage({ token, onUnauthorized }: AdminPageProps) {
+export function AdminPage({ token, onUnauthorized, onNavigateExternal }: AdminPageProps) {
   const [tab, setTab] = useState<AdminTab>('accounts');
 
   return (
@@ -626,7 +665,13 @@ export function AdminPage({ token, onUnauthorized }: AdminPageProps) {
       </div>
 
       <div className="mt-6" style={{ borderRadius: wobblyMd }}>
-        {tab === 'accounts' && <AccountsPanel token={token} onUnauthorized={onUnauthorized} />}
+        {tab === 'accounts' && (
+          <AccountsPanel
+            token={token}
+            onUnauthorized={onUnauthorized}
+            onNavigateExternal={onNavigateExternal}
+          />
+        )}
         {tab === 'reference' && (
           <ReferencePagesPanel token={token} onUnauthorized={onUnauthorized} />
         )}

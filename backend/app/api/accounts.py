@@ -58,6 +58,15 @@ def create_account(
             detail="An account with this address already exists",
         )
 
+    if payload.provider == "gmail":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "Gmail accounts must be connected with Google OAuth; "
+                "sign in and use Connect Gmail instead"
+            ),
+        )
+
     encrypted: str | None = None
     if payload.secret:
         try:

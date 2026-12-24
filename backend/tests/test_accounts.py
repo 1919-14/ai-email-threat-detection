@@ -110,6 +110,26 @@ def test_admin_can_create_and_list_accounts_without_leaking_secret(
     assert row.secret_encrypted not in log_text
 
 
+def test_gmail_accounts_cannot_be_created_with_raw_secrets(
+    api_client: TestClient, db_session: Session
+) -> None:
+    admin = make_user(db_session, "admin@example.com", "admin")
+    headers = headers_for(admin)
+    response = api_client.post(
+        "/api/v1/accounts",
+        headers=headers,
+        json={
+            "provider": "gmail",
+            "address": "raw-gmail@example.com",
+            "auth_type": "password",
+            "secret": "raw-password",
+        },
+    )
+    assert response.status_code == 400
+    assert "oauth" in response.json()["detail"].lower()
+    assert "raw-password" not in response.text
+
+
 def test_account_without_secret_reports_has_secret_false(
     api_client: TestClient, db_session: Session
 ) -> None:

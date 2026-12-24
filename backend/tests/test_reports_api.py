@@ -342,6 +342,64 @@ def test_report_list_filters_levels_dates_and_pagination(
     )
 
 
+def test_email_list_folder_search_and_snippet_for_consumer_inbox(
+    api_client: TestClient,
+    db_session: Session,
+    mail_store: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _inline_analysis(monkeypatch, db_session)
+    analyst = _make_user(db_session, "inbox-search@example.com", "user")
+    headers = _headers_for(analyst)
+    clean = _upload(api_client, headers, (SAMPLES_DIR / "clean.eml").read_bytes(), name="clean.eml")
+    phish = _upload(
+        api_client,
+        headers,
+        (SAMPLES_DIR / "phishing-text.eml").read_bytes(),
+        name="phishing.eml",
+    )
+    assert clean.status_code == 201 and phish.status_code == 201
+
+    by_subject = api_client.get("/api/v1/emails?search=Project%20sync", headers=headers)
+    assert by_subject.status_code == 200
+    payload = by_subject.json()
+    assert payload["total"] == 1
+    assert payload["items"][0]["email_id"] == clean.json()["email_id"]
+    assert payload["items"][0]["snippet"]
+    assert "Here are the notes" in payload["items"][0]["snippet"]
+
+    by_sender = api_client.get("/api/v1/emails?search=paypa1", headers=headers).json()
+    assert by_sender["total"] == 1
+    assert by_sender["items"][0]["email_id"] == phish.json()["email_id"]
+
+    by_body = api_client.get("/api/v1/emails?search=Friday%27s%20project", headers=headers).json()
+    assert by_body["total"] == 1
+    assert by_body["items"][0]["email_id"] == clean.json()["email_id"]
+
+    # Special characters in the search box are matched literally, not as SQL wildcards.
+    wildcard = api_client.get("/api/v1/emails?search=%25", headers=headers).json()
+    assert wildcard["total"] == 0
+
+    # Folder filter is exposed on both emails and reports lists.
+    moved = api_client.post(
+        f"/api/v1/emails/{phish.json()['email_id']}/quarantine", headers=headers
+    )
+    assert moved.status_code == 200, moved.text
+    quarantined = api_client.get("/api/v1/emails?folder=quarantine", headers=headers).json()
+    assert quarantined["total"] == 1
+    assert quarantined["items"][0]["email_id"] == phish.json()["email_id"]
+    assert quarantined["items"][0]["folder"] == "quarantine"
+    assert api_client.get("/api/v1/emails?folder=inbox", headers=headers).json()["total"] == 0
+    reports_q = api_client.get("/api/v1/reports?folder=quarantine", headers=headers).json()
+    assert reports_q["total"] == 1
+    assert reports_q["items"][0]["email_id"] == phish.json()["email_id"]
+    searched_reports = api_client.get(
+        "/api/v1/reports?search=Project%20sync", headers=headers
+    ).json()
+    assert searched_reports["total"] == 1
+    assert searched_reports["items"][0]["email_id"] == clean.json()["email_id"]
+
+
 def test_unknown_email_and_report_return_404(api_client: TestClient, db_session: Session) -> None:
     analyst = _make_user(db_session, "analyst@example.com", "user")
     headers = _headers_for(analyst)
