@@ -7,6 +7,7 @@ import type { Session } from './pages/LoginPage';
 import { MailInboxPage } from './pages/MailInboxPage';
 import { MailReaderPage } from './pages/MailReaderPage';
 import { OAuthCallbackPage } from './pages/OAuthCallbackPage';
+import { SocDashboardPage } from './pages/SocDashboardPage';
 import { ReportDetailPage } from './pages/ReportDetailPage';
 import { ReportListPage } from './pages/ReportListPage';
 import { TrustedSendersPage } from './pages/TrustedSendersPage';
@@ -118,6 +119,7 @@ export default function App() {
   const emailId = emailIdFromRoute(route);
   const legacyReportId = legacyReportIdFromRoute(route);
   const isAdminRoute = path === '/admin' || path.startsWith('/admin/');
+  const isSocRoute = path === '/soc' || path.startsWith('/soc/');
   const isLegacyReportsRoute = path === '/reports';
 
   return (
@@ -129,7 +131,26 @@ export default function App() {
       onUnauthorized={handleUnauthorized}
       onSignOut={handleSignOut}
     >
-      {isAdminRoute ? (
+      {isSocRoute ? (
+        session.user.role === 'admin' ? (
+          <SocDashboardPage
+            token={session.token}
+            navigate={navigate}
+            onUnauthorized={handleUnauthorized}
+          />
+        ) : (
+          <div
+            role="alert"
+            className="border-2 border-dashed border-marker bg-white p-5 font-body text-lg text-marker shadow-sketch-card"
+            style={{ borderRadius: wobblyMd }}
+          >
+            <p className="font-heading text-2xl">SOC access required</p>
+            <p className="mt-1">
+              Your role ({session.user.role}) cannot open the SOC control room.
+            </p>
+          </div>
+        )
+      ) : isAdminRoute ? (
         session.user.role === 'admin' ? (
           <AdminPage
             token={session.token}

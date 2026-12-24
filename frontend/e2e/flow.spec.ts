@@ -103,3 +103,27 @@ test('upload, reader, Forensic Diagnosis, cached explain, feedback and inert XSS
   await expect(article).toContainText("Mallory <script>alert('sender-xss')</script>");
   expect(dialogs).toEqual([]);
 });
+
+test('admin toggles into the SOC control room and back to the inbox', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel(/email/i).fill(ADMIN_EMAIL);
+  await page.getByLabel(/password/i).fill(ADMIN_PASSWORD);
+  await page.getByRole('button', { name: /sign in with password/i }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /^inbox$/i })).toBeVisible();
+
+  const toggle = page.getByTestId('soc-toggle');
+  await expect(toggle).toContainText('SOC view');
+  await toggle.click();
+  await expect(page.getByRole('heading', { level: 1, name: /SOC control room/i })).toBeVisible();
+  await expect(page.getByTestId('soc-metric-emails-processed')).toBeVisible();
+  await expect(page.getByTestId('soc-tab-threats')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('soc-toggle')).toContainText('Back to inbox');
+
+  await page.getByTestId('soc-tab-accounts').click();
+  await expect(page.getByRole('heading', { name: /accounts, sync and watch health/i })).toBeVisible();
+  await page.getByTestId('soc-tab-audit').click();
+  await expect(page.getByRole('heading', { name: /recent mailbox action audit/i })).toBeVisible();
+
+  await page.getByTestId('soc-toggle').click();
+  await expect(page.getByRole('heading', { level: 1, name: /^inbox$/i })).toBeVisible();
+});

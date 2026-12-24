@@ -22,6 +22,11 @@ import type {
   ReportListOut,
   RiskLevel,
   SendResponse,
+  SocAccountHealth,
+  SocAuditListOut,
+  SocOverview,
+  SocThreatListOut,
+  SocThreatQuery,
   StatusOut,
 } from './types';
 
@@ -306,6 +311,75 @@ export function markSpamEmail(token: string, emailId: number) {
 
 export function moveEmail(token: string, emailId: number, folder: string) {
   return emailAction(token, emailId, 'move', { folder });
+}
+
+export function fetchSocOverview(token: string): Promise<SocOverview> {
+  return request<SocOverview>('/soc/overview', { token });
+}
+
+export function fetchSocThreats(
+  token: string,
+  query: SocThreatQuery = {},
+): Promise<SocThreatListOut> {
+  const params = new URLSearchParams();
+  if (query.level) {
+    params.set('level', query.level);
+  }
+  if (query.date_from) {
+    params.set('date_from', query.date_from);
+  }
+  if (query.date_to) {
+    params.set('date_to', query.date_to);
+  }
+  if (query.folder) {
+    params.set('folder', query.folder);
+  }
+  if (query.incomplete !== undefined) {
+    params.set('incomplete', String(query.incomplete));
+  }
+  if (query.search) {
+    params.set('search', query.search);
+  }
+  if (query.owner_email) {
+    params.set('owner_email', query.owner_email);
+  }
+  if (query.limit !== undefined) {
+    params.set('limit', String(query.limit));
+  }
+  if (query.offset !== undefined) {
+    params.set('offset', String(query.offset));
+  }
+  const qs = params.toString();
+  return request<SocThreatListOut>(`/soc/threats${qs ? `?${qs}` : ''}`, { token });
+}
+
+export function fetchSocAllowlist(token: string): Promise<AllowlistOut[]> {
+  return request<AllowlistOut[]>('/soc/allowlist', { token });
+}
+
+export function fetchSocAccountsHealth(token: string): Promise<SocAccountHealth[]> {
+  return request<SocAccountHealth[]>('/soc/accounts-health', { token });
+}
+
+export function fetchSocAudit(
+  token: string,
+  options: { action?: string; result?: string; limit?: number; offset?: number } = {},
+): Promise<SocAuditListOut> {
+  const params = new URLSearchParams();
+  if (options.action) {
+    params.set('action', options.action);
+  }
+  if (options.result) {
+    params.set('result', options.result);
+  }
+  if (options.limit !== undefined) {
+    params.set('limit', String(options.limit));
+  }
+  if (options.offset !== undefined) {
+    params.set('offset', String(options.offset));
+  }
+  const qs = params.toString();
+  return request<SocAuditListOut>(`/soc/audit${qs ? `?${qs}` : ''}`, { token });
 }
 
 export function fetchAllowlist(token: string): Promise<AllowlistOut[]> {
