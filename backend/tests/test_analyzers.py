@@ -268,6 +268,58 @@ def test_text_analyzer_leaves_clean_mail_unflagged() -> None:
     assert verdict.evidence[0].severity == "info"
 
 
+def test_text_analyzer_does_not_flag_password_to_open_attached_pdf() -> None:
+    """Regression: a legitimate notice saying 'use your password to open the attached PDF'
+    must stay low risk, not be treated as credential phishing."""
+    pdf = _attachment("bse-circular.pdf", "application/pdf", _clean_pdf())
+    email = _email(
+        subject="BSE circular",
+        body=(
+            "Dear Sir/Madam,\n\n"
+            "Please use your password to open the attached PDF file sent along with this "
+            "email. This is a system generated email, please do not reply.\n\n"
+            "Regards,\nBSE"
+        ),
+        attachments=(pdf,),
+    )
+    verdict = TextAnalyzer().analyze(email)
+    assert verdict.status == "ok"
+    assert verdict.score <= 0.25
+    assert verdict.label == "clean"
+    assert "text_password_protected_attachment" in _codes(verdict)
+    assert "text_credential_request" not in _codes(verdict)
+
+
+def test_text_analyzer_still_flags_password_solicitation_alongside_attachment() -> None:
+    pdf = _attachment("invoice.pdf", "application/pdf", _clean_pdf())
+    email = _email(
+        subject="Action required",
+        body="Please confirm your password immediately to open the attached PDF.",
+        attachments=(pdf,),
+    )
+    verdict = TextAnalyzer().analyze(email)
+    assert verdict.score >= 0.3
+    assert verdict.label != "clean"
+    assert "text_credential_request" in _codes(verdict)
+    assert "text_password_protected_attachment" not in _codes(verdict)
+
+
+def test_text_analyzer_does_not_cap_password_when_login_is_requested() -> None:
+    pdf = _attachment("invoice.pdf", "application/pdf", _clean_pdf())
+    email = _email(
+        subject="Account notice",
+        body=(
+            "Login to your account using your password and open the attached PDF "
+            "to avoid suspension."
+        ),
+        attachments=(pdf,),
+    )
+    verdict = TextAnalyzer().analyze(email)
+    assert verdict.score >= 0.3
+    assert verdict.label != "clean"
+    assert "text_password_protected_attachment" not in _codes(verdict)
+
+
 def test_text_analyzer_skips_empty_mail() -> None:
     verdict = TextAnalyzer().analyze(_email())
     _assert_valid(verdict)
@@ -624,6 +676,21 @@ def test_document_analyzer_leaves_clean_pdf_docx_and_ole_doc_unflagged() -> None
     assert "document_legacy_ole_container" in _codes(legacy)
     assert legacy.score < 0.3
     assert legacy.label == "clean"
+
+
+def test_document_analyzer_ignores_benign_pdf_initial_view_open_action() -> None:
+    pdf = (
+        b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog /OpenAction [2 0 R /Fit] >>\n"
+        b"endobj\n2 0 obj\n<< /Type /Page >>\nendobj\n%%EOF\n"
+    )
+    verdict = DocumentAnalyzer().analyze(
+        _email(attachments=(_attachment("circular.pdf", "application/pdf", pdf),))
+    )
+    _assert_valid(verdict)
+    assert verdict.status == "ok"
+    assert verdict.label == "clean"
+    assert "pdf_auto_action" not in _codes(verdict)
+    assert verdict.score == 0.0
 
 
 def test_document_analyzer_flags_pdf_javascript_and_launch() -> None:

@@ -1,12 +1,64 @@
 from __future__ import annotations
 
+import io
+from email.message import EmailMessage
 from pathlib import Path
 
 import pytest
 from app.core.config import get_settings
-from app.reports.benchmark import A15_LIMIT_MS, benchmark_samples
+from app.reports.benchmark import A15_LIMIT_MS, benchmark_email, benchmark_samples
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _offline_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GROQ_API_KEY", "")
+    monkeypatch.setenv("VIRUSTOTAL_API_KEY", "")
+    monkeypatch.setenv("LINK_FAST_CHECKS_LIVE", "false")
+    monkeypatch.setenv("LIVE_LINK_RENDERING", "false")
+    monkeypatch.setenv("TEXT_MODEL_BACKEND", "baseline")
+    monkeypatch.setenv("SANDBOX_ENABLED", "false")
+    get_settings.cache_clear()
+
+
+def test_benign_password_protected_pdf_notice_is_low_risk(monkeypatch: pytest.MonkeyPatch) -> None:
+    import pypdf
+
+    _offline_env(monkeypatch)
+    writer = pypdf.PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    writer.encrypt("secret")
+    buffer = io.BytesIO()
+    writer.write(buffer)
+    message = EmailMessage()
+    message["From"] = "BSE <no-reply@bseindia.com>"
+    message["To"] = "member@example.org"
+    message["Subject"] = "BSE circular"
+    message.set_content(
+        "Dear Sir/Madam,\n\n"
+        "Please use your password to open the attached PDF file sent along with this "
+        "email. This is a system generated email, please do not reply.\n\n"
+        "Regards,\nBSE"
+    )
+    message.add_attachment(
+        buffer.getvalue(),
+        maintype="application",
+        subtype="pdf",
+        filename="circular.pdf",
+    )
+    try:
+        result = benchmark_email(message.as_bytes(), name="bse-circular")
+    finally:
+        get_settings.cache_clear()
+    assert result["module_statuses"] == {
+        "text": "ok",
+        "link": "skipped",
+        "image": "skipped",
+        "document": "ok",
+    }
+    assert result["is_incomplete"] is False
+    assert result["risk_level"] == "low"
+    assert result["risk_score"] < 30
 
 
 def test_typical_emails_reported_within_30s_cpu_offline(monkeypatch: pytest.MonkeyPatch) -> None:

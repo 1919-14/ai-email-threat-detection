@@ -119,6 +119,26 @@ def test_pdf_deep_scan_detects_javascript_inside_compressed_stream() -> None:
     assert verdict.score >= 0.5
 
 
+def test_pdf_encrypted_is_informational_not_high_risk() -> None:
+    import pypdf
+
+    writer = pypdf.PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    writer.encrypt("secret")
+    buffer = io.BytesIO()
+    writer.write(buffer)
+    data = buffer.getvalue()
+    deep = scan_pdf_deep(data)
+    assert deep.encrypted is True
+    assert deep.open_action is False
+    verdict = DocumentAnalyzer().analyze(_email(data))
+    assert verdict.status == "ok"
+    assert verdict.label == "clean"
+    assert verdict.score < 0.3
+    encrypted = [item for item in verdict.evidence if item.code == "pdf_encrypted"]
+    assert encrypted and encrypted[0].severity == "info"
+
+
 def test_pdf_openaction_and_embedded_files_trigger_yara_and_pdf_evidence() -> None:
     pdf = b"%PDF-1.7\n1 0 obj\n<< /OpenAction 2 0 R /EmbeddedFile 3 0 R >>\nendobj\n%%EOF\n"
     verdict = DocumentAnalyzer().analyze(_email(pdf))

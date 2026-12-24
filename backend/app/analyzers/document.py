@@ -23,6 +23,7 @@ from app.analyzers.document_checks import (
     VbaScanner,
     YaraScanner,
     byte_entropy,
+    pdf_bytes_outside_streams,
     scan_pdf_deep,
     zip_entry_names_safe,
 )
@@ -99,7 +100,6 @@ EICAR_SIGNATURE = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-F
 
 _PDF_MARKERS: tuple[tuple[str, EvidenceSeverity, bytes, float], ...] = (
     ("pdf_javascript", "high", b"/javascript", 0.55),
-    ("pdf_auto_action", "medium", b"/openaction", 0.3),
     ("pdf_additional_actions", "medium", b"/aa", 0.25),
     ("pdf_launch_action", "high", b"/launch", 0.7),
     ("pdf_embedded_file", "high", b"/embeddedfile", 0.45),
@@ -114,7 +114,7 @@ def _is_image_attachment(attachment: EmailAttachment) -> bool:
 
 
 def _pdf_markers(data: bytes) -> list[tuple[str, EvidenceSeverity, float]]:
-    lowered = data.lower()
+    lowered = pdf_bytes_outside_streams(data).lower()
     hits: list[tuple[str, EvidenceSeverity, float]] = []
     for code, severity, marker, weight in _PDF_MARKERS:
         found = lowered.find(marker) != -1
@@ -128,6 +128,7 @@ def _pdf_markers(data: bytes) -> list[tuple[str, EvidenceSeverity, float]]:
 _PDF_WEIGHTS: dict[str, tuple[EvidenceSeverity, float]] = {
     code: (severity, weight) for code, severity, _marker, weight in _PDF_MARKERS
 }
+_PDF_WEIGHTS["pdf_auto_action"] = ("medium", 0.3)
 
 
 def _zip_names(data: bytes) -> list[str] | None:
@@ -307,6 +308,13 @@ def _analyze_document(
                 )
         for code, (severity, weight, detail) in marker_hits.items():
             findings.add(code, severity, weight, detail)
+        if deep.encrypted:
+            findings.add(
+                "pdf_encrypted",
+                "info",
+                0.0,
+                f"{name}: password-protected/encrypted PDF; content was not decrypted",
+            )
 
     if detected in {OOXML_WORD, OOXML_EXCEL, OOXML_POWERPOINT, "application/zip"}:
         names = _zip_names(data)
