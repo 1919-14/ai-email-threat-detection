@@ -43,7 +43,7 @@ class Settings(BaseSettings):
 
     # Auth / crypto
     jwt_secret: str = ""
-    jwt_expire_minutes: int = 60
+    jwt_expire_minutes: int = 43200
     fernet_key: str = ""
     admin_email: str = ""
     admin_password: str = ""
