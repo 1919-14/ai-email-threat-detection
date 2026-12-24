@@ -14,6 +14,7 @@ from app.db.models import Attachment, Email, Link
 from app.extraction.attachments import AttachmentStore
 from app.extraction.filetype import detect_file_type, extension_for, safe_display_name
 from app.extraction.links import extract_links
+from app.extraction.remote_images import extract_remote_images
 from app.intel.service import enrich_sender_headers
 from app.parsing.parser import EmailParser, ParsedEmail
 from app.parsing.service import ParseOutcome, parse_email_row
@@ -53,6 +54,7 @@ def persist_extraction(
     settings = get_settings()
     limit = settings.max_links_per_email if max_links is None else max_links
     extraction = extract_links(parsed.html_body, parsed.text_body, max_links=limit)
+    email_row.remote_images = [item.as_dict() for item in extract_remote_images(parsed.html_body)]
     if extraction.truncated:
         logger.info(
             "email_links_truncated",

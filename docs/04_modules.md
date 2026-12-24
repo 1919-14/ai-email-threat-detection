@@ -109,6 +109,8 @@ database) behind an interface; when Gmail hides the sender IP, show "unavailable
 
 ## Image analyzer
 
+Remote HTML `<img src="http...">` tags are extracted (max 30, normalized) and analyzed as `image_remote_reference` / `image_remote_tracking` evidence so image analysis is not skipped for HTML-only image emails; remote images are lazily fetched only via the safe proxy when the reader opens them, and never at ingest or for malicious/quarantined/spam emails. Inline/attached raster images are rendered unless the email or image analyzer marks them suspicious/malicious (SVG/HTML/oversized still blocked).
+
 Magic bytes vs extension (`image_extension_mismatch` weight raised to 0.6 in P8.3, a suspicious
 indicator rather than definitive alone), appended data after end-of-image marker, embedded
 archive/executable/payload signatures (`image_embedded_payload`), SVG active content

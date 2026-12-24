@@ -121,6 +121,12 @@ function mockReader(overrides: Partial<EmailDetail> = {}) {
         headers: { 'Content-Type': 'image/png' },
       });
     }
+    if (url.startsWith('/api/v1/emails/3/remote-image') && method === 'GET') {
+      return new Response(new Blob(['remote-png'], { type: 'image/png' }), {
+        status: 200,
+        headers: { 'Content-Type': 'image/png' },
+      });
+    }
     if (url === '/api/v1/emails/3/read' && method === 'POST') {
       return jsonResponse({
         email_id: 3,
@@ -584,5 +590,74 @@ describe('MailReaderPage conversation thread and verified images', () => {
       /not verified safe/i,
     );
     expect(screen.getByTestId('safe-image-21')).toHaveTextContent('Verified safe image');
+  });
+});
+
+
+describe('MailReaderPage remote HTML images', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('renders remote image tags through the authenticated proxy', async () => {
+    Object.defineProperty(URL, 'createObjectURL', {
+      value: vi.fn(() => 'blob:remote-safe'),
+      configurable: true,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true });
+    mockReader({
+      remote_images: [
+        {
+          url: 'https://images.example.test/logo.png',
+          domain: 'images.example.test',
+          alt: 'Brand logo',
+          width: 120,
+          height: 40,
+          is_tracking: false,
+        },
+      ],
+      images_restricted: false,
+    });
+    render(
+      <MailReaderPage
+        token="test-token"
+        emailId={3}
+        navigate={vi.fn()}
+        onUnauthorized={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(screen.getByTestId('remote-image-3-0')).toBeInTheDocument());
+    const image = screen.getByTestId('remote-image-3-0').querySelector('img');
+    expect(image?.getAttribute('src')).toBe('blob:remote-safe');
+    expect(image?.getAttribute('alt')).toBe('Brand logo');
+  });
+
+  it('hides images when the email was detected as malicious', async () => {
+    mockReader({
+      remote_images: [
+        {
+          url: 'https://images.example.test/logo.png',
+          domain: 'images.example.test',
+          alt: 'Brand logo',
+          width: null,
+          height: null,
+          is_tracking: false,
+        },
+      ],
+      images_restricted: true,
+    });
+    render(
+      <MailReaderPage
+        token="test-token"
+        emailId={3}
+        navigate={vi.fn()}
+        onUnauthorized={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(screen.getByTestId('images-restricted')).toBeInTheDocument());
+    expect(screen.getByTestId('images-restricted')).toHaveTextContent(
+      /detected as malicious/i,
+    );
+    expect(screen.queryByTestId('remote-image-3-0')).not.toBeInTheDocument();
   });
 });

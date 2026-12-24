@@ -11,8 +11,9 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.sanitize import plain_text_body
 from app.db.models import Email, MailAccount, ThreatReport
+from app.extraction.remote_images import remote_images_for_email
 from app.intel.headers import analyze_headers
-from app.reports.safe_images import safe_image_attachment_ids
+from app.reports.safe_images import images_restricted, safe_image_attachment_ids
 from app.schemas.report import (
     AttachmentOut,
     AuthResultsOut,
@@ -23,6 +24,7 @@ from app.schemas.report import (
     LinkOut,
     ModuleResultOut,
     RecipientSuggestionOut,
+    RemoteImageOut,
     ReportBrief,
     ReportDetailOut,
     ReportListItem,
@@ -210,6 +212,8 @@ def _thread_message_out(session: Session, email_row: Email) -> ThreadMessageOut:
         attachments=detail.attachments,
         report=detail.report,
         gmail_thread_id=detail.gmail_thread_id,
+        remote_images=detail.remote_images,
+        images_restricted=detail.images_restricted,
     )
 
 
@@ -222,6 +226,8 @@ def _build_email_detail(
     links = sorted(email_row.links, key=lambda item: item.link_id or 0)
     attachments = sorted(email_row.attachments, key=lambda item: item.attachment_id or 0)
     safe_images = safe_image_attachment_ids(session, email_row) if attachments else set()
+    restricted = images_restricted(session, email_row)
+    remote_refs = remote_images_for_email(email_row)
     header_analysis = analyze_headers(email_row.raw_headers or "")
     geo_row = email_row.sender_geo
     sender_ip = (
@@ -277,6 +283,18 @@ def _build_email_detail(
             for item in attachments
         ],
         gmail_thread_id=email_row.gmail_thread_id,
+        remote_images=[
+            RemoteImageOut(
+                url=ref.url,
+                domain=ref.domain,
+                alt=ref.alt,
+                width=ref.width,
+                height=ref.height,
+                is_tracking=ref.is_tracking,
+            )
+            for ref in remote_refs
+        ],
+        images_restricted=restricted,
         thread=thread or [],
     )
 

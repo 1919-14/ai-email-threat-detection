@@ -83,6 +83,15 @@ export interface HeaderAnomaly {
   detail: string;
 }
 
+export interface RemoteImage {
+  url: string;
+  domain: string;
+  alt: string | null;
+  width: number | null;
+  height: number | null;
+  is_tracking: boolean;
+}
+
 export interface ThreadMessage {
   email_id: number;
   subject: string | null;
@@ -102,6 +111,8 @@ export interface ThreadMessage {
   attachments: EmailAttachment[];
   report: ReportBrief | null;
   gmail_thread_id?: string | null;
+  remote_images?: RemoteImage[];
+  images_restricted?: boolean;
 }
 
 export interface EmailDetail extends EmailListItem {
@@ -113,6 +124,8 @@ export interface EmailDetail extends EmailListItem {
   links: EmailLink[];
   attachments: EmailAttachment[];
   gmail_thread_id?: string | null;
+  remote_images?: RemoteImage[];
+  images_restricted?: boolean;
   thread?: ThreadMessage[];
 }
 

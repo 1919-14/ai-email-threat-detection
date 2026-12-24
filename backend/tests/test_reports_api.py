@@ -803,3 +803,125 @@ def test_verified_safe_image_attachment_endpoint(
         ).status_code
         == 403
     )
+
+
+def _eml_with_html_image(html: str) -> bytes:
+    return (
+        "From: Brand <brand@example.test>\r\n"
+        "To: owner@example.test\r\n"
+        "Subject: Remote image mail\r\n"
+        "Message-ID: <remote-image-test@example.test>\r\n"
+        "MIME-Version: 1.0\r\n"
+        "Content-Type: text/html; charset=\"utf-8\"\r\n"
+        "\r\n"
+        f"{html}\r\n"
+    ).encode()
+
+
+def test_remote_html_images_are_extracted_analyzed_and_proxied_safely(
+    api_client: TestClient,
+    db_session: Session,
+    mail_store: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.analyzers.ssrf import FetchResult
+    from app.api import remote_images as remote_images_api
+
+    _inline_analysis(monkeypatch, db_session)
+    owner = _make_user(db_session, "remote-image-owner@example.com", "user")
+    other = _make_user(db_session, "remote-image-other@example.com", "user")
+    headers = _headers_for(owner)
+    html = (
+        '<html><body><p>Hello</p>'
+        '<img src="https://images.example.test/assets/logo.png" alt="Brand logo" '
+        'width="120" height="40">'
+        '<img src="https://track.example.test/open.gif" width="1" height="1"></body></html>'
+    )
+    uploaded = _upload(api_client, headers, _eml_with_html_image(html), name="remote-img.eml")
+    assert uploaded.status_code == 201, uploaded.text
+    email_id = uploaded.json()["email_id"]
+    detail = api_client.get(f"/api/v1/emails/{email_id}", headers=headers)
+    assert detail.status_code == 200, detail.text
+    payload = detail.json()
+    remote = payload["remote_images"]
+    assert [item["url"] for item in remote] == [
+        "https://images.example.test/assets/logo.png",
+        "https://track.example.test/open.gif",
+    ]
+    assert remote[0]["domain"] == "images.example.test"
+    assert remote[0]["alt"] == "Brand logo"
+    assert remote[0]["is_tracking"] is False
+    assert remote[1]["is_tracking"] is True
+    assert payload["images_restricted"] is False
+
+    report_detail = api_client.get(
+        f"/api/v1/reports/{payload['report']['report_id']}", headers=headers
+    ).json()
+    image_module = next(m for m in report_detail["modules"] if m["module"] == "image")
+    assert image_module["status"] == "ok"
+    assert image_module["label"] == "clean"
+    assert "image_remote_reference" in {item["code"] for item in image_module["evidence"]}
+
+    class FakeFetcher:
+        def __init__(self, **_kwargs: object) -> None:
+            pass
+
+        def fetch(self, url: str) -> FetchResult:
+            return FetchResult(
+                url=url,
+                status_code=200,
+                headers={"content-type": "image/png"},
+                body=_png_bytes(),
+            )
+
+    monkeypatch.setattr(remote_images_api, "SafeFetcher", FakeFetcher)
+    proxied = api_client.get(
+        f"/api/v1/emails/{email_id}/remote-image",
+        params={"src": "https://images.example.test/assets/logo.png"},
+        headers=headers,
+    )
+    assert proxied.status_code == 200, proxied.text
+    assert proxied.headers["content-type"].startswith("image/png")
+    assert proxied.content.startswith(b"\x89PNG")
+    assert proxied.headers["x-content-type-options"] == "nosniff"
+    assert (
+        api_client.get(
+            f"/api/v1/emails/{email_id}/remote-image",
+            params={"src": "https://images.example.test/assets/logo.png"},
+        ).status_code
+        == 401
+    )
+    assert (
+        api_client.get(
+            f"/api/v1/emails/{email_id}/remote-image",
+            params={"src": "https://images.example.test/assets/logo.png"},
+            headers=_headers_for(other),
+        ).status_code
+        == 404
+    )
+    assert (
+        api_client.get(
+            f"/api/v1/emails/{email_id}/remote-image",
+            params={"src": "https://evil.example/other.png"},
+            headers=headers,
+        ).status_code
+        == 403
+    )
+
+    # Mark the email report malicious/quarantined -> images hidden and proxy blocked.
+    report = db_session.scalar(select(ThreatReport).where(ThreatReport.email_id == email_id))
+    assert report is not None
+    report.risk_level = "critical"
+    report.risk_score = 95
+    email_row = db_session.scalar(select(Email).where(Email.email_id == email_id))
+    assert email_row is not None
+    email_row.folder = "quarantine"
+    db_session.flush()
+    restricted_detail = api_client.get(f"/api/v1/emails/{email_id}", headers=headers).json()
+    assert restricted_detail["images_restricted"] is True
+    blocked = api_client.get(
+        f"/api/v1/emails/{email_id}/remote-image",
+        params={"src": "https://images.example.test/assets/logo.png"},
+        headers=headers,
+    )
+    assert blocked.status_code == 403

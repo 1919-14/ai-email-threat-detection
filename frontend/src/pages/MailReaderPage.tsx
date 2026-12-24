@@ -46,6 +46,7 @@ import type {
   EmailDetail,
   ExplanationOut,
   FeedbackLabel,
+  RemoteImage,
   ReportDetail,
   ThreadMessage,
 } from '../types';
@@ -188,36 +189,155 @@ function SafeAttachmentImage({
   );
 }
 
-function MessageImages({
+function SafeRemoteImage({
   token,
-  attachments,
+  emailId,
+  image,
+  testId,
   onUnauthorized,
 }: {
   token: string;
+  emailId: number;
+  image: RemoteImage;
+  testId: string;
+  onUnauthorized: () => void;
+}) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    let objectUrl: string | null = null;
+    fetch(`/api/v1/emails/${emailId}/remote-image?src=${encodeURIComponent(image.url)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(async (response) => {
+        if (response.status === 401) {
+          onUnauthorized();
+          return;
+        }
+        if (!response.ok) {
+          throw new Error('remote_image_unavailable');
+        }
+        const contentType = (response.headers.get('content-type') || '').toLowerCase();
+        if (!contentType.startsWith('image/') || contentType.includes('svg')) {
+          throw new Error('unsafe_remote_image');
+        }
+        const blob = await response.blob();
+        if (!active) {
+          return;
+        }
+        objectUrl = URL.createObjectURL(blob);
+        setSrc(objectUrl);
+      })
+      .catch(() => {
+        if (active) {
+          setFailed(true);
+        }
+      });
+    return () => {
+      active = false;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [emailId, image.url, onUnauthorized, token]);
+
+  if (src) {
+    return (
+      <figure
+        data-testid={`remote-image-${testId}`}
+        className="overflow-hidden border-2 border-pencil/50 bg-white p-2 shadow-sketch-sm"
+        style={{ borderRadius: wobblySm }}
+      >
+        <img
+          src={src}
+          alt={image.alt || `Remote image from ${image.domain}`}
+          className="mx-auto block max-h-96 max-w-full object-contain"
+        />
+        <figcaption className="mt-1 break-words text-center font-body text-xs text-pencil/60">
+          Remote image via safe proxy &middot; {image.domain}
+          {image.is_tracking ? ' ? possible tracking pixel' : ''}
+        </figcaption>
+      </figure>
+    );
+  }
+  if (failed) {
+    return (
+      <p
+        data-testid={`remote-image-hidden-${testId}`}
+        role="status"
+        className="border-2 border-dashed border-pencil/40 bg-paper px-3 py-2 font-body text-sm text-pencil/70"
+        style={{ borderRadius: wobblySm }}
+      >
+        Remote image from {image.domain} could not be loaded safely.
+      </p>
+    );
+  }
+  return (
+    <p role="status" className="font-body text-sm text-pencil/60">
+      Loading remote image from {image.domain}&hellip;
+    </p>
+  );
+}
+
+function MessageImages({
+  token,
+  emailId,
+  attachments,
+  remoteImages = [],
+  restricted = false,
+  onUnauthorized,
+}: {
+  token: string;
+  emailId: number;
   attachments: EmailDetail['attachments'];
+  remoteImages?: RemoteImage[];
+  restricted?: boolean;
   onUnauthorized: () => void;
 }) {
   const images = attachments.filter(isImageAttachment);
-  if (images.length === 0) {
+  if (images.length === 0 && remoteImages.length === 0) {
     return null;
   }
   return (
     <div data-testid="message-images" className="mt-4 border-t-2 border-dashed border-pencil/30 pt-3">
-      <h3 className="font-heading text-xl">Images ({images.length})</h3>
-      <p className="mt-1 font-body text-sm text-pencil/60">
-        Remote images are never loaded. Embedded images render only after the image analyzer verifies
-        them as safe.
-      </p>
-      <div className="mt-3 grid gap-3">
-        {images.map((attachment) => (
-          <SafeAttachmentImage
-            key={attachment.attachment_id}
-            token={token}
-            attachment={attachment}
-            onUnauthorized={onUnauthorized}
-          />
-        ))}
-      </div>
+      <h3 className="font-heading text-xl">Images ({images.length + remoteImages.length})</h3>
+      {restricted ? (
+        <p
+          data-testid="images-restricted"
+          className="mt-2 border-2 border-dashed border-marker/60 bg-white px-3 py-2 font-body text-sm text-marker"
+          style={{ borderRadius: wobblySm }}
+        >
+          Images are hidden for this email because it was detected as malicious.
+        </p>
+      ) : (
+        <>
+          <p className="mt-1 font-body text-sm text-pencil/60">
+            Images are proxied through the safe fetcher; only raster PNG/JPEG/GIF/WebP images are
+            shown, and images are hidden for emails detected as malicious.
+          </p>
+          <div className="mt-3 grid gap-3">
+            {images.map((attachment) => (
+              <SafeAttachmentImage
+                key={attachment.attachment_id}
+                token={token}
+                attachment={attachment}
+                onUnauthorized={onUnauthorized}
+              />
+            ))}
+            {remoteImages.map((image, index) => (
+              <SafeRemoteImage
+                key={`${image.url}-${index}`}
+                token={token}
+                emailId={emailId}
+                image={image}
+                testId={`${emailId}-${index}`}
+                onUnauthorized={onUnauthorized}
+              />
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -276,7 +396,14 @@ function ThreadMessageCard({
       ) : (
         <p className="mt-3 font-body text-base text-pencil/60">No readable body was extracted.</p>
       )}
-      <MessageImages token={token} attachments={message.attachments} onUnauthorized={onUnauthorized} />
+      <MessageImages
+        token={token}
+        emailId={message.email_id}
+        attachments={message.attachments}
+        remoteImages={message.remote_images ?? []}
+        restricted={message.images_restricted ?? false}
+        onUnauthorized={onUnauthorized}
+      />
       {message.links.length > 0 && (
         <div className="mt-3 font-body text-sm text-pencil/70">
           <span className="font-heading text-pencil/80">Links ({message.links.length}): </span>
@@ -994,7 +1121,10 @@ export function MailReaderPage({
           )}
           <MessageImages
             token={token}
+            emailId={email.email_id}
             attachments={email.attachments}
+            remoteImages={email.remote_images ?? []}
+            restricted={email.images_restricted ?? false}
             onUnauthorized={onUnauthorized}
           />
         </WobblyCard>

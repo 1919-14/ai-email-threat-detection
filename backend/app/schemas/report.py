@@ -78,6 +78,15 @@ class HeaderAnomalyOut(BaseModel):
     detail: str
 
 
+class RemoteImageOut(BaseModel):
+    url: str
+    domain: str
+    alt: str | None = None
+    width: int | None = None
+    height: int | None = None
+    is_tracking: bool = False
+
+
 class ThreadMessageOut(BaseModel):
     """One message in a conversation thread for Gmail-like stacked reading."""
 
@@ -99,6 +108,8 @@ class ThreadMessageOut(BaseModel):
     attachments: list[AttachmentOut] = []
     report: ReportBrief | None = None
     gmail_thread_id: str | None = None
+    remote_images: list[RemoteImageOut] = []
+    images_restricted: bool = False
 
 
 class EmailDetailOut(EmailListItem):
@@ -112,6 +123,8 @@ class EmailDetailOut(EmailListItem):
     links: list[LinkOut] = []
     attachments: list[AttachmentOut] = []
     gmail_thread_id: str | None = None
+    remote_images: list[RemoteImageOut] = []
+    images_restricted: bool = False
     thread: list[ThreadMessageOut] = []
 
 
