@@ -15,10 +15,11 @@ from typing import Any
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from app.allowlist.service import find_matching_allowlist, trusted_verdicts
 from app.analyzers import create_analyzer
 from app.analyzers.base import Analyzer, failed_verdict
 from app.analyzers.context import load_email_context
-from app.db.models import Email
+from app.db.models import Email, MailAccount
 from app.extraction.service import parse_and_extract_email
 from app.reports.service import persist_report
 from app.schemas.verdict import VERDICT_MODULES, ModuleName, Verdict
@@ -104,9 +105,73 @@ def prepare_analysis_with_session(session: Session, email_id: int) -> dict[str, 
             session, email_row, "email_parse_failed", f"Email could not be parsed: {detail}"
         )
 
+    account = session.get(MailAccount, email_row.account_id)
+    owner_user_id = account.owner_user_id if account is not None else None
+    if owner_user_id is not None:
+        matched = find_matching_allowlist(session, user_id=owner_user_id, sender=email_row.sender)
+        if matched is not None:
+            return _record_trusted_report(session, email_row, matched, owner_user_id)
+
     email_row.status = "analyzing"
     session.flush()
     return _summary_dict(email_id, "analyzing", None)
+
+
+def _record_trusted_report(
+    session: Session,
+    email_row: Email,
+    matched: Any,
+    owner_user_id: int,
+) -> dict[str, Any]:
+    """Pre-inference bypass: trusted sender gets risk 0 + Special Queue without analyzers."""
+    verdicts = trusted_verdicts(matched)
+    score = RiskScorer().score(verdicts)
+    report = persist_report(session, email_row, verdicts, score)
+    email_row.status = "done"
+    session.flush()
+    try:
+        from app.gmail.routing import (
+            FOLDER_SPECIAL_QUEUE,
+            RoutingActionError,
+            apply_folder,
+        )
+
+        try:
+            apply_folder(
+                session,
+                email_row,
+                FOLDER_SPECIAL_QUEUE,
+                actor_user_id=owner_user_id,
+                action="route_special_queue",
+            )
+        except RoutingActionError as exc:
+            email_row.folder = FOLDER_SPECIAL_QUEUE
+            session.flush()
+            logger.warning(
+                "trusted_sender_label_sync_failed",
+                extra={"email_id": email_row.email_id, "reason": exc.reason},
+            )
+    except Exception as exc:
+        logger.warning(
+            "trusted_sender_routing_failed",
+            extra={"email_id": email_row.email_id, "error_type": type(exc).__name__},
+        )
+    logger.info(
+        "email_analyzed_trusted_sender",
+        extra={
+            "email_id": email_row.email_id,
+            "report_id": report.report_id,
+            "allowlist_kind": getattr(matched, "kind", None),
+        },
+    )
+    return _summary_dict(
+        email_row.email_id,
+        "done",
+        report.report_id,
+        risk_score=float(score.risk_score),
+        risk_level=score.risk_level,
+        is_incomplete=score.is_incomplete,
+    )
 
 
 def analyze_module_with_session(

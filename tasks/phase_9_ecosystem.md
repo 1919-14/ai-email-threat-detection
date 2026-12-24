@@ -4,7 +4,7 @@
 - [x] P9.2 Google OAuth sign-in + token vault
 - [x] P9.3 Gmail sync + Pub/Sub webhook + watch renewal
 - [x] P9.4 Gmail labels/folders + routing
-- [ ] P9.5 Special Queue allowlist + pre-inference bypass
+- [x] P9.5 Special Queue allowlist + pre-inference bypass
 - [ ] P9.6 Explicit-action compose/reply/send
 - [ ] P9.7 Consumer inbox/reader + Forensic Diagnosis X-Ray
 - [ ] P9.8 SOC view toggle + SOC dashboard

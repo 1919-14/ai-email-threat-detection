@@ -8,6 +8,7 @@ the user id; the old `analyst` role is invalid and migrates to `user`.
 | GET | /auth/google/start (302 consent with PKCE/state), GET /auth/google/callback, POST /auth/google/exchange | public (single-use state + PKCE, exchange code) |
 | GET | /gmail/status, POST /gmail/connect, POST /gmail/disconnect | admin, user (own accounts) |
 | POST | /gmail/accounts/{id}/sync | owner/admin (queues Gmail sync) |
+| GET | /allowlist (own entries; admin oversight all), POST /allowlist ({kind?: email\|domain, value, note?}), DELETE /allowlist/{id} (own only) | admin, user |
 | GET | /folders (standard + custom folder counts; scoped) | admin, user |
 | POST | /emails/{id}/quarantine, /verify, /unquarantine, /mark-spam, /move ({folder}) | owner/admin (approved Gmail modify + audit; 503 retryable on failure) |
 | POST | /gmail/pubsub (shared secret or OIDC JWT verified; Google Pub/Sub push) | public with verification |
