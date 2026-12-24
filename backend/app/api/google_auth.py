@@ -54,6 +54,22 @@ def google_http_error(exc: GoogleOAuthError) -> HTTPException:
     )
 
 
+@router.get("/status")
+def google_status(
+    service: GmailConnectionService = Depends(get_gmail_connection_service),
+) -> dict[str, bool]:
+    """Public readiness probe so the login page can explain missing GCP setup."""
+    configured = service.configured()
+    scopes_ok = False
+    if configured:
+        try:
+            service.scopes()
+            scopes_ok = True
+        except GoogleOAuthError:
+            scopes_ok = False
+    return {"configured": configured and scopes_ok}
+
+
 @router.get("/start")
 def google_start(
     next: str = Query(default="/inbox", max_length=512),
@@ -78,11 +94,7 @@ def google_callback(
 ) -> RedirectResponse:
     try:
         outcome = service.handle_callback(code=code, state=state, error=error)
-        if (
-            outcome.kind == "connect"
-            and outcome.account_id is not None
-            and get_settings().gmail_pubsub_topic.strip()
-        ):
+        if outcome.account_id is not None and get_settings().gmail_pubsub_topic.strip():
             account = db.get(MailAccount, outcome.account_id)
             if account is not None:
                 try:

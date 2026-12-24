@@ -21,23 +21,55 @@ const loginPayload = {
   },
 };
 
+function mockStatus(configured = true) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    if (String(input) === '/api/v1/auth/google/status') {
+      return jsonResponse({ configured });
+    }
+    return jsonResponse(loginPayload);
+  });
+}
+
 describe('LoginPage', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
+  it('shows the Google OAuth button and the owner password fallback', async () => {
+    mockStatus(true);
+    const onGoogleSignIn = vi.fn();
+    const user = userEvent.setup();
+    render(<LoginPage onLogin={vi.fn()} onGoogleSignIn={onGoogleSignIn} />);
+
+    expect(screen.getByRole('heading', { name: /sign in to mailsketch/i })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('google-sign-in')).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: /sign in with google/i }));
+    expect(onGoogleSignIn).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByText(/we never ask for your gmail password or an app token/i),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
+  });
+
+  it('explains when Google login is not configured and disables that button', async () => {
+    mockStatus(false);
+    render(<LoginPage onLogin={vi.fn()} onGoogleSignIn={vi.fn()} />);
+    await waitFor(() =>
+      expect(screen.getByText(/google sign-in is not configured on this server yet/i)).toBeInTheDocument(),
+    );
+    expect(screen.getByRole('button', { name: /sign in with google/i })).toBeDisabled();
+  });
+
   it('posts credentials and returns the session on success', async () => {
-    const fetchMock = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(jsonResponse(loginPayload));
+    const fetchMock = mockStatus(true);
     const onLogin = vi.fn();
     const user = userEvent.setup();
     render(<LoginPage onLogin={onLogin} />);
 
-    expect(screen.getByRole('heading', { name: /analyst login/i })).toBeInTheDocument();
     await user.type(screen.getByLabelText(/email/i), 'analyst@example.org');
     await user.type(screen.getByLabelText(/password/i), 'correct horse battery staple');
-    await user.click(screen.getByRole('button', { name: /sign in/i }));
+    await user.click(screen.getByRole('button', { name: /sign in with password/i }));
 
     await waitFor(() => expect(onLogin).toHaveBeenCalledTimes(1));
     expect(fetchMock).toHaveBeenCalledWith(
@@ -58,22 +90,25 @@ describe('LoginPage', () => {
   });
 
   it('shows a friendly error for bad credentials and stays on the form', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      jsonResponse({ detail: 'Invalid email or password' }, 401),
-    );
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/v1/auth/google/status') {
+        return jsonResponse({ configured: true });
+      }
+      return jsonResponse({ detail: 'Invalid email or password' }, 401);
+    });
     const onLogin = vi.fn();
     const user = userEvent.setup();
     render(<LoginPage onLogin={onLogin} />);
 
     await user.type(screen.getByLabelText(/email/i), 'analyst@example.org');
     await user.type(screen.getByLabelText(/password/i), 'wrong');
-    await user.click(screen.getByRole('button', { name: /sign in/i }));
+    await user.click(screen.getByRole('button', { name: /sign in with password/i }));
 
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent('Invalid email or password'),
     );
     expect(onLogin).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: /sign in/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /sign in with password/i })).toBeEnabled();
   });
 
   it('shows an error when the API is unreachable', async () => {
@@ -83,7 +118,7 @@ describe('LoginPage', () => {
 
     await user.type(screen.getByLabelText(/email/i), 'analyst@example.org');
     await user.type(screen.getByLabelText(/password/i), 'secret');
-    await user.click(screen.getByRole('button', { name: /sign in/i }));
+    await user.click(screen.getByRole('button', { name: /sign in with password/i }));
 
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent('Could not reach the API'),

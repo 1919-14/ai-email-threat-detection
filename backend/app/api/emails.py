@@ -31,6 +31,7 @@ def list_emails_endpoint(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     folder: str | None = Query(default=None, max_length=64),
+    search: str | None = Query(default=None, max_length=200),
     current_user: Analyst = Depends(require_user),
     db: Session = Depends(get_db),
 ) -> EmailListOut:
@@ -40,6 +41,7 @@ def list_emails_endpoint(
         offset=offset,
         owner_user_id=owned_scope_user_id(current_user),
         folder=folder,
+        search=search,
     )
     return EmailListOut(items=items, total=total, limit=limit, offset=offset)
 

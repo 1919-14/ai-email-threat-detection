@@ -1,12 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
-import { LogOut, Mail, User as UserIcon } from 'lucide-react';
-import { WobblyButton } from './components/WobblyButton';
+import { Mail } from 'lucide-react';
+import { MailLayout } from './components/MailLayout';
 import { AdminPage } from './pages/AdminPage';
 import { LoginPage } from './pages/LoginPage';
 import type { Session } from './pages/LoginPage';
+import { MailInboxPage } from './pages/MailInboxPage';
+import { MailReaderPage } from './pages/MailReaderPage';
+import { OAuthCallbackPage } from './pages/OAuthCallbackPage';
 import { ReportDetailPage } from './pages/ReportDetailPage';
 import { ReportListPage } from './pages/ReportListPage';
-import { wobblyMd, wobblySm } from './theme/tokens';
+import { TrustedSendersPage } from './pages/TrustedSendersPage';
+import {
+  emailIdFromRoute,
+  isGoogleCallbackRoute,
+  legacyReportIdFromRoute,
+  parseHashRoute,
+  safeNextPath,
+} from './routing';
+import { wobblyMd } from './theme/tokens';
 
 const TOKEN_KEY = 'aetd.token';
 const USER_KEY = 'aetd.user';
@@ -48,16 +59,7 @@ function clearStoredSession(): void {
 
 function currentRoute(): string {
   const raw = window.location.hash.replace(/^#/, '');
-  return raw === '' ? '/reports' : raw;
-}
-
-function reportIdFromRoute(route: string): number | null {
-  const match = /^\/reports\/(\d+)$/.exec(route);
-  if (!match) {
-    return null;
-  }
-  const parsed = Number(match[1]);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+  return raw === '' ? '/inbox' : raw;
 }
 
 export default function App() {
@@ -78,10 +80,10 @@ export default function App() {
   }, []);
 
   const handleLogin = useCallback(
-    (nextSession: Session) => {
+    (nextSession: Session, next = '/inbox') => {
       saveSession(nextSession);
       setSession(nextSession);
-      navigate('/reports');
+      navigate(safeNextPath(next, '/inbox'));
     },
     [navigate],
   );
@@ -99,123 +101,94 @@ export default function App() {
   }, []);
 
   if (!session) {
-    return <LoginPage onLogin={handleLogin} />;
+    if (isGoogleCallbackRoute(route)) {
+      return (
+        <OAuthCallbackPage
+          route={route}
+          onLogin={(nextSession, next) => handleLogin(nextSession, next)}
+          onCancel={() => navigate('/login')}
+        />
+      );
+    }
+    return <LoginPage onLogin={(nextSession) => handleLogin(nextSession, '/inbox')} />;
   }
 
-  const reportId = reportIdFromRoute(route);
-  const isAdminRoute = route === '/admin' || route.startsWith('/admin/');
+  const routeParts = parseHashRoute(route);
+  const path = routeParts.path;
+  const emailId = emailIdFromRoute(route);
+  const legacyReportId = legacyReportIdFromRoute(route);
+  const isAdminRoute = path === '/admin' || path.startsWith('/admin/');
+  const isLegacyReportsRoute = path === '/reports';
 
   return (
-    <div className="min-h-screen text-pencil">
-      <div className="mx-auto max-w-5xl px-6 py-8">
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <button
-            type="button"
-            onClick={() => navigate('/reports')}
-            className="flex items-center gap-3 text-left focus-visible:ring-2 focus-visible:ring-ballpoint/40"
-            aria-label="Email Threat Sketchbook home"
+    <MailLayout
+      token={session.token}
+      user={session.user}
+      route={route}
+      navigate={navigate}
+      onUnauthorized={handleUnauthorized}
+      onSignOut={handleSignOut}
+    >
+      {isAdminRoute ? (
+        session.user.role === 'admin' ? (
+          <AdminPage
+            token={session.token}
+            onUnauthorized={handleUnauthorized}
+            onNavigateExternal={(url) => window.location.assign(url)}
+          />
+        ) : (
+          <div
+            role="alert"
+            className="border-2 border-dashed border-marker bg-white p-5 font-body text-lg text-marker shadow-sketch-card"
+            style={{ borderRadius: wobblyMd }}
           >
-            <span
-              className="flex h-12 w-12 -rotate-3 items-center justify-center border-[3px] border-pencil bg-postit shadow-sketch"
-              style={{ borderRadius: '60% 40% 55% 45% / 45% 55% 40% 60%' }}
-            >
-              <Mail strokeWidth={2.5} aria-hidden="true" />
-            </span>
-            <span>
-              <span className="block font-heading text-2xl leading-none">
-                Email Threat Sketchbook
-              </span>
-              <span className="block font-body text-sm text-pencil/70">
-                AI-powered email forensics &middot; IIST Indore
-              </span>
-            </span>
-          </button>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => navigate('/reports')}
-              aria-current={!isAdminRoute && reportId === null ? 'page' : undefined}
-              className={`border-b-2 px-1 py-0.5 font-heading text-lg focus-visible:ring-2 focus-visible:ring-ballpoint/40 ${
-                !isAdminRoute && reportId === null
-                  ? 'border-ballpoint text-ballpoint'
-                  : 'border-transparent hover:border-pencil'
-              }`}
-            >
-              Reports
-            </button>
-            {session.user.role === 'admin' && (
-              <button
-                type="button"
-                onClick={() => navigate('/admin')}
-                aria-current={isAdminRoute ? 'page' : undefined}
-                className={`border-b-2 px-1 py-0.5 font-heading text-lg focus-visible:ring-2 focus-visible:ring-ballpoint/40 ${
-                  isAdminRoute
-                    ? 'border-ballpoint text-ballpoint'
-                    : 'border-transparent hover:border-pencil'
-                }`}
-              >
-                Admin
-              </button>
-            )}
-            <span
-              className="inline-flex items-center gap-2 border-2 border-pencil bg-white px-3 py-1 font-body text-base shadow-sketch-sm"
-              style={{ borderRadius: wobblySm }}
-            >
-              <UserIcon size={18} strokeWidth={2.5} aria-hidden="true" />
-              <span className="hidden sm:inline">{session.user.name}</span>
-              <span className="text-pencil/60">({session.user.role})</span>
-            </span>
-            <WobblyButton variant="secondary" className="h-11 px-4 text-base" onClick={handleSignOut}>
-              <LogOut size={18} strokeWidth={3} aria-hidden="true" />
-              Sign out
-            </WobblyButton>
+            <p className="font-heading text-2xl">Admin access required</p>
+            <p className="mt-1">
+              Your role ({session.user.role}) cannot open the admin desk.
+            </p>
           </div>
-        </header>
-
-        <div className="mt-4 border-t-2 border-dashed border-pencil/40 pt-3">
-          <span className="inline-block -rotate-1 font-body text-base text-pencil/65">
-            Casebook open &middot; every failure shows INCOMPLETE, never safe
-          </span>
-        </div>
-
-        <main className="mt-8 pb-12">
-          {isAdminRoute ? (
-            session.user.role === 'admin' ? (
-              <AdminPage token={session.token} onUnauthorized={handleUnauthorized} />
-            ) : (
-              <div
-                role="alert"
-                className="border-2 border-dashed border-marker bg-white p-5 font-body text-lg text-marker shadow-sketch-card"
-                style={{ borderRadius: wobblyMd }}
-              >
-                <p className="font-heading text-2xl">Admin access required</p>
-                <p className="mt-1">
-                  Your role ({session.user.role}) cannot open the admin desk.
-                </p>
-              </div>
-            )
-          ) : reportId !== null ? (
-            <ReportDetailPage
-              token={session.token}
-              reportId={reportId}
-              onBack={() => navigate('/reports')}
-              onUnauthorized={handleUnauthorized}
-            />
-          ) : (
-            <ReportListPage
-              token={session.token}
-              onSelect={(id) => navigate(`/reports/${id}`)}
-              onUnauthorized={handleUnauthorized}
-            />
-          )}
-        </main>
-
-        <footer className="border-t-2 border-dashed border-pencil/50 pt-6 font-body text-base text-pencil/70">
-          Built by V S S K Sai Narayana, Sujeet Sahni and Sujeet Jaiswal &middot; Guide: Ms. Payal
-          Sachdeva
-        </footer>
-      </div>
-    </div>
+        )
+      ) : emailId !== null ? (
+        <MailReaderPage
+          token={session.token}
+          emailId={emailId}
+          navigate={navigate}
+          onUnauthorized={handleUnauthorized}
+        />
+      ) : path === '/allowlist' ? (
+        <TrustedSendersPage
+          token={session.token}
+          userEmail={session.user.email}
+          onUnauthorized={handleUnauthorized}
+        />
+      ) : legacyReportId !== null ? (
+        <ReportDetailPage
+          token={session.token}
+          reportId={legacyReportId}
+          onBack={() => navigate('/inbox')}
+          onUnauthorized={handleUnauthorized}
+        />
+      ) : isLegacyReportsRoute ? (
+        <ReportListPage
+          token={session.token}
+          onSelect={(id) => navigate(`/reports/${id}`)}
+          onUnauthorized={handleUnauthorized}
+        />
+      ) : (
+        <MailInboxPage
+          token={session.token}
+          route={route}
+          navigate={navigate}
+          onUnauthorized={handleUnauthorized}
+        />
+      )}
+      <footer className="mt-10 border-t-2 border-dashed border-pencil/50 pt-4 font-body text-base text-pencil/70">
+        <span className="inline-flex items-center gap-2">
+          <Mail size={16} strokeWidth={2.5} aria-hidden="true" />
+          MailSketch &middot; Built by V S S K Sai Narayana, Sujeet Sahni and Sujeet Jaiswal &middot;
+          Guide: Ms. Payal Sachdeva
+        </span>
+      </footer>
+    </MailLayout>
   );
 }

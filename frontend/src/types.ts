@@ -30,6 +30,8 @@ export interface EmailListItem {
   received_at: string | null;
   status: string;
   parse_error: string | null;
+  folder?: string;
+  snippet?: string | null;
   report: ReportBrief | null;
 }
 
@@ -229,4 +231,49 @@ export interface StatusOut {
   dependencies: Record<string, 'ok' | 'unavailable' | 'not_configured'>;
   account_count: number;
   last_sync: string | null;
+}
+
+export interface FolderOut {
+  key: string;
+  name: string;
+  label_name: string | null;
+  count: number;
+}
+
+export interface GmailAccountStatus {
+  account_id: number;
+  address: string;
+  gmail_account_id: string | null;
+  granted_scopes: string[];
+  status: string;
+  sync_status: string;
+  token_expires_at: string | null;
+  watch_expires_at: string | null;
+  last_error: string | null;
+}
+
+export interface GmailStatusOut {
+  connected: boolean;
+  required_scopes: string[];
+  accounts: GmailAccountStatus[];
+}
+
+export interface GmailConnectOut {
+  authorize_url: string;
+}
+
+export interface AllowlistOut {
+  allowed_id: number;
+  user_id: number;
+  owner_email: string | null;
+  kind: 'email' | 'domain';
+  value: string;
+  note: string | null;
+  created_at: string | null;
+}
+
+export interface AllowlistCreate {
+  kind?: 'email' | 'domain';
+  value: string;
+  note?: string | null;
 }

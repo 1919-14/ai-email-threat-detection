@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
@@ -23,27 +23,52 @@ const loginPayload = {
   user: userPayload,
 };
 
-const listPayload = {
-  items: [
-    {
-      report_id: 7,
-      email_id: 3,
-      subject: 'URGENT: Your account will be suspended',
-      sender: 'Account Security <security@paypa1.example>',
-      received_at: '2026-12-20T14:02:00',
-      risk_score: 85,
-      risk_level: 'critical',
-      is_incomplete: true,
-      created_at: '2026-12-20T14:03:00',
-    },
-  ],
+const reportBrief = {
+  report_id: 7,
+  risk_score: 85,
+  risk_level: 'critical',
+  is_incomplete: true,
+};
+
+const emailDetailPayload = {
+  email_id: 3,
+  account_id: 1,
+  message_id: '<phish@paypa1.example>',
+  subject: 'URGENT: Your account will be suspended',
+  sender: 'Account Security <security@paypa1.example>',
+  received_at: '2026-12-20T14:02:00',
+  status: 'done',
+  parse_error: null,
+  folder: 'quarantine',
+  snippet: 'Please verify your account.',
+  report: reportBrief,
+  body: 'Please verify your account.',
+  sender_ip: null,
+  sender_geo: null,
+  auth_results: { spf: 'fail', dkim: 'none', dmarc: 'fail' },
+  header_anomalies: [],
+  links: [],
+  attachments: [],
+  gmail_thread_id: 'thread-1',
+};
+
+const emailListPayload = {
+  items: [emailDetailPayload],
   total: 1,
-  limit: 20,
+  limit: 25,
   offset: 0,
 };
 
-const detailPayload = {
-  ...listPayload.items[0],
+const reportDetailPayload = {
+  report_id: 7,
+  email_id: 3,
+  subject: 'URGENT: Your account will be suspended',
+  sender: 'Account Security <security@paypa1.example>',
+  received_at: '2026-12-20T14:02:00',
+  risk_score: 85,
+  risk_level: 'critical',
+  is_incomplete: true,
+  created_at: '2026-12-20T14:03:00',
   summary: 'Risk 85.00 (critical) [INCOMPLETE].',
   modules: [
     {
@@ -81,26 +106,49 @@ const detailPayload = {
       evidence: [],
     },
   ],
-  email: {
-    email_id: 3,
-    account_id: 1,
-    message_id: '<phish@paypa1.example>',
-    subject: 'URGENT: Your account will be suspended',
-    sender: 'Account Security <security@paypa1.example>',
-    received_at: '2026-12-20T14:02:00',
-    status: 'done',
-    parse_error: null,
-    report: { report_id: 7, risk_score: 85, risk_level: 'critical', is_incomplete: true },
-    body: 'Please verify your account.',
-    links: [],
-    attachments: [],
-  },
+  email: emailDetailPayload,
 };
 
-function mockApi() {
+const foldersPayload = [
+  { key: 'inbox', name: 'Inbox', label_name: null, count: 2 },
+  { key: 'special_queue', name: 'Special Queue', label_name: 'Special-Queue', count: 0 },
+  { key: 'verified', name: 'AI-Verified', label_name: 'AI-Verified', count: 1 },
+  { key: 'quarantine', name: 'AI-Quarantine', label_name: 'AI-Quarantine', count: 1 },
+  { key: 'spam', name: 'Spam', label_name: 'Spam', count: 0 },
+];
+
+const gmailStatusPayload = {
+  connected: true,
+  required_scopes: [],
+  accounts: [
+    {
+      account_id: 1,
+      address: 'analyst@example.org',
+      gmail_account_id: 'sub-1',
+      granted_scopes: ['https://www.googleapis.com/auth/gmail.modify'],
+      status: 'active',
+      sync_status: 'idle',
+      token_expires_at: null,
+      watch_expires_at: null,
+      last_error: null,
+    },
+  ],
+};
+
+function mockApi(options: { exchangeError?: boolean } = {}) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input);
-    if (url === '/api/v1/auth/login') {
+    const method = init?.method ?? 'GET';
+    if (url === '/api/v1/auth/google/status') {
+      return jsonResponse({ configured: true });
+    }
+    if (url === '/api/v1/auth/google/exchange' && method === 'POST') {
+      if (options.exchangeError) {
+        return jsonResponse({ detail: 'Invalid or expired Google sign-in request' }, 400);
+      }
+      return jsonResponse(loginPayload);
+    }
+    if (url === '/api/v1/auth/login' && method === 'POST') {
       const body = JSON.parse(String(init?.body ?? '{}')) as {
         email?: string;
         password?: string;
@@ -110,11 +158,23 @@ function mockApi() {
       }
       return jsonResponse(loginPayload);
     }
-    if (url === '/api/v1/reports/7') {
-      return jsonResponse(detailPayload);
+    if (url === '/api/v1/folders') {
+      return jsonResponse(foldersPayload);
+    }
+    if (url === '/api/v1/gmail/status') {
+      return jsonResponse(gmailStatusPayload);
+    }
+    if (url === '/api/v1/emails/3' && method === 'GET') {
+      return jsonResponse(emailDetailPayload);
+    }
+    if (url.startsWith('/api/v1/emails') && method === 'GET') {
+      return jsonResponse(emailListPayload);
+    }
+    if (url === '/api/v1/reports/7' && method === 'GET') {
+      return jsonResponse(reportDetailPayload);
     }
     if (url.startsWith('/api/v1/reports')) {
-      return jsonResponse(listPayload);
+      return jsonResponse({ items: [], total: 0, limit: 20, offset: 0 });
     }
     return jsonResponse({ detail: 'Not found' }, 404);
   });
@@ -132,57 +192,67 @@ describe('App', () => {
     window.location.hash = '';
   });
 
-  it('shows the login screen when signed out', () => {
+  it('shows the Google sign-in screen when signed out', () => {
     mockApi();
     render(<App />);
 
-    expect(screen.getByRole('heading', { name: /analyst login/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /sign in to mailsketch/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: /open the casebook/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /sign in with google/i })).toBeInTheDocument();
   });
 
-  it('logs in, lists reports, opens an INCOMPLETE report detail and signs out', async () => {
+  it('logs in to the Gmail-like inbox, opens the reader with Forensic Diagnosis and signs out', async () => {
     const fetchMock = mockApi();
     const user = userEvent.setup();
     render(<App />);
 
     await user.type(screen.getByLabelText(/email/i), 'analyst@example.org');
     await user.type(screen.getByLabelText(/password/i), 'correct-password');
-    await user.click(screen.getByRole('button', { name: /sign in/i }));
+    await user.click(screen.getByRole('button', { name: /sign in with password/i }));
 
     await waitFor(() =>
-      expect(screen.getByText('URGENT: Your account will be suspended')).toBeInTheDocument(),
+      expect(screen.getByRole('heading', { level: 1, name: /^inbox$/i })).toBeInTheDocument(),
     );
     expect(screen.getByText('Asha Analyst')).toBeInTheDocument();
     expect(window.localStorage.getItem('aetd.token')).toBe('jwt-token-123');
-    expect(window.location.hash).toBe('#/reports');
-
-    // Open the report detail from the list.
-    await user.click(screen.getByTestId('report-row-7'));
-    await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 1, name: /urgent: your account/i })).toBeInTheDocument(),
+    expect(window.location.hash).toBe('#/inbox');
+    await waitFor(() => expect(screen.getByTestId('mail-row-3')).toBeInTheDocument());
+    expect(screen.getByTestId('mail-row-3')).toHaveTextContent(
+      'URGENT: Your account will be suspended',
     );
-    expect(window.location.hash).toBe('#/reports/7');
-    expect(screen.getByRole('alert')).toHaveTextContent(/INCOMPLETE ANALYSIS/i);
-    expect(screen.getByText('Please verify your account.')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/emails?folder=inbox'),
+      expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: 'Bearer jwt-token-123' }),
+      }),
+    );
+    expect(screen.getByTestId('gmail-connected')).toBeInTheDocument();
+
+    // Open the reader from the inbox row.
+    await user.click(screen.getByTestId('mail-row-3'));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { level: 1, name: /urgent: your account/i }),
+      ).toBeInTheDocument(),
+    );
+    expect(window.location.hash).toBe('#/emails/3');
+    expect(screen.getByTestId('forensic-diagnosis')).toBeInTheDocument();
+    expect(screen.getByTestId('forensic-overall')).toHaveTextContent(/needs caution/i);
+    expect(screen.getByTestId('forensic-incomplete')).toHaveTextContent(/NOT fully verified/i);
+    expect(screen.getByTestId('email-body')).toHaveTextContent('Please verify your account.');
     expect(screen.getByRole('heading', { level: 3, name: /link analysis/i })).toBeInTheDocument();
+    expect(screen.getAllByText(/verify your password/i).length).toBeGreaterThan(0);
 
-    // Back to the list.
-    await user.click(screen.getByRole('button', { name: /back to reports/i }));
-    await waitFor(() => expect(window.location.hash).toBe('#/reports'));
+    // Back to the inbox and then sign out.
+    await user.click(screen.getByRole('button', { name: /back to inbox/i }));
     await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 1, name: /threat reports/i })).toBeInTheDocument(),
+      expect(screen.getByRole('heading', { level: 1, name: /ai-quarantine/i })).toBeInTheDocument(),
     );
-
-    // Sign out clears the stored session and returns to login.
     await user.click(screen.getByRole('button', { name: /sign out/i }));
     await waitFor(() =>
-      expect(screen.getByRole('heading', { name: /analyst login/i })).toBeInTheDocument(),
+      expect(screen.getByRole('heading', { name: /sign in to mailsketch/i })).toBeInTheDocument(),
     );
     expect(window.localStorage.getItem('aetd.token')).toBeNull();
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/auth/login',
-      expect.objectContaining({ method: 'POST' }),
-    );
   });
 
   it('shows bad-credential errors and stays signed out', async () => {
@@ -192,7 +262,7 @@ describe('App', () => {
 
     await user.type(screen.getByLabelText(/email/i), 'analyst@example.org');
     await user.type(screen.getByLabelText(/password/i), 'wrong-password');
-    await user.click(screen.getByRole('button', { name: /sign in/i }));
+    await user.click(screen.getByRole('button', { name: /sign in with password/i }));
 
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent('Invalid email or password'),
@@ -200,15 +270,23 @@ describe('App', () => {
     expect(window.localStorage.getItem('aetd.token')).toBeNull();
   });
 
-  it('restores a stored session and opens a report hash route directly', async () => {
+  it('restores a stored session and opens a reader hash route directly', async () => {
     window.localStorage.setItem('aetd.token', 'stored-token');
     window.localStorage.setItem('aetd.user', JSON.stringify(userPayload));
-    window.location.hash = '#/reports/7';
+    window.location.hash = '#/emails/3';
     const fetchMock = mockApi();
     render(<App />);
 
     await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 1, name: /urgent: your account/i })).toBeInTheDocument(),
+      expect(
+        screen.getByRole('heading', { level: 1, name: /urgent: your account/i }),
+      ).toBeInTheDocument(),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/emails/3',
+      expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: 'Bearer stored-token' }),
+      }),
     );
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/v1/reports/7',
@@ -221,14 +299,68 @@ describe('App', () => {
   it('returns to login when the stored token is rejected with 401', async () => {
     window.localStorage.setItem('aetd.token', 'expired-token');
     window.localStorage.setItem('aetd.user', JSON.stringify(userPayload));
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      jsonResponse({ detail: 'Not authenticated' }, 401),
-    );
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/v1/auth/google/status') {
+        return jsonResponse({ configured: true });
+      }
+      return jsonResponse({ detail: 'Not authenticated' }, 401);
+    });
     render(<App />);
 
     await waitFor(() =>
-      expect(screen.getByRole('heading', { name: /analyst login/i })).toBeInTheDocument(),
+      expect(screen.getByRole('heading', { name: /sign in to mailsketch/i })).toBeInTheDocument(),
     );
     expect(window.localStorage.getItem('aetd.token')).toBeNull();
+  });
+
+  it('exchanges the OAuth callback code, stores the session and honors the safe next path', async () => {
+    window.location.hash = '#/oauth?code=single-use-code&next=%2Finbox%3Fgmail%3Dconnected';
+    const fetchMock = mockApi();
+    render(<App />);
+
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: /^inbox$/i })).toBeInTheDocument(),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/auth/google/exchange',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ code: 'single-use-code' }),
+      }),
+    );
+    expect(window.localStorage.getItem('aetd.token')).toBe('jwt-token-123');
+    expect(window.location.hash).toBe('#/inbox?gmail=connected');
+    expect(screen.getByTestId('gmail-connected-notice')).toHaveTextContent(/Gmail connected/i);
+  });
+
+  it('shows an OAuth callback error and returns to the login form', async () => {
+    window.location.hash = '#/oauth?code=bad-code&next=%2Finbox';
+    mockApi({ exchangeError: true });
+    const user = userEvent.setup();
+    render(<App />);
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(/invalid or expired google sign-in/i),
+    );
+    expect(window.localStorage.getItem('aetd.token')).toBeNull();
+    await user.click(screen.getByRole('button', { name: /back to sign in/i }));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: /sign in to mailsketch/i })).toBeInTheDocument(),
+    );
+  });
+
+  it('hides admin navigation for regular users and blocks the admin route', async () => {
+    window.localStorage.setItem('aetd.token', 'user-token');
+    window.localStorage.setItem('aetd.user', JSON.stringify(userPayload));
+    window.location.hash = '#/admin';
+    mockApi();
+    render(<App />);
+
+    await waitFor(() =>
+      expect(screen.getByText(/Admin access required/i)).toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('button', { name: /^admin$/i })).not.toBeInTheDocument();
+    const layout = screen.getByTestId('mail-layout');
+    expect(within(layout).queryByText('Control room')).not.toBeInTheDocument();
   });
 });

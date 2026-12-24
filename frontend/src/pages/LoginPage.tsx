@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowRight, LogIn, Mail, ShieldCheck } from 'lucide-react';
-import { ApiError, loginRequest } from '../api';
+import { ArrowRight, Globe2, LogIn, Mail, ShieldCheck } from 'lucide-react';
+import { ApiError, fetchGoogleLoginStatus, googleSignInUrl, loginRequest } from '../api';
 import { StickyTag } from '../components/StickyTag';
 import { WobblyButton } from '../components/WobblyButton';
 import { WobblyCard } from '../components/WobblyCard';
 import { WobblyInput } from '../components/WobblyInput';
+import { wobblySm } from '../theme/tokens';
 import type { User } from '../types';
 
 export interface Session {
@@ -15,6 +16,7 @@ export interface Session {
 
 interface LoginPageProps {
   onLogin: (session: Session) => void;
+  onGoogleSignIn?: () => void;
 }
 
 const analyzerNotes = [
@@ -24,12 +26,40 @@ const analyzerNotes = [
   { name: 'Document', note: 'Scripts, macros, executables and EICAR.' },
 ];
 
-/** Sketchbook-cover login card with wobbly inputs and a pressing submit button. */
-export function LoginPage({ onLogin }: LoginPageProps) {
+/** Sketchbook-cover login card with Google OAuth and owner/SOC password fallback. */
+export function LoginPage({ onLogin, onGoogleSignIn }: LoginPageProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [googleConfigured, setGoogleConfigured] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchGoogleLoginStatus()
+      .then((payload) => {
+        if (active) {
+          setGoogleConfigured(payload.configured !== false);
+        }
+      })
+      .catch(() => {
+        // If the status probe is unreachable, keep the button usable and let /start explain.
+        if (active) {
+          setGoogleConfigured(true);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function handleGoogleSignIn() {
+    if (onGoogleSignIn) {
+      onGoogleSignIn();
+      return;
+    }
+    window.location.assign(googleSignInUrl('/inbox'));
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -71,7 +101,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
           </div>
         </div>
         <span className="hidden -rotate-2 border-2 border-dashed border-pencil px-3 py-1 font-body text-base md:inline-block">
-          Analyst sign in
+          Secure mail inbox
         </span>
       </header>
 
@@ -114,13 +144,41 @@ export function LoginPage({ onLogin }: LoginPageProps) {
           <WobblyCard decoration="tape" tone="postit" className="rotate-1 p-6 md:p-8">
             <div className="flex items-center gap-3">
               <ShieldCheck size={30} strokeWidth={2.5} aria-hidden="true" />
-              <h2 className="font-heading text-3xl">Analyst login</h2>
+              <h2 className="font-heading text-3xl">Sign in to MailSketch</h2>
             </div>
             <p className="mt-2 font-body text-lg text-pencil/80">
-              Use the account seeded for your team.
+              Use your Google account to open your inbox. Gmail is connected with Google OAuth
+              &mdash; we never ask for your Gmail password or an app token.
             </p>
 
-            <form className="mt-6 flex flex-col gap-4" onSubmit={handleSubmit}>
+            <WobblyButton
+              type="button"
+              className="mt-5 w-full"
+              disabled={googleConfigured === false}
+              onClick={handleGoogleSignIn}
+              data-testid="google-sign-in"
+            >
+              <Globe2 size={22} strokeWidth={2.5} aria-hidden="true" />
+              Sign in with Google
+            </WobblyButton>
+            {googleConfigured === false && (
+              <p
+                role="status"
+                className="mt-2 border-2 border-dashed border-pencil/50 bg-white/70 px-3 py-2 font-body text-sm text-pencil/75"
+                style={{ borderRadius: wobblySm }}
+              >
+                Google sign-in is not configured on this server yet. The owner can use the
+                password sign-in below.
+              </p>
+            )}
+
+            <div className="my-5 flex items-center gap-3 font-body text-sm text-pencil/60">
+              <span className="h-0.5 flex-1 bg-pencil/20" aria-hidden="true" />
+              <span>or owner / SOC password</span>
+              <span className="h-0.5 flex-1 bg-pencil/20" aria-hidden="true" />
+            </div>
+
+            <form className="flex flex-col gap-4" onSubmit={handleSubmit} aria-label="Owner sign in">
               <WobblyInput
                 label="Email"
                 type="email"
@@ -153,7 +211,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                 )}
               </div>
               <WobblyButton type="submit" disabled={busy} className="mt-1 w-full">
-                {busy ? 'Checking your badge...' : 'Sign in'}
+                {busy ? 'Checking your badge...' : 'Sign in with password'}
                 {busy ? (
                   <ArrowRight size={20} strokeWidth={3} aria-hidden="true" />
                 ) : (

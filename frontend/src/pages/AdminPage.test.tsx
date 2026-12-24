@@ -69,6 +69,11 @@ describe('AdminPage', () => {
         if (url === '/api/v1/accounts/1/sync' && init?.method === 'POST') {
           return jsonResponse({ account_id: 1, status: 'queued' }, 202);
         }
+        if (url === '/api/v1/gmail/connect' && init?.method === 'POST') {
+          return jsonResponse({
+            authorize_url: 'https://accounts.google.com/o/oauth2/v2/auth?state=abc',
+          });
+        }
         return jsonResponse({ detail: 'Not found' }, 404);
       });
 
@@ -80,26 +85,67 @@ describe('AdminPage', () => {
     await user.click(screen.getByRole('button', { name: /sync now/i }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/Sync queued for inbox@example.com/i));
 
-    await user.selectOptions(screen.getByLabelText(/^provider$/i), 'gmail');
-    await user.selectOptions(screen.getByLabelText(/^authentication$/i), 'oauth');
+    // Gmail is not offered as a raw-token form; it connects through Google OAuth.
+    expect(
+      Array.from(screen.getByLabelText(/^provider$/i).querySelectorAll('option')).map(
+        (option) => (option as HTMLOptionElement).value,
+      ),
+    ).toEqual(['imap', 'eml']);
+    expect(screen.queryByLabelText(/oauth token/i)).not.toBeInTheDocument();
+
     await user.type(screen.getByLabelText(/mailbox address/i), 'new@example.com');
-    await user.type(screen.getByLabelText(/app password or token/i), 'super-secret-token');
+    await user.type(screen.getByLabelText(/imap app password/i), 'super-secret-token');
     await user.click(screen.getByRole('button', { name: /add account/i }));
-    await waitFor(() => expect(screen.getByText(/Added gmail account new@example.com/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Added imap account new@example.com/i)).toBeInTheDocument());
 
     const createCall = fetchMock.mock.calls.find(
       ([url, init]) => String(url) === '/api/v1/accounts' && init?.method === 'POST',
     );
     expect(createCall).toBeTruthy();
     expect(JSON.parse(String(createCall?.[1]?.body))).toEqual({
-      provider: 'gmail',
+      provider: 'imap',
       address: 'new@example.com',
-      auth_type: 'oauth',
+      auth_type: 'password',
       secret: 'super-secret-token',
     });
-    expect(screen.getByLabelText(/app password or token/i)).toHaveValue('');
+    expect(screen.getByLabelText(/imap app password/i)).toHaveValue('');
     // The secret is never rendered back to the page.
     expect(document.body.textContent).not.toContain('super-secret-token');
+  });
+
+  it('connects Gmail through the OAuth authorize URL without asking for a password', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url === '/api/v1/accounts' && (init?.method ?? 'GET') === 'GET') {
+        return jsonResponse([]);
+      }
+      if (url === '/api/v1/gmail/connect' && init?.method === 'POST') {
+        return jsonResponse({
+          authorize_url: 'https://accounts.google.com/o/oauth2/v2/auth?state=oauth-state',
+        });
+      }
+      return jsonResponse({ detail: 'Not found' }, 404);
+    });
+    const navigateExternal = vi.fn();
+    render(
+      <AdminPage
+        token="admin-token"
+        onUnauthorized={vi.fn()}
+        onNavigateExternal={navigateExternal}
+      />,
+    );
+    await waitFor(() => expect(screen.getByTestId('admin-gmail-connect')).toBeEnabled());
+    expect(screen.queryByLabelText(/gmail.*password/i)).not.toBeInTheDocument();
+    await user.click(screen.getByTestId('admin-gmail-connect'));
+    await waitFor(() =>
+      expect(navigateExternal).toHaveBeenCalledWith(
+        'https://accounts.google.com/o/oauth2/v2/auth?state=oauth-state',
+      ),
+    );
+    const call = fetchMock.mock.calls.find(([url]) => String(url) === '/api/v1/gmail/connect');
+    expect(call).toBeTruthy();
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ next: '/admin' });
   });
 
   it('manages reference pages and shows validation/API errors', async () => {
@@ -167,7 +213,7 @@ describe('AdminPage', () => {
     });
     render(<App />);
     await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent(/Admin access required/i),
+      expect(screen.getByText(/Admin access required/i)).toBeInTheDocument(),
     );
     expect(screen.queryByRole('button', { name: /^admin$/i })).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalledWith(

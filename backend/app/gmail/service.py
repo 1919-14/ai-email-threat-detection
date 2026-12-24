@@ -248,6 +248,23 @@ class GmailConnectionService:
         next_path = sanitize_next_path(row.next_path)
         if row.purpose == "login":
             user = self._upsert_google_user(info)
+            connected_account_id: int | None = None
+            try:
+                connected = self._upsert_gmail_account(user, info, token)
+                connected_account_id = connected.account_id
+                self._audit(
+                    user_id=user.analyst_id,
+                    account_id=connected.account_id,
+                    action="gmail_connect",
+                    detail="gmail connected during google sign-in",
+                )
+                self._session.flush()
+            except GoogleOAuthError as exc:
+                # Sign-in still succeeds; the onboarding button can reconnect Gmail.
+                logger.info(
+                    "google_login_gmail_connect_skipped",
+                    extra={"reason": exc.reason},
+                )
             exchange_code = create_exchange_code(
                 self._session,
                 user_id=user.analyst_id,
@@ -261,6 +278,7 @@ class GmailConnectionService:
                 kind="login",
                 redirect_url=redirect,
                 user_id=user.analyst_id,
+                account_id=connected_account_id,
             )
 
         # purpose == connect

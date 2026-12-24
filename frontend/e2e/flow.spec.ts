@@ -7,10 +7,16 @@ const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL ?? 'e2e-admin@example.com';
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? 'e2e-admin-password';
 const MOCK_GROQ_URL = process.env.E2E_MOCK_GROQ_URL ?? 'http://127.0.0.1:18080';
 
-async function waitForReportRow(page: import('@playwright/test').Page, text?: string) {
+async function openUploadForm(page: import('@playwright/test').Page) {
+  await page.locator('details').first().evaluate((element: HTMLDetailsElement) => {
+    element.open = true;
+  });
+}
+
+async function waitForMailRow(page: import('@playwright/test').Page, text?: string) {
   const row = text
-    ? page.locator('[data-testid^="report-row-"]', { hasText: text })
-    : page.locator('[data-testid^="report-row-"]');
+    ? page.locator('[data-testid^="mail-row-"][data-has-report="true"]', { hasText: text })
+    : page.locator('[data-testid^="mail-row-"][data-has-report="true"]');
   await expect(async () => {
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
     await expect(row.first()).toBeVisible({ timeout: 1_500 });
@@ -18,7 +24,10 @@ async function waitForReportRow(page: import('@playwright/test').Page, text?: st
   return row.first();
 }
 
-test('upload, report, cached explain, feedback and inert XSS fixture', async ({ page, request }) => {
+test('upload, reader, Forensic Diagnosis, cached explain, feedback and inert XSS fixture', async ({
+  page,
+  request,
+}) => {
   const dialogs: string[] = [];
   page.on('dialog', async (dialog) => {
     dialogs.push(dialog.message());
@@ -28,21 +37,27 @@ test('upload, report, cached explain, feedback and inert XSS fixture', async ({ 
   await page.goto('/');
   await page.getByLabel(/email/i).fill(ADMIN_EMAIL);
   await page.getByLabel(/password/i).fill(ADMIN_PASSWORD);
-  await page.getByRole('button', { name: /sign in/i }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /threat reports/i })).toBeVisible();
+  await page.getByRole('button', { name: /sign in with password/i }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /^inbox$/i })).toBeVisible();
 
-  // 1) Upload the phishing sample through the real UI.
+  // 1) Upload the phishing sample through the real Gmail-like inbox UI.
+  await openUploadForm(page);
   await page.setInputFiles('#eml-upload', PHISHING_SAMPLE);
   await page.getByRole('button', { name: /upload & queue analysis/i }).click();
   await expect(
     page.getByRole('status').filter({ hasText: /Uploaded|Already in the casebook/ }),
   ).toBeVisible();
 
-  const row = await waitForReportRow(page);
+  // All mail shows every folder regardless of automatic quarantine/verified routing.
+  await page.getByTestId('folder-all').click();
+  await expect(page.getByRole('heading', { level: 1, name: /all mail/i })).toBeVisible();
+  const row = await waitForMailRow(page, 'URGENT');
   await row.click();
+
   await expect(
     page.getByRole('heading', { level: 1, name: /URGENT: Your account will be suspended/i }),
   ).toBeVisible();
+  await expect(page.getByTestId('forensic-diagnosis')).toBeVisible();
   for (const moduleName of ['text', 'link', 'image', 'document']) {
     await expect(
       page.getByRole('heading', { level: 3, name: new RegExp(`${moduleName} analysis`, 'i') }),
@@ -69,12 +84,13 @@ test('upload, report, cached explain, feedback and inert XSS fixture', async ({ 
   await expect(page.getByTestId('feedback-notice')).toContainText('Feedback saved');
   await expect(page.getByTestId('feedback-notice')).toContainText('False positive');
 
-  // 4) Upload the hostile XSS fixture and verify it displays as inert text.
-  await page.getByRole('button', { name: /back to reports/i }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /threat reports/i })).toBeVisible();
+  // 4) Upload the hostile XSS fixture and verify it displays as inert text in the reader.
+  await page.getByTestId('folder-all').click();
+  await expect(page.getByRole('heading', { level: 1, name: /all mail/i })).toBeVisible();
+  await openUploadForm(page);
   await page.setInputFiles('#eml-upload', XSS_SAMPLE);
   await page.getByRole('button', { name: /upload & queue analysis/i }).click();
-  const xssRow = await waitForReportRow(page, 'alert(1)');
+  const xssRow = await waitForMailRow(page, 'alert(1)');
   await xssRow.click();
   await expect(
     page.getByRole('heading', { level: 1, name: /<script>alert\(1\)<\/script>/i }),
